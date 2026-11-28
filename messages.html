@@ -200,7 +200,9 @@
         let cachedNotifications = [];
         let cachedFriendRequests = [];
 
-        const SHARED_POST_PREFIX = "__NVARITIA_POST__:";
+        const postSharePrefix = (typeof SHARED_POST_PREFIX === "string" && SHARED_POST_PREFIX)
+            ? SHARED_POST_PREFIX
+            : "__NVARITIA_POST__:";
 
         function getUserDisplayName(userObj, fallback = "") {
             if (typeof getDisplayName === "function") {
@@ -212,11 +214,15 @@
         }
 
         function parseSharedPost(raw) {
+            if (typeof parseSharedPostContent === "function") {
+                const parsed = parseSharedPostContent(raw);
+                if (parsed) return parsed;
+            }
             if (typeof raw !== "string") return null;
             const trimmed = raw.trim();
-            if (!trimmed.startsWith(SHARED_POST_PREFIX)) return null;
+            if (!trimmed.startsWith(postSharePrefix)) return null;
             try {
-                const parsed = JSON.parse(trimmed.slice(SHARED_POST_PREFIX.length));
+                const parsed = JSON.parse(trimmed.slice(postSharePrefix.length));
                 if (!parsed || !parsed.postId) return null;
                 return parsed;
             } catch (e) {
