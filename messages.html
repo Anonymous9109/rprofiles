@@ -173,56 +173,19 @@
         </a>
     </footer>
 
+    <script>
+        window.addEventListener("error", (ev) => {
+            const box = document.getElementById("inbox-container");
+            const act = document.getElementById("activity-preview");
+            if (act) act.textContent = "Error: " + (ev.message || "Script error");
+            if (box) {
+                box.innerHTML = `<p style="color:#dc2626;padding:12px;font-size:12px;">Script error: ${String(ev.message || "Unknown error").replace(/</g, "&lt;")}</p>`;
+            }
+        });
+    </script>
     <script src="app.js"></script>
     <script>
-        const currentUser = typeof requireAuth === "function" ? requireAuth() : { email: "" };
-        const apiOrigin = typeof WORKER_ORIGIN !== "undefined" ? WORKER_ORIGIN : "";
-
-        function getHeaders(extra = {}) {
-            if (typeof authHeaders === "function") {
-                try {
-                    return authHeaders(extra);
-                } catch (e) {}
-            }
-            const token = localStorage.getItem("token") || localStorage.getItem("nvaritia_token") || "";
-            return {
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                ...extra
-            };
-        }
-
-        function esc(str) {
-            if (typeof escapeHtml === "function") return escapeHtml(str);
-            return String(str ?? "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
-        }
-
-        function badge(v) {
-            if (typeof renderVerifiedBadge === "function") return renderVerifiedBadge(v);
-            return v ? ' <span title="Verified">✓</span>' : "";
-        }
-
-        async function fetchJson(url, opts = {}, timeoutMs = 12000) {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-            try {
-                const res = await fetch(url, { ...opts, signal: ctrl.signal });
-                let data = {};
-                try {
-                    data = await res.json();
-                } catch (e) {
-                    data = {};
-                }
-                return { ok: res.ok, status: res.status, data };
-            } finally {
-                clearTimeout(timer);
-            }
-        }
-
+        const currentUser = requireAuth();
         let activePeer = null;
         let isActivityDrawerOpen = false;
         let threadTimer = null;
@@ -284,24 +247,24 @@
             let mediaHtml = "";
             if (mediaUrl) {
                 if (isVideoUrl(mediaUrl)) {
-                    mediaHtml = `<video class="shared-post-media" src="${esc(mediaUrl)}" muted playsinline preload="metadata"></video>`;
+                    mediaHtml = `<video class="shared-post-media" src="${escapeHtml(mediaUrl)}" muted playsinline preload="metadata"></video>`;
                 } else {
-                    mediaHtml = `<img class="shared-post-media" src="${esc(mediaUrl)}" alt="" loading="lazy">`;
+                    mediaHtml = `<img class="shared-post-media" src="${escapeHtml(mediaUrl)}" alt="" loading="lazy">`;
                 }
             }
 
             return `
                 <div class="shared-post-card ${isSent ? 'sent' : 'received'}" onclick="window.location.href='${postHref}'">
                     <div class="shared-post-badge">Shared Post</div>
-                    <div class="shared-post-author">${esc(author)}</div>
+                    <div class="shared-post-author">${escapeHtml(author)}</div>
                     ${mediaHtml}
-                    ${caption ? `<div class="shared-post-caption">${esc(caption)}</div>` : ''}
+                    ${caption ? `<div class="shared-post-caption">${escapeHtml(caption)}</div>` : ''}
                     <div class="shared-post-cta">Tap to view post →</div>
                 </div>
             `;
         }
 
-        const WATCHED_STORIES_KEY = `nvaritia_watched_stories_${(currentUser.email || '').toLowerCase()}`;
+        const WATCHED_STORIES_KEY = `nvaritia_watched_stories_${((currentUser && currentUser.email) || '').toLowerCase()}`;
         function getWatchedStoryIds() {
             try {
                 return new Set(JSON.parse(localStorage.getItem(WATCHED_STORIES_KEY) || '[]'));
@@ -314,29 +277,43 @@
             const watched = getWatchedStoryIds();
             if (!watched.has(storyId)) {
                 watched.add(storyId);
-                const arr = [...watched].slice(-150);
-                localStorage.setItem(WATCHED_STORIES_KEY, JSON.stringify(arr));
+                localStorage.setItem(WATCHED_STORIES_KEY, JSON.stringify([...watched].slice(-150)));
             }
             renderStoriesTray();
             hydrateStoryRings(document);
         }
 
-        function showToast(message) {
-            const toast = document.getElementById('app-toast');
-            if (!toast) return;
-            toast.innerText = message;
-            toast.classList.add('show');
-            setTimeout(() => {
-                toast.classList.remove('show');
-            }, 3000);
-        }
-
         const AVATAR_PLACEHOLDER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect width='100%' height='100%' fill='%23f0f0f0'/></svg>";
 
+        function openStoryItem(s, onDeletedCb) {
+            if (!s || !s.user_email) return;
+            markStoryWatched(s.id);
+            if (typeof viewUserStory === "function") {
+                viewUserStory(s.user_email, s.created_at || "", {
+                    username: s.username || "",
+                    display_name: getUserDisplayName(s, s.username),
+                    pfp_url: s.pfp_url || AVATAR_PLACEHOLDER
+                });
+            }
+            if (typeof onDeletedCb === "function") {
+                const origDelete = window.deleteActiveStory;
+                if (typeof origDelete === "function" && !origDelete._wrappedForMessages) {
+                    const wrapped = async function () {
+                        await origDelete.apply(this, arguments);
+                        onDeletedCb();
+                    };
+                    wrapped._wrappedForMessages = true;
+                    window.deleteActiveStory = wrapped;
+                }
+            }
+        }
+
         async function loadFriendStories() {
+            if (!currentUser) return;
             try {
-                const { ok, data } = await fetchJson(`${apiOrigin}/api/stories/friends`, { headers: getHeaders() });
-                if (!ok) return;
+                const res = await fetch(`${WORKER_ORIGIN}/api/stories/friends`, { headers: authHeaders() });
+                const data = await res.json();
+                if (!res.ok) return;
 
                 friendStoriesList = data.stories || [];
                 for (const s of friendStoriesList) {
@@ -381,23 +358,15 @@
                     <div class="story-ring-wrapper has-story${isWatched ? ' watched' : ''}">
                         <img class="avatar" src="${s.pfp_url || AVATAR_PLACEHOLDER}" alt="">
                     </div>
-                    <div class="story-tray-name">${esc(labelName)}</div>
+                    <div class="story-tray-name">${escapeHtml(labelName)}</div>
                 `;
                 item.addEventListener('click', () => {
-                    markStoryWatched(s.id);
-                    if (typeof openStory === "function") {
-                        openStory({
-                            mediaUrl: s.media_url,
-                            createdAt: s.created_at,
-                            ownerEmail: s.user_email,
-                            onDeleted: () => {
-                                friendStoriesList = friendStoriesList.filter(st => st.id !== s.id);
-                                storyCache.delete((s.user_email || '').toLowerCase());
-                                renderStoriesTray();
-                                hydrateStoryRings(document);
-                            }
-                        });
-                    }
+                    openStoryItem(s, () => {
+                        friendStoriesList = friendStoriesList.filter(st => st.id !== s.id);
+                        storyCache.delete((s.user_email || '').toLowerCase());
+                        renderStoriesTray();
+                        hydrateStoryRings(document);
+                    });
                 });
                 tray.appendChild(item);
             }
@@ -412,11 +381,12 @@
                 const key = identifier.toLowerCase();
                 if (!storyCache.has(key)) {
                     try {
-                        const targetUrl = identifier.includes('@')
-                            ? `${apiOrigin}/api/stories/get?email=${encodeURIComponent(identifier)}`
-                            : `${apiOrigin}/api/profile/${encodeURIComponent(identifier)}`;
-                        const { ok, data } = await fetchJson(targetUrl);
-                        const story = ok && data.story ? data.story : null;
+                        const url = identifier.includes('@')
+                            ? `${WORKER_ORIGIN}/api/stories/get?email=${encodeURIComponent(identifier)}`
+                            : `${WORKER_ORIGIN}/api/profile/${encodeURIComponent(identifier)}`;
+                        const res = await fetch(url);
+                        const data = await res.json();
+                        const story = res.ok && data.story ? data.story : null;
                         const ownerEmail = (data.user && data.user.email) || (identifier.includes('@') ? identifier : '');
                         storyCache.set(key, story ? { ...story, ownerEmail } : null);
                     } catch (e) {
@@ -434,19 +404,11 @@
                         w.title = 'View Story';
                         w.onclick = (e) => {
                             e.stopPropagation();
-                            markStoryWatched(story.id);
-                            if (typeof openStory === "function") {
-                                openStory({
-                                    mediaUrl: story.media_url,
-                                    createdAt: story.created_at,
-                                    ownerEmail: story.ownerEmail,
-                                    onDeleted: () => {
-                                        storyCache.delete(key);
-                                        w.classList.remove('has-story', 'watched');
-                                        w.onclick = null;
-                                    }
-                                });
-                            }
+                            openStoryItem({ ...story, user_email: story.ownerEmail || identifier }, () => {
+                                storyCache.delete(key);
+                                w.classList.remove('has-story', 'watched');
+                                w.onclick = null;
+                            });
                         };
                     } else {
                         w.classList.remove('has-story', 'watched');
@@ -531,12 +493,13 @@
         async function respondToFriendRequest(requestId, action, el) {
             el.querySelectorAll('.fr-btn').forEach(b => b.disabled = true);
             try {
-                const { ok, data } = await fetchJson(`${apiOrigin}/api/friends/respond`, {
+                const res = await fetch(`${WORKER_ORIGIN}/api/friends/respond`, {
                     method: 'POST',
-                    headers: getHeaders({ 'Content-Type': 'application/json' }),
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ requestId, action })
                 });
-                if (!ok) throw new Error(data.error || 'Failed to respond');
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
 
                 cachedFriendRequests = cachedFriendRequests.filter(r => r.id !== requestId);
                 el.remove();
@@ -558,26 +521,31 @@
         }
 
         async function loadActivity() {
+            if (!currentUser) return;
             const previewEl = document.getElementById('activity-preview');
-            let anySucceeded = false;
+            let gotAny = false;
 
             try {
-                const notifRes = await fetchJson(`${apiOrigin}/api/notifications`, { headers: getHeaders() });
+                const notifRes = await fetch(`${WORKER_ORIGIN}/api/notifications`, { headers: authHeaders() });
+                const data = await notifRes.json();
                 if (notifRes.ok) {
-                    cachedNotifications = notifRes.data.notifications || [];
-                    anySucceeded = true;
+                    cachedNotifications = data.notifications || [];
+                    gotAny = true;
+                } else if (previewEl && !gotAny) {
+                    previewEl.textContent = data.error || 'No new activity';
                 }
-            } catch (e) {}
+            } catch (err) {}
 
             try {
-                const reqRes = await fetchJson(`${apiOrigin}/api/friends/requests`, { headers: getHeaders() });
+                const reqRes = await fetch(`${WORKER_ORIGIN}/api/friends/requests`, { headers: authHeaders() });
+                const reqData = await reqRes.json();
                 if (reqRes.ok) {
-                    cachedFriendRequests = reqRes.data.requests || [];
-                    anySucceeded = true;
+                    cachedFriendRequests = reqData.requests || [];
+                    gotAny = true;
                 }
             } catch (e) {}
 
-            if (anySucceeded) {
+            if (gotAny) {
                 updateActivityPreview();
             } else if (previewEl && previewEl.textContent === 'Loading activity...') {
                 previewEl.textContent = 'No new activity';
@@ -627,11 +595,11 @@
                 const storyKey = r.email || r.username || '';
                 const reqName = getUserDisplayName(r, r.username);
                 el.innerHTML = `
-                    <div class="story-ring-wrapper" data-story-user="${esc(storyKey)}">
+                    <div class="story-ring-wrapper" data-story-user="${escapeHtml(storyKey)}">
                         <img class="avatar" src="${r.pfp_url || AVATAR_PLACEHOLDER}">
                     </div>
                     <div class="info">
-                        <div class="name">${esc(reqName)}${badge(r.verified)}</div>
+                        <div class="name">${escapeHtml(reqName)}${renderVerifiedBadge(r.verified)}</div>
                         <div class="preview">sent you a friend request</div>
                     </div>
                     <div class="fr-actions">
@@ -662,12 +630,12 @@
                 const timeStr = new Date(n.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
 
                 el.innerHTML = `
-                    <div class="story-ring-wrapper" data-story-user="${esc(storyKey)}">
+                    <div class="story-ring-wrapper" data-story-user="${escapeHtml(storyKey)}">
                         <img class="avatar" src="${n.actor_pfp || AVATAR_PLACEHOLDER}">
                     </div>
                     <div class="info">
-                        <div class="name">${esc(actorName)}${badge(n.actor_verified)}</div>
-                        <div class="preview">${esc(actionText)} • ${timeStr}</div>
+                        <div class="name">${escapeHtml(actorName)}${renderVerifiedBadge(n.actor_verified)}</div>
+                        <div class="preview">${escapeHtml(actionText)} • ${timeStr}</div>
                     </div>
                 `;
                 el.addEventListener('click', () => {
@@ -686,23 +654,20 @@
         }
 
         async function loadInbox() {
+            if (!currentUser) return;
             const container = document.getElementById('inbox-container');
-            if (!container) return;
             try {
-                const { ok, data } = await fetchJson(`${apiOrigin}/api/messages/inbox`, { headers: getHeaders() });
-                if (!ok) {
-                    container.innerHTML = `<p style="color: #666; padding: 12px 6px; font-size: 12px;">${esc(data.error || 'No conversations yet.')}</p>`;
-                    return;
-                }
+                const res = await fetch(`${WORKER_ORIGIN}/api/messages/inbox`, { headers: authHeaders() });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
 
-                const convos = data.conversations || [];
-                if (!convos.length) {
+                if (!data.conversations || !data.conversations.length) {
                     container.innerHTML = '<p style="color: #666; padding: 12px 6px; font-size: 12px;">No conversations yet.</p>';
                     return;
                 }
 
                 container.innerHTML = '';
-                for (const conv of convos) {
+                for (const conv of data.conversations) {
                     const peer = conv.peer;
                     if (!peer || !peer.email) continue;
                     const peerEmail = peer.email.toLowerCase();
@@ -724,12 +689,12 @@
                     const el = document.createElement('div');
                     el.className = 'inbox-item';
                     el.innerHTML = `
-                        <div class="story-ring-wrapper" data-story-user="${esc(peer.email)}">
+                        <div class="story-ring-wrapper" data-story-user="${escapeHtml(peer.email)}">
                             <img class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}">
                         </div>
                         <div class="info">
-                            <div class="name">${esc(peerName)}${badge(peer.verified)}</div>
-                            <div class="preview">${esc(previewText)}</div>
+                            <div class="name">${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}</div>
+                            <div class="preview">${escapeHtml(previewText)}</div>
                         </div>
                     `;
                     el.addEventListener('click', () => openDrawer(peer));
@@ -738,8 +703,7 @@
                 inboxLoadedOnce = true;
                 hydrateStoryRings(container);
             } catch (err) {
-                container.innerHTML = '<p style="color: #666; padding: 12px 6px; font-size: 12px;">Could not load conversations. Tap to retry.</p>';
-                container.onclick = () => { container.onclick = null; loadInbox(); };
+                container.innerHTML = `<p style="color: #ef4444; padding: 12px 6px; font-size: 12px;">Failed to load inbox: ${escapeHtml(err.message)}</p>`;
             }
         }
 
@@ -755,7 +719,7 @@
             avatarContainer.onclick = null;
             avatarContainer.innerHTML = `<img id="drawer-avatar" class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}" alt="">`;
 
-            document.getElementById('drawer-title').innerHTML = `${esc(peerName)}${badge(peer.verified)}`;
+            document.getElementById('drawer-title').innerHTML = `${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}`;
             document.getElementById('block-peer-btn').style.display = 'inline';
             document.getElementById('dm-form').style.display = 'flex';
             document.getElementById('chat-messages').innerHTML = 'Loading...';
@@ -777,7 +741,7 @@
         }
 
         function blockActivePeer() {
-            if (!activePeer || typeof blockUser !== "function") return;
+            if (!activePeer) return;
             blockUser(activePeer.email, activePeer.username, () => {
                 closeDrawer();
             });
@@ -786,9 +750,9 @@
         async function markRead() {
             if (!activePeer) return;
             try {
-                await fetchJson(`${apiOrigin}/api/messages/read`, {
+                await fetch(`${WORKER_ORIGIN}/api/messages/read`, {
                     method: 'POST',
-                    headers: getHeaders({ 'Content-Type': 'application/json' }),
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ peerEmail: activePeer.email })
                 });
             } catch (e) {}
@@ -800,31 +764,29 @@
             const peerName = getUserDisplayName(peerAtRequest, peerAtRequest.username);
             const chatContainer = document.getElementById('chat-messages');
             try {
-                const { ok, data } = await fetchJson(
-                    `${apiOrigin}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`
-                );
-                if (!ok) throw new Error(data.error || 'Failed to load thread');
+                const res = await fetch(`${WORKER_ORIGIN}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
                 if (activePeer !== peerAtRequest) return;
 
-                const msgs = data.messages || [];
-                if (!msgs.length) {
+                if (!data.messages.length) {
                     chatContainer.innerHTML = '<p style="color: #666; text-align: center; font-size: 11px; margin: auto;">No messages yet.</p>';
                     return;
                 }
 
-                const me = (currentUser.email || '').toLowerCase();
+                const me = currentUser.email.toLowerCase();
                 const nearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 80;
-                const hasUnread = msgs.some(m => (m.sender_email || '').toLowerCase() !== me && (!m.read_at || m.read_at === ""));
+                const hasUnread = data.messages.some(m => m.sender_email.toLowerCase() !== me && (!m.read_at || m.read_at === ""));
 
                 if (!activeThreadLoadedOnce) {
-                    msgs.forEach(m => {
+                    data.messages.forEach(m => {
                         const msgKey = m.id || `${m.sender_email}_${m.created_at}_${m.content}`;
                         notifiedMessageKeys.add(msgKey);
                     });
                     activeThreadLoadedOnce = true;
                 } else {
-                    msgs.forEach(m => {
-                        const isSent = (m.sender_email || '').toLowerCase() === me;
+                    data.messages.forEach(m => {
+                        const isSent = m.sender_email.toLowerCase() === me;
                         const msgKey = m.id || `${m.sender_email}_${m.created_at}_${m.content}`;
                         if (!isSent && !notifiedMessageKeys.has(msgKey)) {
                             notifiedMessageKeys.add(msgKey);
@@ -834,20 +796,20 @@
                 }
 
                 let lastSentIdx = -1;
-                msgs.forEach((m, i) => { if ((m.sender_email || '').toLowerCase() === me) lastSentIdx = i; });
+                data.messages.forEach((m, i) => { if (m.sender_email.toLowerCase() === me) lastSentIdx = i; });
 
-                chatContainer.innerHTML = msgs.map((m, i) => {
-                    const isSent = (m.sender_email || '').toLowerCase() === me;
+                chatContainer.innerHTML = data.messages.map((m, i) => {
+                    const isSent = m.sender_email.toLowerCase() === me;
                     const shared = parseSharedPost(m.content);
                     let html = shared
                         ? renderSharedPostCard(shared, isSent)
-                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${esc(m.content)}</div>`;
+                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(m.content)}</div>`;
 
                     if (isSent && i === lastSentIdx) {
                         if (m.read_at && m.read_at !== "") {
                             let d = new Date(m.read_at);
                             if (isNaN(d.getTime())) {
-                                d = new Date(String(m.read_at).replace(' ', 'T') + 'Z');
+                                d = new Date(m.read_at.replace(' ', 'T') + 'Z');
                             }
                             if (!isNaN(d.getTime())) {
                                 const t = d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
@@ -876,12 +838,13 @@
             if (!content || !activePeer) return;
 
             try {
-                const { ok, data } = await fetchJson(`${apiOrigin}/api/messages/send`, {
+                const res = await fetch(`${WORKER_ORIGIN}/api/messages/send`, {
                     method: 'POST',
-                    headers: getHeaders({ 'Content-Type': 'application/json' }),
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ receiverEmail: activePeer.email, content })
                 });
-                if (!ok) throw new Error(data.error || 'Failed to send');
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
 
                 input.value = '';
                 loadThread(true);
@@ -892,6 +855,7 @@
         }
 
         async function init() {
+            if (!currentUser) return;
             checkNotificationBanner();
             loadFriendStories();
             loadActivity();
@@ -909,8 +873,9 @@
             const targetUser = urlParams.get('user');
             if (targetUser) {
                 try {
-                    const { ok, data } = await fetchJson(`${apiOrigin}/api/profile/${encodeURIComponent(targetUser)}`);
-                    if (ok && data.user) {
+                    const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(targetUser)}`);
+                    const data = await res.json();
+                    if (res.ok && data.user) {
                         openDrawer(data.user);
                     }
                 } catch (e) {
