@@ -127,6 +127,10 @@
             z-index: 20;
             transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
         }
+        .double-tap-burst.unliked {
+            background: rgba(0, 0, 0, 0.45);
+            border-color: rgba(255, 255, 255, 0.7);
+        }
         .double-tap-burst.show {
             transform: translate(-50%, -50%) scale(1.08);
             opacity: 1;
@@ -434,10 +438,36 @@
         const loggedUser = typeof requireAuth === 'function' ? requireAuth(true) : { guest: true };
         const feedEl = document.getElementById('reels-feed');
         const backdropEl = document.getElementById('reels-comments-backdrop');
+        const workerOrigin = typeof WORKER_ORIGIN === 'string' ? WORKER_ORIGIN : '';
 
         const THUMBS_UP_SVG = `<svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>`;
+        const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34'><rect width='100%' height='100%' fill='%23222226'/></svg>";
 
         let activeWatch = null;
+        let reelObserver = null;
+        let drawerObserver = null;
+
+        function safeEscapeHtml(str) {
+            if (typeof escapeHtml === 'function') return escapeHtml(str);
+            return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
+        }
+
+        function safeVerifiedBadge(verified) {
+            if (typeof renderVerifiedBadge === 'function') return renderVerifiedBadge(verified);
+            return '';
+        }
+
+        function safeMediaHtml(url) {
+            if (typeof renderPostMediaHtml === 'function') return renderPostMediaHtml(url);
+            const esc = safeEscapeHtml(url);
+            return `<div class="nv-video-wrap"><video class="nv-video-el" src="${esc}" playsinline webkit-playsinline loop preload="metadata"></video></div>`;
+        }
 
         function checkIsVideo(url) {
             if (!url || typeof url !== 'string') return false;
@@ -445,51 +475,71 @@
             return /\.(mp4|webm|mov|m4v|ogg|3gp)(\?|#|$)/i.test(url) || url.startsWith('data:video/');
         }
 
+        function getAuthHeaders(extra = {}) {
+            if (typeof authHeaders === 'function') return authHeaders(extra);
+            return { ...extra };
+        }
+
         function logReelWatch(postId, durationMs, completed) {
-            if (!postId || (durationMs <= 0 && !completed)) return;
+            if (!postId || (durationMs <= 0 && !completed) || !workerOrigin) return;
             const viewerEmail = (loggedUser && !loggedUser.guest && loggedUser.email) ? loggedUser.email : '';
-            fetch(`${WORKER_ORIGIN}/api/posts/view`, {
+            const payload = JSON.stringify({
+                email: viewerEmail,
+                postId,
+                durationMs: Math.min(Math.round(durationMs), 3600000),
+                completed: Boolean(completed)
+            });
+
+            if (navigator.sendBeacon) {
+                try {
+                    const blob = new Blob([payload], { type: 'application/json' });
+                    if (navigator.sendBeacon(`${workerOrigin}/api/posts/view`, blob)) return;
+                } catch (_) {}
+            }
+
+            fetch(`${workerOrigin}/api/posts/view`, {
                 method: 'POST',
-                headers: authHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify({
-                    email: viewerEmail,
-                    postId,
-                    durationMs: Math.round(durationMs),
-                    completed: Boolean(completed)
-                })
+                headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                body: payload,
+                keepalive: true
             }).catch(() => {});
+        }
+
+        function startWatchSession(postId) {
+            if (!postId) return;
+            if (activeWatch && activeWatch.postId === postId) return;
+            flushActiveWatch(false);
+            activeWatch = { postId, startedAt: performance.now() };
         }
 
         function flushActiveWatch(completed = false) {
             if (!activeWatch) return;
             const elapsed = Math.max(0, performance.now() - activeWatch.startedAt);
             logReelWatch(activeWatch.postId, elapsed, completed);
-            activeWatch = null;
+            if (completed) {
+                activeWatch.startedAt = performance.now();
+            } else {
+                activeWatch = null;
+            }
         }
 
-        function enforceSoundOnVideo(vid) {
-            if (!vid) return;
-            vid.muted = false;
-            vid.defaultMuted = false;
-            vid.volume = 1;
-        }
-
-        async function playReelAlwaysSound(vid) {
+        async function playReelVideo(vid) {
             if (!vid) return;
             document.querySelectorAll('.nv-video-el').forEach(other => {
-                if (other !== vid && !other.paused) other.pause();
+                if (other !== vid && !other.paused) {
+                    other.pause();
+                }
             });
-            enforceSoundOnVideo(vid);
+
             try {
+                vid.muted = false;
+                vid.volume = 1;
                 await vid.play();
-                enforceSoundOnVideo(vid);
-            } catch (err) {
-                vid.muted = true;
+            } catch (_) {
                 try {
+                    vid.muted = true;
                     await vid.play();
-                    vid.muted = false;
-                    vid.volume = 1;
-                } catch (e2) {}
+                } catch (_) {}
             }
         }
 
@@ -512,11 +562,15 @@
 
         function bindDoubleTapLike(slide, postId) {
             let lastTapTime = 0;
+            let singleTapTimer = null;
             const target = slide.querySelector('.reel-media-layer') || slide;
+
             target.addEventListener('click', (e) => {
                 if (e.target.closest('button, a, .nv-video-hud, .nv-video-center-btn')) return;
                 const now = Date.now();
-                if (now - lastTapTime < 320) {
+
+                if (now - lastTapTime < 280) {
+                    clearTimeout(singleTapTimer);
                     lastTapTime = 0;
                     const likeBtn = slide.querySelector('.like-toggle-btn');
                     const willBeLiked = likeBtn ? !likeBtn.classList.contains('active-like') : true;
@@ -526,18 +580,26 @@
                     showDoubleTapLikeFeedback(slide, willBeLiked);
                 } else {
                     lastTapTime = now;
+                    const vid = slide.querySelector('.nv-video-el');
+                    singleTapTimer = setTimeout(() => {
+                        if (!vid) return;
+                        if (vid.paused) {
+                            playReelVideo(vid);
+                        } else {
+                            vid.pause();
+                        }
+                    }, 280);
                 }
             });
         }
 
-        // Keep .side-btn intact whenever app.js's toggleReaction updates reaction-btn classes
         function patchToggleReactionForReels() {
             const origToggle = window.toggleReaction;
             if (typeof origToggle !== 'function' || origToggle._reelsPatched) return;
 
             const wrappedToggle = async function(postId, reactionType, buttonEl = null) {
                 const res = await origToggle.apply(this, arguments);
-                document.querySelectorAll(`.post-box[data-post-id="${postId}"] .side-btn.reaction-btn`).forEach(btn => {
+                document.querySelectorAll(`.post-box[data-post-id="${CSS.escape(String(postId))}"] .side-btn.reaction-btn`).forEach(btn => {
                     btn.classList.add('side-btn');
                 });
                 if (buttonEl && buttonEl.classList.contains('side-btn')) {
@@ -567,13 +629,37 @@
             const drawer = document.getElementById('comments-drawer');
             const isOpen = Boolean(drawer && drawer.classList.contains('open'));
             if (backdropEl) backdropEl.classList.toggle('open', isOpen);
+            if (drawer && !isOpen) {
+                drawer.style.transform = '';
+                drawer.classList.remove('dragging');
+            }
+        }
+
+        function watchDrawerMutations() {
+            const drawer = document.getElementById('comments-drawer');
+            if (!drawer || drawerObserver) return;
+            drawerObserver = new MutationObserver(() => {
+                ensureDragHandleOnDrawer();
+                bindDrawerDragToDismiss();
+                syncBackdropState();
+            });
+            drawerObserver.observe(drawer, { attributes: true, attributeFilter: ['class'] });
         }
 
         function setupCommentsSheetGestures() {
+            watchDrawerMutations();
+            ensureDragHandleOnDrawer();
+            bindDrawerDragToDismiss();
+            syncBackdropState();
+
             if (backdropEl && !backdropEl.dataset.bound) {
                 backdropEl.dataset.bound = '1';
                 backdropEl.addEventListener('click', () => {
-                    if (typeof closeCommentsDrawer === 'function') closeCommentsDrawer();
+                    if (typeof closeCommentsDrawer === 'function') {
+                        closeCommentsDrawer();
+                    }
+                    const drawer = document.getElementById('comments-drawer');
+                    if (drawer) drawer.classList.remove('open');
                     syncBackdropState();
                 });
             }
@@ -583,8 +669,8 @@
                 const wrappedOpen = function(postId) {
                     const res = origOpen.apply(this, arguments);
                     ensureDragHandleOnDrawer();
-                    syncBackdropState();
                     bindDrawerDragToDismiss();
+                    syncBackdropState();
                     return res;
                 };
                 wrappedOpen._reelsWrapped = true;
@@ -651,6 +737,7 @@
                 currentDeltaY = 0;
                 if (shouldDismiss) {
                     if (typeof closeCommentsDrawer === 'function') closeCommentsDrawer();
+                    drawer.classList.remove('open');
                     syncBackdropState();
                 }
             };
@@ -687,12 +774,12 @@
         }
 
         async function fetchFeedVideos() {
-            const headers = typeof authHeaders === 'function' ? authHeaders() : {};
+            const headers = getAuthHeaders();
             const email = (loggedUser && !loggedUser.guest && loggedUser.email) ? loggedUser.email : '';
             const params = new URLSearchParams({ limit: '50' });
             if (email) params.set('email', email);
 
-            const endpoint = `${WORKER_ORIGIN}/api/posts/feed?${params.toString()}`;
+            const endpoint = `${workerOrigin}/api/posts/feed?${params.toString()}`;
             const res = await fetch(endpoint, { headers });
             const data = await res.json();
             if (!res.ok) {
@@ -707,52 +794,94 @@
             return { videos, totalPosts: posts.length };
         }
 
+        async function fetchReactionsBatch(videos, viewerEmail) {
+            return Promise.all(videos.map(async ({ post }) => {
+                const fallback = {
+                    likes: post.likes_count || 0,
+                    dislikes: post.dislikes_count || 0,
+                    userReaction: null
+                };
+                if (!post.id || !workerOrigin) return fallback;
+                try {
+                    const url = `${workerOrigin}/api/reactions/get?postId=${encodeURIComponent(post.id)}&email=${encodeURIComponent(viewerEmail)}`;
+                    const res = await fetch(url, { headers: getAuthHeaders() });
+                    if (!res.ok) return fallback;
+                    const json = await res.json();
+                    return {
+                        likes: json.likes ?? fallback.likes,
+                        dislikes: json.dislikes ?? fallback.dislikes,
+                        userReaction: json.userReaction ?? null
+                    };
+                } catch (_) {
+                    return fallback;
+                }
+            }));
+        }
+
         function renderState(title, detail, canRetry) {
             feedEl.innerHTML = `
                 <div class="state-box">
-                    <div>${escapeHtml(title)}</div>
-                    ${detail ? `<div class="state-detail">${escapeHtml(detail)}</div>` : ''}
-                    ${canRetry ? '<button type="button" class="retry-btn" onclick="initReels()">Retry</button>' : ''}
+                    <div>${safeEscapeHtml(title)}</div>
+                    ${detail ? `<div class="state-detail">${safeEscapeHtml(detail)}</div>` : ''}
+                    ${canRetry ? '<button type="button" class="retry-btn" id="reels-retry-btn">Retry</button>' : ''}
                 </div>
             `;
+            const retryBtn = document.getElementById('reels-retry-btn');
+            if (retryBtn) {
+                retryBtn.addEventListener('click', () => initReels(), { once: true });
+            }
         }
 
         function setupReelObserver() {
+            if (reelObserver) {
+                reelObserver.disconnect();
+                reelObserver = null;
+            }
             const items = feedEl.querySelectorAll('.reel-item');
-            if (!items.length || !('IntersectionObserver' in window)) return;
+            if (!items.length) return;
 
-            const observer = new IntersectionObserver((entries) => {
+            if (!('IntersectionObserver' in window)) {
+                const firstVid = items[0].querySelector('.nv-video-el');
+                const firstId = items[0].getAttribute('data-post-id');
+                items[0].classList.add('is-active');
+                startWatchSession(firstId);
+                playReelVideo(firstVid);
+                return;
+            }
+
+            reelObserver = new IntersectionObserver((entries) => {
                 entries.forEach(entry => {
                     const item = entry.target;
                     const vid = item.querySelector('.nv-video-el');
                     const postId = item.getAttribute('data-post-id');
-                    if (!vid) return;
 
                     if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
                         item.classList.add('is-active');
-                        if (!activeWatch || activeWatch.postId !== postId) {
-                            flushActiveWatch(false);
-                            activeWatch = { postId, startedAt: performance.now() };
-                        }
-                        playReelAlwaysSound(vid);
-                    } else {
+                        startWatchSession(postId);
+                        if (vid) playReelVideo(vid);
+                    } else if (!entry.isIntersecting || entry.intersectionRatio < 0.4) {
                         item.classList.remove('is-active');
                         if (activeWatch && activeWatch.postId === postId) {
                             flushActiveWatch(false);
                         }
-                        if (!vid.paused) {
+                        if (vid && !vid.paused) {
                             vid.pause();
                         }
                     }
                 });
-            }, { threshold: [0.65] });
+            }, {
+                root: feedEl,
+                threshold: [0.4, 0.65]
+            });
 
-            items.forEach(item => observer.observe(item));
+            items.forEach(item => reelObserver.observe(item));
         }
 
         async function initReels() {
+            flushActiveWatch(false);
             renderState('Loading feed videos...', '', false);
             patchToggleReactionForReels();
+
             try {
                 const { videos, totalPosts } = await fetchFeedVideos();
 
@@ -765,23 +894,25 @@
                     return;
                 }
 
-                feedEl.innerHTML = '';
-                const defaultAvatar = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34'><rect width='100%' height='100%' fill='%23222226'/></svg>";
                 const viewerEmail = (loggedUser && !loggedUser.guest && loggedUser.email) ? loggedUser.email : '';
+                const reactionsList = await fetchReactionsBatch(videos, viewerEmail);
+
+                const fragment = document.createDocumentFragment();
 
                 for (let i = 0; i < videos.length; i++) {
                     const { post, videoUrl } = videos[i];
+                    const rxData = reactionsList[i] || { likes: post.likes_count || 0, dislikes: post.dislikes_count || 0, userReaction: null };
                     const username = post.username || 'user';
                     const authorEmail = post.user_email || '';
-                    const pfp = post.pfp_url || defaultAvatar;
+                    const pfp = post.pfp_url || DEFAULT_AVATAR;
                     const verified = Boolean(post.verified);
                     const caption = post.content || '';
-                    const postId = post.id;
+                    const postId = String(post.id ?? `reel-${i}`);
                     const commentsCount = post.comments_count ?? 0;
 
-                    if (typeof _sharedPostCache !== 'undefined' && postId) {
-                        _sharedPostCache.set(postId, {
-                            id: postId,
+                    if (typeof _sharedPostCache !== 'undefined' && post.id) {
+                        _sharedPostCache.set(post.id, {
+                            id: post.id,
                             user_email: authorEmail,
                             username,
                             content: caption,
@@ -789,32 +920,18 @@
                         });
                     }
 
-                    let rxData = { likes: post.likes_count || 0, dislikes: post.dislikes_count || 0, userReaction: null };
-                    if (postId) {
-                        try {
-                            const rxRes = await fetch(`${WORKER_ORIGIN}/api/reactions/get?postId=${encodeURIComponent(postId)}&email=${encodeURIComponent(viewerEmail)}`);
-                            if (rxRes.ok) rxData = await rxRes.json();
-                        } catch (e) {}
-                    }
-
                     const slide = document.createElement('section');
                     slide.className = 'reel-item post-box';
-                    slide.setAttribute('data-post-id', String(postId ?? i));
+                    slide.setAttribute('data-post-id', postId);
                     slide.setAttribute('data-reel-idx', String(i));
 
                     const mediaLayer = document.createElement('div');
                     mediaLayer.className = 'reel-media-layer';
-                    mediaLayer.innerHTML = renderPostMediaHtml(videoUrl);
+                    mediaLayer.innerHTML = safeMediaHtml(videoUrl);
 
                     const vid = mediaLayer.querySelector('.nv-video-el');
                     if (vid) {
-                        enforceSoundOnVideo(vid);
-                        vid.addEventListener('volumechange', () => {
-                            if (vid.muted && !vid.paused) {
-                                vid.muted = false;
-                                vid.volume = 1;
-                            }
-                        });
+                        vid.loop = true;
                         vid.addEventListener('ended', () => {
                             flushActiveWatch(true);
                         });
@@ -826,28 +943,28 @@
                     overlay.innerHTML = `
                         <div class="reel-meta">
                             <div class="reel-author-row">
-                                <a class="reel-avatar-link" href="${profileUrl}" onclick="goToProfile('${profileUrl}', event)" aria-label="View @${escapeHtml(username)}'s profile">
-                                    <img class="reel-avatar" src="${escapeHtml(pfp)}" alt="@${escapeHtml(username)}">
+                                <a class="reel-avatar-link" href="${safeEscapeHtml(profileUrl)}" onclick="goToProfile(${safeEscapeHtml(JSON.stringify(profileUrl))}, event)" aria-label="View @${safeEscapeHtml(username)}'s profile">
+                                    <img class="reel-avatar" src="${safeEscapeHtml(pfp)}" alt="@${safeEscapeHtml(username)}" loading="lazy">
                                 </a>
-                                <a class="reel-author" href="${profileUrl}" onclick="goToProfile('${profileUrl}', event)">@${escapeHtml(username)}${renderVerifiedBadge(verified)}</a>
+                                <a class="reel-author" href="${safeEscapeHtml(profileUrl)}" onclick="goToProfile(${safeEscapeHtml(JSON.stringify(profileUrl))}, event)">@${safeEscapeHtml(username)}${safeVerifiedBadge(verified)}</a>
                             </div>
-                            ${caption ? `<div class="reel-caption">${escapeHtml(caption)}</div>` : ''}
+                            ${caption ? `<div class="reel-caption">${safeEscapeHtml(caption)}</div>` : ''}
                         </div>
                         <div class="reel-side-actions">
                             <div class="side-action-group">
-                                <button type="button" class="side-btn reaction-btn like-toggle-btn ${rxData.userReaction === 'like' ? 'active-like' : ''}" aria-label="Like reel" onclick="event.stopPropagation(); toggleReaction('${escapeHtml(String(postId))}', 'like', this)">
+                                <button type="button" class="side-btn reaction-btn like-toggle-btn ${rxData.userReaction === 'like' ? 'active-like' : ''}" aria-label="Like reel" data-action="like" data-post-id="${safeEscapeHtml(postId)}">
                                     ${THUMBS_UP_SVG}
                                 </button>
-                                <div class="side-count likes-count">${rxData.likes}</div>
+                                <div class="side-count likes-count">${Number(rxData.likes) || 0}</div>
                             </div>
                             <div class="side-action-group">
-                                <button type="button" class="side-btn" aria-label="Comments" onclick="event.stopPropagation(); openCommentsDrawer('${escapeHtml(String(postId))}')">
+                                <button type="button" class="side-btn" aria-label="Comments" data-action="comments" data-post-id="${safeEscapeHtml(postId)}">
                                     <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                                 </button>
-                                <div class="side-count comments-count">${commentsCount}</div>
+                                <div class="side-count comments-count">${Number(commentsCount) || 0}</div>
                             </div>
                             <div class="side-action-group">
-                                <button type="button" class="side-btn" aria-label="Share reel" onclick="event.stopPropagation(); sharePost('${escapeHtml(String(postId))}')">
+                                <button type="button" class="side-btn" aria-label="Share reel" data-action="share" data-post-id="${safeEscapeHtml(postId)}">
                                     <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                                 </button>
                                 <div class="side-count">Share</div>
@@ -855,11 +972,29 @@
                         </div>
                     `;
 
+                    overlay.querySelectorAll('.side-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const action = btn.getAttribute('data-action');
+                            const targetPostId = btn.getAttribute('data-post-id');
+                            if (action === 'like' && typeof toggleReaction === 'function') {
+                                toggleReaction(targetPostId, 'like', btn);
+                            } else if (action === 'comments' && typeof openCommentsDrawer === 'function') {
+                                openCommentsDrawer(targetPostId);
+                            } else if (action === 'share' && typeof sharePost === 'function') {
+                                sharePost(targetPostId);
+                            }
+                        });
+                    });
+
                     slide.appendChild(mediaLayer);
                     slide.appendChild(overlay);
-                    feedEl.appendChild(slide);
-                    bindDoubleTapLike(slide, String(postId ?? i));
+                    fragment.appendChild(slide);
+                    bindDoubleTapLike(slide, postId);
                 }
+
+                feedEl.innerHTML = '';
+                feedEl.appendChild(fragment);
 
                 if (typeof bindCustomVideoPlayers === 'function') {
                     bindCustomVideoPlayers(feedEl);
@@ -874,6 +1009,23 @@
                 );
             }
         }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                flushActiveWatch(false);
+                document.querySelectorAll('.nv-video-el').forEach(vid => {
+                    if (!vid.paused) vid.pause();
+                });
+            } else {
+                const activeItem = feedEl.querySelector('.reel-item.is-active');
+                if (activeItem) {
+                    const postId = activeItem.getAttribute('data-post-id');
+                    const vid = activeItem.querySelector('.nv-video-el');
+                    startWatchSession(postId);
+                    if (vid) playReelVideo(vid);
+                }
+            }
+        });
 
         window.addEventListener('pagehide', () => flushActiveWatch(false));
         initReels();
