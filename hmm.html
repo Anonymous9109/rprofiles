@@ -22,7 +22,7 @@
             overflow: hidden;
             -webkit-tap-highlight-color: transparent;
         }
-        button { font: inherit; color: inherit; }
+        button, input { font: inherit; color: inherit; }
 
         .top-bar {
             position: fixed;
@@ -39,6 +39,11 @@
             pointer-events: none;
         }
         .top-bar > * { pointer-events: auto; }
+        .top-left-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
         .brand {
             font-size: 18px;
             font-weight: 800;
@@ -47,16 +52,36 @@
             text-decoration: none;
             text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
         }
-        .pill-link {
-            background: rgba(18, 18, 20, 0.75);
-            border: 1px solid rgba(255, 255, 255, 0.35);
+        .top-search-btn,
+        .top-audio-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(18, 18, 22, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.34);
             color: #ffffff;
-            text-decoration: none;
             font-size: 12px;
             font-weight: 700;
             padding: 6px 12px;
             border-radius: 999px;
+            cursor: pointer;
             backdrop-filter: blur(8px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+        }
+        .top-search-btn:active,
+        .top-audio-btn:active {
+            transform: scale(0.95);
+        }
+        .top-search-btn svg,
+        .top-audio-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2.2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
         }
 
         .reels-feed {
@@ -223,7 +248,6 @@
             align-items: center;
         }
 
-        /* Default (unliked) & general side buttons: dark pill + white border + white icon */
         .reel-side-actions button.reel-action-btn,
         html.dark .reel-side-actions button.reel-action-btn {
             position: relative;
@@ -260,7 +284,6 @@
             transition: fill 0.16s ease, stroke 0.16s ease;
         }
 
-        /* Active liked state: solid white circle + crisp dark/black filled icon */
         .reel-side-actions button.reel-like-btn.is-liked,
         html.dark .reel-side-actions button.reel-like-btn.is-liked {
             background-color: #ffffff !important;
@@ -309,6 +332,197 @@
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
+        }
+
+        /* Right-Sliding Reels Search & Most Watched Drawer */
+        #reels-search-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 2040;
+        }
+        #reels-search-backdrop.open {
+            display: block;
+        }
+
+        .reels-search-drawer {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 100%;
+            max-width: 520px;
+            height: 100vh;
+            height: 100dvh;
+            background: #0b0b0d;
+            color: #ffffff;
+            z-index: 2090;
+            display: flex;
+            flex-direction: column;
+            transition: right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: right;
+            border-left: 1px solid var(--line);
+            box-shadow: -10px 0 32px rgba(0, 0, 0, 0.65);
+        }
+        .reels-search-drawer.open {
+            right: 0;
+        }
+        .reels-search-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
+            border-bottom: 1px solid var(--line);
+            background: #111114;
+            flex-shrink: 0;
+        }
+        .reels-search-back {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .reels-search-input-wrap {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+        }
+        .reels-search-input {
+            width: 100%;
+            background: #1a1a1f !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            border-radius: 999px;
+            padding: 9px 36px 9px 14px;
+            font-size: 14px;
+            outline: none;
+        }
+        .reels-search-input:focus {
+            border-color: #ffffff !important;
+        }
+        .reels-search-clear {
+            position: absolute;
+            right: 8px;
+            background: none;
+            border: none;
+            color: #b3b3bc;
+            font-size: 14px;
+            font-weight: 700;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .reels-search-clear.visible {
+            display: inline-flex;
+        }
+
+        .reels-search-body {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 14px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+            -webkit-overflow-scrolling: touch;
+        }
+        .reels-section-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: #ffffff;
+            margin-bottom: 10px;
+            padding: 0 2px;
+        }
+        .reels-section-sub {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+        /* 3-Column Grid of Most Watched / Matching Videos */
+        .reels-three-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 4px;
+        }
+        .reel-grid-card {
+            position: relative;
+            aspect-ratio: 3 / 4;
+            background: #16161a;
+            border-radius: 6px;
+            overflow: hidden;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            user-select: none;
+        }
+        .reel-grid-card:active {
+            transform: scale(0.98);
+        }
+        .reel-grid-thumb {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            background: #141418;
+            pointer-events: none;
+        }
+        .reel-grid-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to top,
+                rgba(0, 0, 0, 0.78) 0%,
+                rgba(0, 0, 0, 0.12) 45%,
+                rgba(0, 0, 0, 0) 100%
+            );
+            pointer-events: none;
+        }
+        /* View count anchored on bottom-left of each container */
+        .reel-grid-views {
+            position: absolute;
+            left: 6px;
+            bottom: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+            z-index: 2;
+            pointer-events: none;
+            line-height: 1;
+        }
+        .reel-grid-views svg {
+            width: 12px;
+            height: 12px;
+            fill: none;
+            stroke: #ffffff;
+            stroke-width: 2.2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+        .reels-grid-empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: var(--muted);
+            font-size: 13px;
+            padding: 36px 16px;
         }
 
         footer {
@@ -430,8 +644,17 @@
 </head>
 <body>
     <header class="top-bar">
-        <a href="feed.html" class="brand">Nvaritia</a>
-        <a href="create-post.html" class="pill-link">+ Post Video</a>
+        <div class="top-left-group">
+            <a href="feed.html" class="brand">Nvaritia</a>
+            <button type="button" class="top-search-btn" id="open-reels-search-btn" aria-label="Search reels">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <span>Search</span>
+            </button>
+        </div>
+        <button type="button" class="top-audio-btn" id="toggle-reels-audio-btn" aria-label="Toggle sound">
+            <svg id="reels-audio-icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+            <span id="reels-audio-label">Sound On</span>
+        </button>
     </header>
 
     <main id="reels-feed" class="reels-feed" aria-live="polite">
@@ -439,6 +662,26 @@
             <div>Loading feed videos...</div>
         </div>
     </main>
+
+    <div id="reels-search-backdrop" aria-hidden="true"></div>
+    <aside id="reels-search-drawer" class="reels-search-drawer" aria-label="Search reels and most watched videos">
+        <div class="reels-search-header">
+            <button type="button" class="reels-search-back" id="close-reels-search-btn" aria-label="Close search">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <div class="reels-search-input-wrap">
+                <input type="search" id="reels-search-input" class="reels-search-input" placeholder="Search videos, creators, #tags..." autocomplete="off" spellcheck="false">
+                <button type="button" class="reels-search-clear" id="clear-reels-search-btn" aria-label="Clear search">✕</button>
+            </div>
+        </div>
+        <div class="reels-search-body">
+            <div class="reels-section-heading">
+                <span id="reels-grid-heading">Most Watched</span>
+                <span class="reels-section-sub" id="reels-grid-count"></span>
+            </div>
+            <div id="reels-most-watched-grid" class="reels-three-grid"></div>
+        </div>
+    </aside>
 
     <div id="reels-comments-backdrop" aria-hidden="true"></div>
 
@@ -466,16 +709,121 @@
         const loggedUser = typeof requireAuth === 'function' ? requireAuth(true) : { guest: true };
         const feedEl = document.getElementById('reels-feed');
         const backdropEl = document.getElementById('reels-comments-backdrop');
+        const searchBackdropEl = document.getElementById('reels-search-backdrop');
+        const searchDrawerEl = document.getElementById('reels-search-drawer');
+        const searchInputEl = document.getElementById('reels-search-input');
+        const clearSearchBtn = document.getElementById('clear-reels-search-btn');
+        const openSearchBtn = document.getElementById('open-reels-search-btn');
+        const closeSearchBtn = document.getElementById('close-reels-search-btn');
+        const gridHeadingEl = document.getElementById('reels-grid-heading');
+        const gridCountEl = document.getElementById('reels-grid-count');
+        const mostWatchedGridEl = document.getElementById('reels-most-watched-grid');
+        const toggleAudioBtn = document.getElementById('toggle-reels-audio-btn');
+        const audioIconEl = document.getElementById('reels-audio-icon');
+        const audioLabelEl = document.getElementById('reels-audio-label');
         const workerOrigin = typeof WORKER_ORIGIN === 'string' ? WORKER_ORIGIN : '';
 
+        const AUDIO_PREF_KEY = 'nvaritia_reels_muted_v1';
+        const VOLUME_PREF_KEY = 'nvaritia_reels_volume_v1';
+
         const THUMBS_UP_SVG = `<svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>`;
+        const EYE_ICON_SVG = `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+        const SOUND_ON_SVG = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>`;
+        const SOUND_OFF_SVG = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>`;
         const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect width='100%' height='100%' fill='%23222226'/></svg>";
 
         // Map<string, { liked: boolean, count: number, busy: boolean }>
         const reelLikes = new Map();
+        // Array of { post, videoUrl, postId, views }
+        let loadedReelItems = [];
         let activeWatch = null;
+        let activePostId = null;
         let reelObserver = null;
         let drawerObserver = null;
+        let searchDebounceTimer = null;
+
+        let preferredMuted = (() => {
+            try { return localStorage.getItem(AUDIO_PREF_KEY) === '1'; } catch (_) { return false; }
+        })();
+        let preferredVolume = (() => {
+            try {
+                const raw = parseFloat(localStorage.getItem(VOLUME_PREF_KEY));
+                return Number.isFinite(raw) && raw > 0 && raw <= 1 ? raw : 1;
+            } catch (_) { return 1; }
+        })();
+
+        function saveAudioPreferences() {
+            try {
+                localStorage.setItem(AUDIO_PREF_KEY, preferredMuted ? '1' : '0');
+                localStorage.setItem(VOLUME_PREF_KEY, String(preferredVolume));
+            } catch (_) {}
+        }
+
+        function syncAudioToggleButton() {
+            if (!audioIconEl || !audioLabelEl) return;
+            if (preferredMuted) {
+                audioIconEl.innerHTML = SOUND_OFF_SVG;
+                audioLabelEl.textContent = 'Muted';
+            } else {
+                audioIconEl.innerHTML = SOUND_ON_SVG;
+                audioLabelEl.textContent = 'Sound On';
+            }
+        }
+
+        function enforceConsistentVideoAudio(vid, allowUnmuted = true) {
+            if (!vid) return;
+            const targetVol = Math.max(0.05, Math.min(1, preferredVolume || 1));
+            if (Math.abs(vid.volume - targetVol) > 0.01) {
+                vid.volume = targetVol;
+            }
+            const shouldMute = preferredMuted || !allowUnmuted;
+            if (vid.muted !== shouldMute) {
+                vid.muted = shouldMute;
+            }
+        }
+
+        async function playReelVideo(vid) {
+            if (!vid) return;
+            document.querySelectorAll('.nv-video-el').forEach(other => {
+                if (other !== vid) {
+                    other.muted = true;
+                    if (!other.paused) other.pause();
+                }
+            });
+
+            enforceConsistentVideoAudio(vid, !preferredMuted);
+            try {
+                await vid.play();
+                enforceConsistentVideoAudio(vid, !preferredMuted);
+            } catch (_) {
+                // Autoplay with sound may be blocked before first user gesture; fall back to muted play
+                vid.muted = true;
+                try {
+                    await vid.play();
+                } catch (__) {}
+            }
+        }
+
+        function toggleGlobalReelsSound() {
+            preferredMuted = !preferredMuted;
+            if (!preferredMuted && preferredVolume <= 0) {
+                preferredVolume = 1;
+            }
+            saveAudioPreferences();
+            syncAudioToggleButton();
+
+            const currentSlide = feedEl.querySelector(`.reel-item[data-post-id="${CSS.escape(activePostId || '')}"]`)
+                || feedEl.querySelector('.reel-item.is-active')
+                || feedEl.querySelector('.reel-item');
+            const currentVid = currentSlide ? currentSlide.querySelector('.nv-video-el') : null;
+
+            if (currentVid) {
+                enforceConsistentVideoAudio(currentVid, !preferredMuted);
+                if (!preferredMuted && currentVid.paused) {
+                    currentVid.play().catch(() => {});
+                }
+            }
+        }
 
         function safeEscapeHtml(str) {
             if (typeof escapeHtml === 'function') return escapeHtml(str);
@@ -516,6 +864,24 @@
                 return getDisplayName(post, post?.username || post?.user_email || 'User');
             }
             return String(post?.display_name || post?.username || 'User').trim() || 'User';
+        }
+
+        function formatCompactCount(num) {
+            const n = Math.max(0, Number(num) || 0);
+            if (n >= 1000000) {
+                const v = (n / 1000000).toFixed(1).replace(/\.0$/, '');
+                return `${v}M`;
+            }
+            if (n >= 1000) {
+                const v = (n / 1000).toFixed(1).replace(/\.0$/, '');
+                return `${v}K`;
+            }
+            return String(n);
+        }
+
+        function getPostViewCount(post) {
+            const raw = post?.total_views ?? post?.view_count ?? post?.views_count ?? post?.views ?? 0;
+            return Math.max(0, Number(raw) || 0);
         }
 
         function renderLikeButtonDom(postId, liked) {
@@ -615,7 +981,6 @@
                     throw new Error(data.error || 'Failed to update like');
                 }
 
-                // Treat only explicit 'like' as liked; anything else (null, 'dislike', etc.) is unliked
                 const confirmedLiked = data.userReaction === 'like';
                 const confirmedCount = typeof data.likes === 'number' ? data.likes : optimisticCount;
 
@@ -623,7 +988,6 @@
                 updateAllLikeButtonsForPost(idStr, confirmedLiked, confirmedCount);
                 return confirmedLiked;
             } catch (err) {
-                // Roll back cleanly if server fails
                 reelLikes.set(idStr, { liked: cur.liked, count: cur.count, busy: false });
                 updateAllLikeButtonsForPost(idStr, cur.liked, cur.count);
                 if (typeof showToast === 'function') {
@@ -676,26 +1040,6 @@
             }
         }
 
-        async function playReelVideo(vid) {
-            if (!vid) return;
-            document.querySelectorAll('.nv-video-el').forEach(other => {
-                if (other !== vid && !other.paused) {
-                    other.pause();
-                }
-            });
-
-            try {
-                vid.muted = false;
-                vid.volume = 1;
-                await vid.play();
-            } catch (_) {
-                try {
-                    vid.muted = true;
-                    await vid.play();
-                } catch (_) {}
-            }
-        }
-
         function showDoubleTapBurst(slide) {
             if (!slide) return;
             let burst = slide.querySelector('.double-tap-burst');
@@ -741,6 +1085,188 @@
                     }, 280);
                 }
             });
+        }
+
+        /* ===== RIGHT-SLIDING SEARCH & MOST WATCHED 3-COLUMN GRID ===== */
+        function mergeVideoCandidates(items) {
+            const map = new Map();
+            for (const item of items) {
+                if (!item || !item.post || !item.videoUrl || !checkIsVideo(item.videoUrl)) continue;
+                const id = String(item.post.id ?? '');
+                if (!id) continue;
+                const views = Math.max(Number(item.views) || 0, getPostViewCount(item.post));
+                if (!map.has(id)) {
+                    map.set(id, { post: item.post, videoUrl: item.videoUrl, postId: id, views });
+                } else {
+                    const existing = map.get(id);
+                    existing.views = Math.max(existing.views, views);
+                    existing.post = { ...existing.post, ...item.post };
+                }
+            }
+            return [...map.values()];
+        }
+
+        function renderThreeColumnVideoGrid(items, query = '') {
+            if (!mostWatchedGridEl) return;
+            const trimmedQuery = String(query || '').trim();
+            const qLower = trimmedQuery.toLowerCase();
+
+            let filtered = items.slice();
+            if (qLower) {
+                filtered = filtered.filter(({ post }) => {
+                    const caption = String(post.content || '').toLowerCase();
+                    const uname = String(post.username || '').toLowerCase();
+                    const dname = String(post.display_name || '').toLowerCase();
+                    return caption.includes(qLower) || uname.includes(qLower) || dname.includes(qLower);
+                });
+            }
+
+            // Sort by most watched (highest view count first)
+            filtered.sort((a, b) => (b.views || 0) - (a.views || 0));
+
+            if (gridHeadingEl) {
+                gridHeadingEl.textContent = trimmedQuery ? `Results for "${trimmedQuery}"` : 'Most Watched';
+            }
+            if (gridCountEl) {
+                gridCountEl.textContent = filtered.length ? `${filtered.length} ${filtered.length === 1 ? 'video' : 'videos'}` : '';
+            }
+
+            if (!filtered.length) {
+                mostWatchedGridEl.innerHTML = `<div class="reels-grid-empty">${trimmedQuery ? 'No matching videos found.' : 'No videos available yet.'}</div>`;
+                return;
+            }
+
+            mostWatchedGridEl.innerHTML = filtered.map(({ post, videoUrl, postId, views }) => {
+                const label = getAuthorDisplayLabel(post);
+                const viewText = formatCompactCount(views);
+                return `
+                    <div class="reel-grid-card" data-target-post-id="${safeEscapeHtml(postId)}" title="${safeEscapeHtml(label)}">
+                        <video
+                            class="reel-grid-thumb"
+                            src="${safeEscapeHtml(videoUrl)}#t=0.1"
+                            preload="metadata"
+                            muted
+                            playsinline
+                        ></video>
+                        <div class="reel-grid-scrim"></div>
+                        <div class="reel-grid-views">
+                            ${EYE_ICON_SVG}
+                            <span>${safeEscapeHtml(viewText)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            mostWatchedGridEl.querySelectorAll('.reel-grid-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const targetId = card.getAttribute('data-target-post-id');
+                    closeReelsSearchDrawer();
+                    scrollToReelById(targetId);
+                });
+            });
+        }
+
+        function scrollToReelById(postId) {
+            if (!postId) return;
+            const slide = feedEl.querySelector(`.reel-item[data-post-id="${CSS.escape(String(postId))}"]`);
+            if (!slide) return;
+
+            slide.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            activePostId = String(postId);
+            startWatchSession(activePostId);
+            const vid = slide.querySelector('.nv-video-el');
+            if (vid) playReelVideo(vid);
+        }
+
+        async function runRemoteVideoSearch(query) {
+            const trimmed = String(query || '').trim();
+            if (!trimmed || trimmed.length < 2 || !workerOrigin) return;
+
+            try {
+                const email = (loggedUser && !loggedUser.guest && loggedUser.email) ? loggedUser.email : '';
+                const params = new URLSearchParams({ q: trimmed });
+                if (email) params.set('email', email);
+                const res = await fetch(`${workerOrigin}/api/search?${params.toString()}`, {
+                    headers: getAuthHeaders()
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const remoteVideos = (Array.isArray(data.posts) ? data.posts : [])
+                    .filter(p => p && checkIsVideo(p.media_url))
+                    .map(p => ({
+                        post: p,
+                        videoUrl: p.media_url,
+                        postId: String(p.id),
+                        views: getPostViewCount(p)
+                    }));
+
+                if (remoteVideos.length && (searchInputEl ? searchInputEl.value.trim() : '') === trimmed) {
+                    const combined = mergeVideoCandidates([...loadedReelItems, ...remoteVideos]);
+                    renderThreeColumnVideoGrid(combined, trimmed);
+                }
+            } catch (_) {}
+        }
+
+        function openReelsSearchDrawer() {
+            if (!searchDrawerEl || !searchBackdropEl) return;
+            searchBackdropEl.classList.add('open');
+            requestAnimationFrame(() => searchDrawerEl.classList.add('open'));
+            const currentQuery = searchInputEl ? searchInputEl.value : '';
+            if (clearSearchBtn) clearSearchBtn.classList.toggle('visible', Boolean(currentQuery.trim()));
+            renderThreeColumnVideoGrid(loadedReelItems, currentQuery);
+            setTimeout(() => {
+                if (searchInputEl) searchInputEl.focus({ preventScroll: true });
+            }, 140);
+        }
+
+        function closeReelsSearchDrawer() {
+            if (!searchDrawerEl || !searchBackdropEl) return;
+            searchDrawerEl.classList.remove('open');
+            searchBackdropEl.classList.remove('open');
+            if (searchInputEl && document.activeElement === searchInputEl) {
+                searchInputEl.blur();
+            }
+        }
+
+        function bindSearchDrawerEvents() {
+            if (openSearchBtn) {
+                openSearchBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openReelsSearchDrawer();
+                });
+            }
+            if (closeSearchBtn) {
+                closeSearchBtn.addEventListener('click', closeReelsSearchDrawer);
+            }
+            if (searchBackdropEl) {
+                searchBackdropEl.addEventListener('click', closeReelsSearchDrawer);
+            }
+            if (toggleAudioBtn) {
+                toggleAudioBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleGlobalReelsSound();
+                });
+            }
+            if (searchInputEl) {
+                searchInputEl.addEventListener('input', () => {
+                    const q = searchInputEl.value;
+                    if (clearSearchBtn) clearSearchBtn.classList.toggle('visible', Boolean(q.trim()));
+                    renderThreeColumnVideoGrid(loadedReelItems, q);
+
+                    clearTimeout(searchDebounceTimer);
+                    if (q.trim().length >= 2) {
+                        searchDebounceTimer = setTimeout(() => runRemoteVideoSearch(q.trim()), 250);
+                    }
+                });
+            }
+            if (clearSearchBtn && searchInputEl) {
+                clearSearchBtn.addEventListener('click', () => {
+                    searchInputEl.value = '';
+                    clearSearchBtn.classList.remove('visible');
+                    renderThreeColumnVideoGrid(loadedReelItems, '');
+                    searchInputEl.focus({ preventScroll: true });
+                });
+            }
         }
 
         function ensureDragHandleOnDrawer() {
@@ -895,7 +1421,12 @@
             const posts = Array.isArray(data.posts) ? data.posts : [];
             const videos = posts
                 .filter(post => post && checkIsVideo(post.media_url))
-                .map(post => ({ post, videoUrl: post.media_url }));
+                .map(post => ({
+                    post,
+                    videoUrl: post.media_url,
+                    postId: String(post.id ?? ''),
+                    views: getPostViewCount(post)
+                }));
 
             return { videos, totalPosts: posts.length };
         }
@@ -950,6 +1481,7 @@
                 const firstVid = items[0].querySelector('.nv-video-el');
                 const firstId = items[0].getAttribute('data-post-id');
                 items[0].classList.add('is-active');
+                activePostId = firstId;
                 startWatchSession(firstId);
                 playReelVideo(firstVid);
                 return;
@@ -963,21 +1495,23 @@
 
                     if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
                         item.classList.add('is-active');
+                        activePostId = postId;
                         startWatchSession(postId);
                         if (vid) playReelVideo(vid);
-                    } else if (!entry.isIntersecting || entry.intersectionRatio < 0.4) {
+                    } else if (!entry.isIntersecting) {
                         item.classList.remove('is-active');
                         if (activeWatch && activeWatch.postId === postId) {
                             flushActiveWatch(false);
                         }
-                        if (vid && !vid.paused) {
-                            vid.pause();
+                        if (vid) {
+                            vid.muted = true;
+                            if (!vid.paused) vid.pause();
                         }
                     }
                 });
             }, {
                 root: feedEl,
-                threshold: [0.4, 0.65]
+                threshold: [0, 0.65]
             });
 
             items.forEach(item => reelObserver.observe(item));
@@ -986,6 +1520,8 @@
         async function initReels() {
             flushActiveWatch(false);
             reelLikes.clear();
+            loadedReelItems = [];
+            syncAudioToggleButton();
             renderState('Loading feed videos...', '', false);
 
             try {
@@ -1004,9 +1540,10 @@
                 const reactionsList = await fetchReactionsBatch(videos, viewerEmail);
 
                 const fragment = document.createDocumentFragment();
+                const normalizedItems = [];
 
                 for (let i = 0; i < videos.length; i++) {
-                    const { post, videoUrl } = videos[i];
+                    const { post, videoUrl, views } = videos[i];
                     const rxData = reactionsList[i] || { likes: post.likes_count || 0, dislikes: post.dislikes_count || 0, userReaction: null };
                     const displayLabel = getAuthorDisplayLabel(post);
                     const username = post.username || 'user';
@@ -1016,6 +1553,8 @@
                     const caption = post.content || '';
                     const postId = String(post.id ?? `reel-${i}`);
                     const commentsCount = post.comments_count ?? 0;
+
+                    normalizedItems.push({ post, videoUrl, postId, views });
 
                     const initialLiked = rxData.userReaction === 'like';
                     const initialLikes = Math.max(0, Number(rxData.likes) || 0);
@@ -1044,6 +1583,17 @@
                     const vid = mediaLayer.querySelector('.nv-video-el');
                     if (vid) {
                         vid.loop = true;
+                        enforceConsistentVideoAudio(vid, !preferredMuted);
+                        vid.addEventListener('volumechange', () => {
+                            if (vid.volume > 0 && Math.abs(vid.volume - preferredVolume) > 0.01) {
+                                preferredVolume = vid.volume;
+                                saveAudioPreferences();
+                            }
+                            if (activePostId === postId && !vid.paused && vid.muted !== preferredMuted) {
+                                enforceConsistentVideoAudio(vid, !preferredMuted);
+                                syncAudioToggleButton();
+                            }
+                        });
                         vid.addEventListener('ended', () => {
                             flushActiveWatch(true);
                         });
@@ -1113,12 +1663,14 @@
                     bindMediaGestures(slide, postId);
                 }
 
+                loadedReelItems = normalizedItems;
                 feedEl.innerHTML = '';
                 feedEl.appendChild(fragment);
 
                 if (typeof bindCustomVideoPlayers === 'function') {
                     bindCustomVideoPlayers(feedEl);
                 }
+                renderThreeColumnVideoGrid(loadedReelItems, searchInputEl ? searchInputEl.value : '');
                 setupCommentsSheetGestures();
                 setupReelObserver();
             } catch (err) {
@@ -1141,6 +1693,7 @@
                 if (activeItem) {
                     const postId = activeItem.getAttribute('data-post-id');
                     const vid = activeItem.querySelector('.nv-video-el');
+                    activePostId = postId;
                     startWatchSession(postId);
                     if (vid) playReelVideo(vid);
                 }
@@ -1148,6 +1701,7 @@
         });
 
         window.addEventListener('pagehide', () => flushActiveWatch(false));
+        bindSearchDrawerEvents();
         initReels();
     </script>
 </body>
