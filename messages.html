@@ -65,7 +65,7 @@
         .receipt.seen { color: #2563eb; font-weight: 600; }
 
         /* Shared Post Card in Chat */
-        .shared-post-card { max-width: min(82%, 340px); border-radius: 14px; overflow: hidden; border: 1px solid #dcdcdc; background: #ffffff; color: #111; cursor: pointer; text-align: left; transition: opacity 0.15s ease; }
+        .shared-post-card { width: min(82%, 340px); border-radius: 14px; overflow: hidden; border: 1px solid #dcdcdc; background: #ffffff; color: #111; cursor: pointer; text-align: left; transition: opacity 0.15s ease; }
         .shared-post-card:hover { opacity: 0.94; }
         .shared-post-card.sent { background: #18181b; color: #fff; border-color: #27272a; align-self: flex-end; }
         .shared-post-card.received { background: #ffffff; color: #111; border-color: #e4e4e7; align-self: flex-start; }
@@ -252,39 +252,85 @@
             return String(dn || un || fallback || "").trim();
         }
 
+        function extractJsonAfterPrefix(str) {
+            const idx = str.indexOf("{");
+            if (idx === -1) return null;
+            const jsonPart = str.slice(idx).trim();
+            try {
+                return JSON.parse(jsonPart);
+            } catch (e) {
+                return null;
+            }
+        }
+
         function normalizeSharedPost(obj) {
-            if (!obj || typeof obj !== "object") return null;
-            const postId = obj.postId || obj.post_id || obj.id || "";
-            const author = obj.authorDisplayName || obj.author_display_name || obj.authorUsername || obj.author_username || obj.author || "";
-            const content = obj.content ?? obj.caption ?? obj.text ?? "";
-            const mediaUrl = obj.mediaUrl || obj.media_url || obj.imageUrl || obj.image_url || obj.videoUrl || obj.video_url || "";
-            if (!postId && !author && !content && !mediaUrl) return null;
+            if (!obj) return null;
+            if (typeof obj === "string") {
+                try {
+                    obj = JSON.parse(obj);
+                } catch (e) {
+                    return { postId: "", author: "Shared Post", content: obj, mediaUrl: "" };
+                }
+            }
+            if (typeof obj !== "object") return null;
+
+            const postId = obj.postId ?? obj.post_id ?? obj.id ?? obj.sharedPostId ?? "";
+            const author =
+                obj.authorDisplayName ??
+                obj.author_display_name ??
+                obj.authorName ??
+                obj.author_name ??
+                obj.authorUsername ??
+                obj.author_username ??
+                obj.username ??
+                obj.author ??
+                "";
+            const content =
+                obj.content ??
+                obj.caption ??
+                obj.text ??
+                obj.body ??
+                obj.title ??
+                "";
+            const mediaUrl =
+                obj.mediaUrl ??
+                obj.media_url ??
+                obj.imageUrl ??
+                obj.image_url ??
+                obj.videoUrl ??
+                obj.video_url ??
+                obj.url ??
+                "";
+
             return {
-                postId: String(postId || ""),
-                author: String(author || "Post").trim(),
+                postId: String(postId || "").trim(),
+                author: String(author || "Shared Post").trim(),
                 content: String(content || "").trim(),
                 mediaUrl: String(mediaUrl || "").trim()
             };
         }
 
         function parseSharedPost(raw) {
-            if (typeof raw !== "string") return normalizeSharedPost(raw);
-            const trimmed = raw.trim();
-            if (trimmed.startsWith(postSharePrefix)) {
-                try {
-                    const parsed = JSON.parse(trimmed.slice(postSharePrefix.length));
-                    return normalizeSharedPost(parsed);
-                } catch (e) {
-                    return null;
-                }
+            if (!raw) return null;
+            if (typeof raw === "object") {
+                return normalizeSharedPost(raw);
             }
+            if (typeof raw !== "string") return null;
+
+            const trimmed = raw.trim();
+            if (trimmed.includes("__NVARITIA_POST__") || trimmed.startsWith("__NVARITIA_")) {
+                const parsed = extractJsonAfterPrefix(trimmed);
+                if (parsed) return normalizeSharedPost(parsed);
+                return { postId: "", author: "Shared Post", content: trimmed.replace(/^__NVARITIA_[A-Z0-9_]+:*/i, "").trim(), mediaUrl: "" };
+            }
+
             if (typeof parseSharedPostContent === "function") {
                 try {
-                    const parsed = parseSharedPostContent(trimmed);
-                    const norm = normalizeSharedPost(parsed);
-                    if (norm) return norm;
+                    const helperResult = parseSharedPostContent(trimmed);
+                    if (helperResult) return normalizeSharedPost(helperResult);
                 } catch (e) {}
             }
+
             return null;
         }
 
@@ -292,7 +338,7 @@
             const shared = parseSharedPost(raw);
             if (!shared) return raw || "";
             if (shared.author && shared.content) return `Shared ${shared.author}'s post: ${shared.content}`;
-            if (shared.author) return `Shared ${shared.author}'s post`;
+            if (shared.author && shared.author !== "Shared Post") return `Shared ${shared.author}'s post`;
             return shared.content ? `Shared post: ${shared.content}` : "Shared a post";
         }
 
@@ -309,18 +355,20 @@
             if (shared.mediaUrl) {
                 const safeUrl = escapeHtml(shared.mediaUrl);
                 if (isVideoUrl(shared.mediaUrl)) {
-                    mediaHtml = `<video class="shared-post-media" src="${safeUrl}" muted playsinline preload="metadata" onerror="this.style.display='none'"></video>`;
+                    mediaHtml = `<video class="shared-post-media" src="${safeUrl}" controls playsinline preload="metadata" onclick="event.stopPropagation()" onerror="this.style.display='none'"></video>`;
                 } else {
                     mediaHtml = `<img class="shared-post-media" src="${safeUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`;
                 }
             }
 
+            const bodyText = shared.content || (!shared.mediaUrl ? "Open shared post" : "");
+
             return `
                 <div class="shared-post-card ${isSent ? 'sent' : 'received'}" onclick="window.location.href='${postHref}'">
                     <div class="shared-post-badge">Shared Post</div>
-                    <div class="shared-post-author">${escapeHtml(shared.author)}</div>
+                    <div class="shared-post-author">${escapeHtml(shared.author || "Shared Post")}</div>
                     ${mediaHtml}
-                    ${shared.content ? `<div class="shared-post-caption">${escapeHtml(shared.content)}</div>` : ''}
+                    ${bodyText ? `<div class="shared-post-caption">${escapeHtml(bodyText)}</div>` : ''}
                     <div class="shared-post-cta">Tap to view post →</div>
                 </div>
             `;
@@ -862,10 +910,11 @@
 
                 chatContainer.innerHTML = data.messages.map((m, i) => {
                     const isSent = m.sender_email.toLowerCase() === me;
-                    const shared = parseSharedPost(m.content);
+                    const rawContent = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
+                    const shared = parseSharedPost(rawContent);
                     let html = shared
                         ? renderSharedPostCard(shared, isSent)
-                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(m.content)}</div>`;
+                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(rawContent)}</div>`;
 
                     if (isSent && i === lastSentIdx) {
                         if (m.read_at && m.read_at !== "") {
