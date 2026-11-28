@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nvaritia - Messages & Activity</title>
-   <style>
+    <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { background: #ffffff; color: #111; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; display: flex; flex-direction: column; min-height: 100vh; padding-top: 48px; padding-bottom: 54px; }
         header, footer { background: #ffffff; border-color: #e5e5e5; position: fixed; left: 0; width: 100%; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
@@ -12,7 +12,7 @@
         footer { border-top: 1px solid #e5e5e5; height: 50px; bottom: 0; justify-content: space-around; }
         .brand { font-size: 18px; font-weight: bold; color: #111; text-decoration: none; }
         .wrapper { width: 100%; max-width: 680px; margin: 0 auto; padding: 16px; flex-grow: 1; }
-        
+
         .footer-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; text-decoration: none; font-size: 10px; font-weight: 600; gap: 2px; }
         .footer-tab.active { color: #000; }
         .footer-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -117,7 +117,7 @@
         <div id="stories-tray" class="stories-tray" style="display: none;"></div>
 
         <div class="section-title">Messages</div>
-        
+
         <!-- Activity & Notifications Conversation-Style Entry -->
         <div id="activity-thread-entry" class="inbox-item" onclick="openActivityDrawer()">
             <div class="story-ring-wrapper">
@@ -175,7 +175,54 @@
 
     <script src="app.js"></script>
     <script>
-        const currentUser = requireAuth();
+        const currentUser = typeof requireAuth === "function" ? requireAuth() : { email: "" };
+        const apiOrigin = typeof WORKER_ORIGIN !== "undefined" ? WORKER_ORIGIN : "";
+
+        function getHeaders(extra = {}) {
+            if (typeof authHeaders === "function") {
+                try {
+                    return authHeaders(extra);
+                } catch (e) {}
+            }
+            const token = localStorage.getItem("token") || localStorage.getItem("nvaritia_token") || "";
+            return {
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                ...extra
+            };
+        }
+
+        function esc(str) {
+            if (typeof escapeHtml === "function") return escapeHtml(str);
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function badge(v) {
+            if (typeof renderVerifiedBadge === "function") return renderVerifiedBadge(v);
+            return v ? ' <span title="Verified">✓</span>' : "";
+        }
+
+        async function fetchJson(url, opts = {}, timeoutMs = 12000) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { ...opts, signal: ctrl.signal });
+                let data = {};
+                try {
+                    data = await res.json();
+                } catch (e) {
+                    data = {};
+                }
+                return { ok: res.ok, status: res.status, data };
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
         let activePeer = null;
         let isActivityDrawerOpen = false;
         let threadTimer = null;
@@ -185,7 +232,6 @@
         let inboxLoadedOnce = false;
         let inboxLastMessages = {};
 
-        // Cache active stories by lowercase email or username
         const storyCache = new Map();
         let friendStoriesList = [];
         let cachedNotifications = [];
@@ -238,24 +284,23 @@
             let mediaHtml = "";
             if (mediaUrl) {
                 if (isVideoUrl(mediaUrl)) {
-                    mediaHtml = `<video class="shared-post-media" src="${escapeHtml(mediaUrl)}" muted playsinline preload="metadata"></video>`;
+                    mediaHtml = `<video class="shared-post-media" src="${esc(mediaUrl)}" muted playsinline preload="metadata"></video>`;
                 } else {
-                    mediaHtml = `<img class="shared-post-media" src="${escapeHtml(mediaUrl)}" alt="" loading="lazy">`;
+                    mediaHtml = `<img class="shared-post-media" src="${esc(mediaUrl)}" alt="" loading="lazy">`;
                 }
             }
 
             return `
                 <div class="shared-post-card ${isSent ? 'sent' : 'received'}" onclick="window.location.href='${postHref}'">
                     <div class="shared-post-badge">Shared Post</div>
-                    <div class="shared-post-author">${escapeHtml(author)}</div>
+                    <div class="shared-post-author">${esc(author)}</div>
                     ${mediaHtml}
-                    ${caption ? `<div class="shared-post-caption">${escapeHtml(caption)}</div>` : ''}
+                    ${caption ? `<div class="shared-post-caption">${esc(caption)}</div>` : ''}
                     <div class="shared-post-cta">Tap to view post →</div>
                 </div>
             `;
         }
 
-        // Watched stories persistence (keyed by story ID so new stories reset automatically)
         const WATCHED_STORIES_KEY = `nvaritia_watched_stories_${(currentUser.email || '').toLowerCase()}`;
         function getWatchedStoryIds() {
             try {
@@ -278,6 +323,7 @@
 
         function showToast(message) {
             const toast = document.getElementById('app-toast');
+            if (!toast) return;
             toast.innerText = message;
             toast.classList.add('show');
             setTimeout(() => {
@@ -287,12 +333,10 @@
 
         const AVATAR_PLACEHOLDER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect width='100%' height='100%' fill='%23f0f0f0'/></svg>";
 
-        // Load horizontal row of friends' stories
         async function loadFriendStories() {
             try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/stories/friends`, { headers: authHeaders() });
-                const data = await res.json();
-                if (!res.ok) return;
+                const { ok, data } = await fetchJson(`${apiOrigin}/api/stories/friends`, { headers: getHeaders() });
+                if (!ok) return;
 
                 friendStoriesList = data.stories || [];
                 for (const s of friendStoriesList) {
@@ -308,6 +352,7 @@
 
         function renderStoriesTray() {
             const tray = document.getElementById('stories-tray');
+            if (!tray) return;
             if (!friendStoriesList.length) {
                 tray.style.display = 'none';
                 tray.innerHTML = '';
@@ -318,7 +363,6 @@
             const unwatched = [];
             const watched = [];
 
-            // friendStoriesList is already ordered latest-first by created_at DESC
             for (const s of friendStoriesList) {
                 if (watchedSet.has(s.id)) watched.push(s);
                 else unwatched.push(s);
@@ -337,27 +381,28 @@
                     <div class="story-ring-wrapper has-story${isWatched ? ' watched' : ''}">
                         <img class="avatar" src="${s.pfp_url || AVATAR_PLACEHOLDER}" alt="">
                     </div>
-                    <div class="story-tray-name">${escapeHtml(labelName)}</div>
+                    <div class="story-tray-name">${esc(labelName)}</div>
                 `;
                 item.addEventListener('click', () => {
                     markStoryWatched(s.id);
-                    openStory({
-                        mediaUrl: s.media_url,
-                        createdAt: s.created_at,
-                        ownerEmail: s.user_email,
-                        onDeleted: () => {
-                            friendStoriesList = friendStoriesList.filter(st => st.id !== s.id);
-                            storyCache.delete((s.user_email || '').toLowerCase());
-                            renderStoriesTray();
-                            hydrateStoryRings(document);
-                        }
-                    });
+                    if (typeof openStory === "function") {
+                        openStory({
+                            mediaUrl: s.media_url,
+                            createdAt: s.created_at,
+                            ownerEmail: s.user_email,
+                            onDeleted: () => {
+                                friendStoriesList = friendStoriesList.filter(st => st.id !== s.id);
+                                storyCache.delete((s.user_email || '').toLowerCase());
+                                renderStoriesTray();
+                                hydrateStoryRings(document);
+                            }
+                        });
+                    }
                 });
                 tray.appendChild(item);
             }
         }
 
-        // Hydrates story rings on any .story-ring-wrapper[data-story-user]
         async function hydrateStoryRings(rootEl = document) {
             const wrappers = Array.from(rootEl.querySelectorAll('.story-ring-wrapper[data-story-user]'));
             const uniqueUsers = [...new Set(wrappers.map(w => w.getAttribute('data-story-user')).filter(Boolean))];
@@ -367,12 +412,11 @@
                 const key = identifier.toLowerCase();
                 if (!storyCache.has(key)) {
                     try {
-                        const url = identifier.includes('@')
-                            ? `${WORKER_ORIGIN}/api/stories/get?email=${encodeURIComponent(identifier)}`
-                            : `${WORKER_ORIGIN}/api/profile/${encodeURIComponent(identifier)}`;
-                        const res = await fetch(url);
-                        const data = await res.json();
-                        const story = res.ok && data.story ? data.story : null;
+                        const targetUrl = identifier.includes('@')
+                            ? `${apiOrigin}/api/stories/get?email=${encodeURIComponent(identifier)}`
+                            : `${apiOrigin}/api/profile/${encodeURIComponent(identifier)}`;
+                        const { ok, data } = await fetchJson(targetUrl);
+                        const story = ok && data.story ? data.story : null;
                         const ownerEmail = (data.user && data.user.email) || (identifier.includes('@') ? identifier : '');
                         storyCache.set(key, story ? { ...story, ownerEmail } : null);
                     } catch (e) {
@@ -391,16 +435,18 @@
                         w.onclick = (e) => {
                             e.stopPropagation();
                             markStoryWatched(story.id);
-                            openStory({
-                                mediaUrl: story.media_url,
-                                createdAt: story.created_at,
-                                ownerEmail: story.ownerEmail,
-                                onDeleted: () => {
-                                    storyCache.delete(key);
-                                    w.classList.remove('has-story', 'watched');
-                                    w.onclick = null;
-                                }
-                            });
+                            if (typeof openStory === "function") {
+                                openStory({
+                                    mediaUrl: story.media_url,
+                                    createdAt: story.created_at,
+                                    ownerEmail: story.ownerEmail,
+                                    onDeleted: () => {
+                                        storyCache.delete(key);
+                                        w.classList.remove('has-story', 'watched');
+                                        w.onclick = null;
+                                    }
+                                });
+                            }
                         };
                     } else {
                         w.classList.remove('has-story', 'watched');
@@ -485,13 +531,12 @@
         async function respondToFriendRequest(requestId, action, el) {
             el.querySelectorAll('.fr-btn').forEach(b => b.disabled = true);
             try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/friends/respond`, {
+                const { ok, data } = await fetchJson(`${apiOrigin}/api/friends/respond`, {
                     method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    headers: getHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ requestId, action })
                 });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error);
+                if (!ok) throw new Error(data.error || 'Failed to respond');
 
                 cachedFriendRequests = cachedFriendRequests.filter(r => r.id !== requestId);
                 el.remove();
@@ -514,28 +559,32 @@
 
         async function loadActivity() {
             const previewEl = document.getElementById('activity-preview');
+            let anySucceeded = false;
+
             try {
-                const [notifRes, reqRes] = await Promise.all([
-                    fetch(`${WORKER_ORIGIN}/api/notifications`, { headers: authHeaders() }),
-                    fetch(`${WORKER_ORIGIN}/api/friends/requests`, { headers: authHeaders() })
-                ]);
-                const data = await notifRes.json();
-                if (!notifRes.ok) throw new Error(data.error);
-
-                let friendRequests = [];
-                try {
-                    if (reqRes.ok) friendRequests = (await reqRes.json()).requests || [];
-                } catch (e) {}
-
-                cachedNotifications = data.notifications || [];
-                cachedFriendRequests = friendRequests;
-                updateActivityPreview();
-
-                if (isActivityDrawerOpen) {
-                    renderActivityDrawerItems();
+                const notifRes = await fetchJson(`${apiOrigin}/api/notifications`, { headers: getHeaders() });
+                if (notifRes.ok) {
+                    cachedNotifications = notifRes.data.notifications || [];
+                    anySucceeded = true;
                 }
-            } catch (err) {
-                if (previewEl) previewEl.textContent = 'Failed to load activity';
+            } catch (e) {}
+
+            try {
+                const reqRes = await fetchJson(`${apiOrigin}/api/friends/requests`, { headers: getHeaders() });
+                if (reqRes.ok) {
+                    cachedFriendRequests = reqRes.data.requests || [];
+                    anySucceeded = true;
+                }
+            } catch (e) {}
+
+            if (anySucceeded) {
+                updateActivityPreview();
+            } else if (previewEl && previewEl.textContent === 'Loading activity...') {
+                previewEl.textContent = 'No new activity';
+            }
+
+            if (isActivityDrawerOpen) {
+                renderActivityDrawerItems();
             }
         }
 
@@ -578,11 +627,11 @@
                 const storyKey = r.email || r.username || '';
                 const reqName = getUserDisplayName(r, r.username);
                 el.innerHTML = `
-                    <div class="story-ring-wrapper" data-story-user="${escapeHtml(storyKey)}">
+                    <div class="story-ring-wrapper" data-story-user="${esc(storyKey)}">
                         <img class="avatar" src="${r.pfp_url || AVATAR_PLACEHOLDER}">
                     </div>
                     <div class="info">
-                        <div class="name">${escapeHtml(reqName)}${renderVerifiedBadge(r.verified)}</div>
+                        <div class="name">${esc(reqName)}${badge(r.verified)}</div>
                         <div class="preview">sent you a friend request</div>
                     </div>
                     <div class="fr-actions">
@@ -613,12 +662,12 @@
                 const timeStr = new Date(n.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
 
                 el.innerHTML = `
-                    <div class="story-ring-wrapper" data-story-user="${escapeHtml(storyKey)}">
+                    <div class="story-ring-wrapper" data-story-user="${esc(storyKey)}">
                         <img class="avatar" src="${n.actor_pfp || AVATAR_PLACEHOLDER}">
                     </div>
                     <div class="info">
-                        <div class="name">${escapeHtml(actorName)}${renderVerifiedBadge(n.actor_verified)}</div>
-                        <div class="preview">${escapeHtml(actionText)} • ${timeStr}</div>
+                        <div class="name">${esc(actorName)}${badge(n.actor_verified)}</div>
+                        <div class="preview">${esc(actionText)} • ${timeStr}</div>
                     </div>
                 `;
                 el.addEventListener('click', () => {
@@ -638,19 +687,24 @@
 
         async function loadInbox() {
             const container = document.getElementById('inbox-container');
+            if (!container) return;
             try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/messages/inbox`, { headers: authHeaders() });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error);
+                const { ok, data } = await fetchJson(`${apiOrigin}/api/messages/inbox`, { headers: getHeaders() });
+                if (!ok) {
+                    container.innerHTML = `<p style="color: #666; padding: 12px 6px; font-size: 12px;">${esc(data.error || 'No conversations yet.')}</p>`;
+                    return;
+                }
 
-                if (!data.conversations.length) {
+                const convos = data.conversations || [];
+                if (!convos.length) {
                     container.innerHTML = '<p style="color: #666; padding: 12px 6px; font-size: 12px;">No conversations yet.</p>';
                     return;
                 }
 
                 container.innerHTML = '';
-                for (const conv of data.conversations) {
+                for (const conv of convos) {
                     const peer = conv.peer;
+                    if (!peer || !peer.email) continue;
                     const peerEmail = peer.email.toLowerCase();
                     const peerName = getUserDisplayName(peer, peer.username);
                     const lastMsg = conv.last_message;
@@ -670,22 +724,22 @@
                     const el = document.createElement('div');
                     el.className = 'inbox-item';
                     el.innerHTML = `
-                        <div class="story-ring-wrapper" data-story-user="${escapeHtml(peer.email)}">
+                        <div class="story-ring-wrapper" data-story-user="${esc(peer.email)}">
                             <img class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}">
                         </div>
                         <div class="info">
-                            <div class="name">${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}</div>
-                            <div class="preview">${escapeHtml(previewText)}</div>
+                            <div class="name">${esc(peerName)}${badge(peer.verified)}</div>
+                            <div class="preview">${esc(previewText)}</div>
                         </div>
                     `;
-                    // Whole container is clickable to open conversation
                     el.addEventListener('click', () => openDrawer(peer));
                     container.appendChild(el);
                 }
                 inboxLoadedOnce = true;
                 hydrateStoryRings(container);
             } catch (err) {
-                container.innerHTML = '<p style="color: red; font-size: 12px;">Failed to load inbox.</p>';
+                container.innerHTML = '<p style="color: #666; padding: 12px 6px; font-size: 12px;">Could not load conversations. Tap to retry.</p>';
+                container.onclick = () => { container.onclick = null; loadInbox(); };
             }
         }
 
@@ -701,7 +755,7 @@
             avatarContainer.onclick = null;
             avatarContainer.innerHTML = `<img id="drawer-avatar" class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}" alt="">`;
 
-            document.getElementById('drawer-title').innerHTML = `${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}`;
+            document.getElementById('drawer-title').innerHTML = `${esc(peerName)}${badge(peer.verified)}`;
             document.getElementById('block-peer-btn').style.display = 'inline';
             document.getElementById('dm-form').style.display = 'flex';
             document.getElementById('chat-messages').innerHTML = 'Loading...';
@@ -723,7 +777,7 @@
         }
 
         function blockActivePeer() {
-            if (!activePeer) return;
+            if (!activePeer || typeof blockUser !== "function") return;
             blockUser(activePeer.email, activePeer.username, () => {
                 closeDrawer();
             });
@@ -732,9 +786,9 @@
         async function markRead() {
             if (!activePeer) return;
             try {
-                await fetch(`${WORKER_ORIGIN}/api/messages/read`, {
+                await fetchJson(`${apiOrigin}/api/messages/read`, {
                     method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    headers: getHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ peerEmail: activePeer.email })
                 });
             } catch (e) {}
@@ -746,29 +800,31 @@
             const peerName = getUserDisplayName(peerAtRequest, peerAtRequest.username);
             const chatContainer = document.getElementById('chat-messages');
             try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`);
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error);
+                const { ok, data } = await fetchJson(
+                    `${apiOrigin}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`
+                );
+                if (!ok) throw new Error(data.error || 'Failed to load thread');
                 if (activePeer !== peerAtRequest) return;
 
-                if (!data.messages.length) {
+                const msgs = data.messages || [];
+                if (!msgs.length) {
                     chatContainer.innerHTML = '<p style="color: #666; text-align: center; font-size: 11px; margin: auto;">No messages yet.</p>';
                     return;
                 }
 
-                const me = currentUser.email.toLowerCase();
+                const me = (currentUser.email || '').toLowerCase();
                 const nearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 80;
-                const hasUnread = data.messages.some(m => m.sender_email.toLowerCase() !== me && (!m.read_at || m.read_at === ""));
+                const hasUnread = msgs.some(m => (m.sender_email || '').toLowerCase() !== me && (!m.read_at || m.read_at === ""));
 
                 if (!activeThreadLoadedOnce) {
-                    data.messages.forEach(m => {
+                    msgs.forEach(m => {
                         const msgKey = m.id || `${m.sender_email}_${m.created_at}_${m.content}`;
                         notifiedMessageKeys.add(msgKey);
                     });
                     activeThreadLoadedOnce = true;
                 } else {
-                    data.messages.forEach(m => {
-                        const isSent = m.sender_email.toLowerCase() === me;
+                    msgs.forEach(m => {
+                        const isSent = (m.sender_email || '').toLowerCase() === me;
                         const msgKey = m.id || `${m.sender_email}_${m.created_at}_${m.content}`;
                         if (!isSent && !notifiedMessageKeys.has(msgKey)) {
                             notifiedMessageKeys.add(msgKey);
@@ -778,22 +834,21 @@
                 }
 
                 let lastSentIdx = -1;
-                data.messages.forEach((m, i) => { if (m.sender_email.toLowerCase() === me) lastSentIdx = i; });
+                msgs.forEach((m, i) => { if ((m.sender_email || '').toLowerCase() === me) lastSentIdx = i; });
 
-                chatContainer.innerHTML = data.messages.map((m, i) => {
-                    const isSent = m.sender_email.toLowerCase() === me;
+                chatContainer.innerHTML = msgs.map((m, i) => {
+                    const isSent = (m.sender_email || '').toLowerCase() === me;
                     const shared = parseSharedPost(m.content);
                     let html = shared
                         ? renderSharedPostCard(shared, isSent)
-                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(m.content)}</div>`;
-                    
+                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${esc(m.content)}</div>`;
+
                     if (isSent && i === lastSentIdx) {
                         if (m.read_at && m.read_at !== "") {
                             let d = new Date(m.read_at);
                             if (isNaN(d.getTime())) {
-                                d = new Date(m.read_at.replace(' ', 'T') + 'Z');
+                                d = new Date(String(m.read_at).replace(' ', 'T') + 'Z');
                             }
-                            
                             if (!isNaN(d.getTime())) {
                                 const t = d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
                                 html += `<div class="receipt seen">Seen ${t}</div>`;
@@ -821,13 +876,12 @@
             if (!content || !activePeer) return;
 
             try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/messages/send`, {
+                const { ok, data } = await fetchJson(`${apiOrigin}/api/messages/send`, {
                     method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    headers: getHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ receiverEmail: activePeer.email, content })
                 });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error);
+                if (!ok) throw new Error(data.error || 'Failed to send');
 
                 input.value = '';
                 loadThread(true);
@@ -855,9 +909,8 @@
             const targetUser = urlParams.get('user');
             if (targetUser) {
                 try {
-                    const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(targetUser)}`);
-                    const data = await res.json();
-                    if (res.ok && data.user) {
+                    const { ok, data } = await fetchJson(`${apiOrigin}/api/profile/${encodeURIComponent(targetUser)}`);
+                    if (ok && data.user) {
                         openDrawer(data.user);
                     }
                 } catch (e) {
