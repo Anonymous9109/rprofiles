@@ -39,8 +39,6 @@
         .story-ring-wrapper.has-story.watched { background: #b5b5b5; }
         .avatar { width: 100%; height: 100%; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #f0f0f0; display: block; }
         .story-ring-wrapper.has-story .avatar { border: 2px solid #fff; }
-        html.dark .story-ring-wrapper.has-story .avatar { border-color: #121212; }
-        html.dark .story-ring-wrapper.has-story.watched { background: #555; }
 
         .info { flex-grow: 1; min-width: 0; }
         .name { font-weight: bold; font-size: clamp(14px, 4vw, 17px); display: flex; align-items: center; gap: 4px; }
@@ -69,17 +67,16 @@
         /* Shared Post Card in Chat */
         .shared-post-card { max-width: min(82%, 340px); border-radius: 14px; overflow: hidden; border: 1px solid #dcdcdc; background: #ffffff; color: #111; cursor: pointer; text-align: left; transition: opacity 0.15s ease; }
         .shared-post-card:hover { opacity: 0.94; }
-        .chat-bubble.sent .shared-post-card,
         .shared-post-card.sent { background: #18181b; color: #fff; border-color: #27272a; align-self: flex-end; }
         .shared-post-card.received { background: #ffffff; color: #111; border-color: #e4e4e7; align-self: flex-start; }
         .shared-post-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.65; padding: 8px 12px 2px; }
         .shared-post-author { font-size: 13px; font-weight: 700; padding: 0 12px 6px; }
-        .shared-post-media { width: 100%; max-height: 200px; object-fit: cover; display: block; background: #000; }
+        .shared-post-media { width: 100%; max-height: 220px; object-fit: cover; display: block; background: #141414; }
         .shared-post-caption { font-size: 13px; line-height: 1.35; padding: 8px 12px; white-space: pre-wrap; word-break: break-word; }
         .shared-post-cta { font-size: 11px; font-weight: 600; padding: 6px 12px 10px; opacity: 0.75; }
 
         /* Activity Drawer Items */
-        .drawer-activity-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid #eee; border-radius: 12px; cursor: pointer; }
+        .drawer-activity-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid #eee; border-radius: 12px; cursor: pointer; color: inherit; }
         .drawer-activity-item:hover { background: #f5f5f5; }
         .drawer-activity-item .story-ring-wrapper { width: 44px; height: 44px; }
 
@@ -87,11 +84,52 @@
         .fr-btn { border: 1px solid #ccc; border-radius: 6px; padding: 7px clamp(10px, 3vw, 14px); font-size: clamp(12px, 3.4vw, 14px); font-weight: 600; cursor: pointer; background: #fff; color: #111; }
         .fr-btn.fr-accept { background: #000; color: #fff; border-color: #000; }
         .fr-btn:disabled { opacity: 0.6; cursor: default; }
-        html.dark .fr-btn { background: #2a2a2a; color: #eee; border-color: #444; }
-        html.dark .fr-btn.fr-accept { background: #fff; color: #000; border-color: #fff; }
+
+        /* Dark Mode Support */
+        html.dark body { background: #000000; color: #f5f5f5; }
+        html.dark header, html.dark footer { background: #000000; border-color: #262626; }
+        html.dark .brand { color: #ffffff; }
+        html.dark .footer-tab { color: #888888; }
+        html.dark .footer-tab.active, html.dark .footer-tab.active .footer-icon { color: #ffffff; stroke: #ffffff; }
+        html.dark .stories-tray { border-bottom-color: #222222; }
+        html.dark .story-tray-name { color: #e5e5e5; }
+        html.dark .story-tray-item.watched .story-tray-name { color: #777777; }
+        html.dark .section-title { color: #e5e5e5; border-bottom-color: #262626; }
+        html.dark .inbox-item, html.dark .activity-item { border-bottom-color: #1f1f1f; }
+        html.dark .inbox-item:hover, html.dark .activity-item:hover { background: #111111; }
+        html.dark .activity-icon-circle { background: #ffffff; color: #000000; }
+        html.dark .avatar { border-color: #2a2a2a; background: #1a1a1a; }
+        html.dark .story-ring-wrapper.has-story .avatar { border-color: #000000; }
+        html.dark .story-ring-wrapper.has-story.watched { background: #555555; }
+        html.dark .preview, html.dark .loading-spinner { color: #a1a1aa; }
+        html.dark #notification-banner { background: #141414 !important; border-color: #27272a !important; color: #f4f4f5 !important; }
+        html.dark #notification-banner button { background: #ffffff !important; color: #000000 !important; }
+
+        html.dark .chat-drawer { background: #000000; color: #f5f5f5; }
+        html.dark .drawer-header { background: #000000; border-bottom-color: #262626; }
+        html.dark .back-btn { color: #ffffff; }
+        html.dark .chat-container { background: #0a0a0a; }
+        html.dark .drawer-body form { background: #000000; border-top-color: #262626; }
+        html.dark #dm-input { background: #141414 !important; color: #ffffff !important; border-color: #333333 !important; }
+        html.dark #dm-form button[type="submit"] { background: #ffffff !important; color: #000000 !important; }
+
+        html.dark .chat-bubble.sent { background: #ffffff; color: #000000; }
+        html.dark .chat-bubble.received { background: #1e1e1e; color: #f5f5f5; }
+        html.dark .receipt { color: #71717a; }
+        html.dark .receipt.seen { color: #60a5fa; }
+
+        html.dark .shared-post-card,
+        html.dark .shared-post-card.received { background: #141414; color: #f5f5f5; border-color: #2e2e2e; }
+        html.dark .shared-post-card.sent { background: #1c1c1e; color: #ffffff; border-color: #3a3a3c; }
+
+        html.dark .drawer-activity-item { background: #121212; border-color: #262626; color: #f5f5f5; }
+        html.dark .drawer-activity-item:hover { background: #1a1a1a; }
+        html.dark .fr-btn { background: #262626; color: #f5f5f5; border-color: #3f3f46; }
+        html.dark .fr-btn.fr-accept { background: #ffffff; color: #000000; border-color: #ffffff; }
 
         @media (min-width: 700px) {
             .chat-drawer { left: calc(50% - 340px); width: 680px; border-left: 1px solid #e5e5e5; border-right: 1px solid #e5e5e5; }
+            html.dark .chat-drawer { border-left-color: #262626; border-right-color: #262626; }
         }
         @media (max-width: 360px) {
             .wrapper { padding: 12px; }
@@ -100,6 +138,7 @@
 
         #app-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-20px); background: #111; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.25s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
         #app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        html.dark #app-toast { background: #ffffff; color: #000000; }
     </style>
 </head>
 <body>
@@ -213,31 +252,48 @@
             return String(dn || un || fallback || "").trim();
         }
 
+        function normalizeSharedPost(obj) {
+            if (!obj || typeof obj !== "object") return null;
+            const postId = obj.postId || obj.post_id || obj.id || "";
+            const author = obj.authorDisplayName || obj.author_display_name || obj.authorUsername || obj.author_username || obj.author || "";
+            const content = obj.content ?? obj.caption ?? obj.text ?? "";
+            const mediaUrl = obj.mediaUrl || obj.media_url || obj.imageUrl || obj.image_url || obj.videoUrl || obj.video_url || "";
+            if (!postId && !author && !content && !mediaUrl) return null;
+            return {
+                postId: String(postId || ""),
+                author: String(author || "Post").trim(),
+                content: String(content || "").trim(),
+                mediaUrl: String(mediaUrl || "").trim()
+            };
+        }
+
         function parseSharedPost(raw) {
-            if (typeof parseSharedPostContent === "function") {
-                const parsed = parseSharedPostContent(raw);
-                if (parsed) return parsed;
-            }
-            if (typeof raw !== "string") return null;
+            if (typeof raw !== "string") return normalizeSharedPost(raw);
             const trimmed = raw.trim();
-            if (!trimmed.startsWith(postSharePrefix)) return null;
-            try {
-                const parsed = JSON.parse(trimmed.slice(postSharePrefix.length));
-                if (!parsed || !parsed.postId) return null;
-                return parsed;
-            } catch (e) {
-                return null;
+            if (trimmed.startsWith(postSharePrefix)) {
+                try {
+                    const parsed = JSON.parse(trimmed.slice(postSharePrefix.length));
+                    return normalizeSharedPost(parsed);
+                } catch (e) {
+                    return null;
+                }
             }
+            if (typeof parseSharedPostContent === "function") {
+                try {
+                    const parsed = parseSharedPostContent(trimmed);
+                    const norm = normalizeSharedPost(parsed);
+                    if (norm) return norm;
+                } catch (e) {}
+            }
+            return null;
         }
 
         function formatMessagePreview(raw) {
             const shared = parseSharedPost(raw);
             if (!shared) return raw || "";
-            const author = (shared.authorDisplayName || shared.authorUsername || "").trim();
-            const caption = (shared.content || "").trim();
-            if (author && caption) return `Shared ${author}'s post: ${caption}`;
-            if (author) return `Shared ${author}'s post`;
-            return caption ? `Shared post: ${caption}` : "Shared a post";
+            if (shared.author && shared.content) return `Shared ${shared.author}'s post: ${shared.content}`;
+            if (shared.author) return `Shared ${shared.author}'s post`;
+            return shared.content ? `Shared post: ${shared.content}` : "Shared a post";
         }
 
         function isVideoUrl(u) {
@@ -245,26 +301,26 @@
         }
 
         function renderSharedPostCard(shared, isSent) {
-            const author = (shared.authorDisplayName || shared.authorUsername || "Post").trim();
-            const caption = (shared.content || "").trim();
-            const mediaUrl = (shared.mediaUrl || "").trim();
-            const postHref = `feed.html?post=${encodeURIComponent(shared.postId)}`;
+            const postHref = shared.postId
+                ? `feed.html?post=${encodeURIComponent(shared.postId)}`
+                : `feed.html`;
 
             let mediaHtml = "";
-            if (mediaUrl) {
-                if (isVideoUrl(mediaUrl)) {
-                    mediaHtml = `<video class="shared-post-media" src="${escapeHtml(mediaUrl)}" muted playsinline preload="metadata"></video>`;
+            if (shared.mediaUrl) {
+                const safeUrl = escapeHtml(shared.mediaUrl);
+                if (isVideoUrl(shared.mediaUrl)) {
+                    mediaHtml = `<video class="shared-post-media" src="${safeUrl}" muted playsinline preload="metadata" onerror="this.style.display='none'"></video>`;
                 } else {
-                    mediaHtml = `<img class="shared-post-media" src="${escapeHtml(mediaUrl)}" alt="" loading="lazy">`;
+                    mediaHtml = `<img class="shared-post-media" src="${safeUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`;
                 }
             }
 
             return `
                 <div class="shared-post-card ${isSent ? 'sent' : 'received'}" onclick="window.location.href='${postHref}'">
                     <div class="shared-post-badge">Shared Post</div>
-                    <div class="shared-post-author">${escapeHtml(author)}</div>
+                    <div class="shared-post-author">${escapeHtml(shared.author)}</div>
                     ${mediaHtml}
-                    ${caption ? `<div class="shared-post-caption">${escapeHtml(caption)}</div>` : ''}
+                    ${shared.content ? `<div class="shared-post-caption">${escapeHtml(shared.content)}</div>` : ''}
                     <div class="shared-post-cta">Tap to view post →</div>
                 </div>
             `;
