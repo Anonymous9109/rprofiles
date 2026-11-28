@@ -75,6 +75,71 @@
         .shared-post-caption { font-size: 13px; line-height: 1.35; padding: 8px 12px; white-space: pre-wrap; word-break: break-word; }
         .shared-post-cta { font-size: 11px; font-weight: 600; padding: 6px 12px 10px; opacity: 0.75; }
 
+        /* Shared Video Reel Card in Chat (matches Clips grid card) */
+        .shared-video-card {
+            flex-shrink: 0;
+            position: relative;
+            width: min(56vw, 220px);
+            aspect-ratio: 3 / 4;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #16161a;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+        }
+        .shared-video-card.sent { align-self: flex-end; }
+        .shared-video-card.received { align-self: flex-start; }
+        .shared-video-card:active { transform: scale(0.98); }
+        .shared-video-thumb {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            background: #141418;
+            pointer-events: none;
+        }
+        .shared-video-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to top,
+                rgba(0, 0, 0, 0.82) 0%,
+                rgba(0, 0, 0, 0.12) 48%,
+                rgba(0, 0, 0, 0) 100%
+            );
+            pointer-events: none;
+        }
+        .shared-video-uploader {
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            bottom: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            z-index: 2;
+            pointer-events: none;
+            line-height: 1.2;
+        }
+        .shared-video-caption {
+            flex-shrink: 0;
+            max-width: min(76vw, 300px);
+            font-size: 12px;
+            line-height: 1.35;
+            color: #52525b;
+            word-break: break-word;
+            margin-top: -2px;
+        }
+        .shared-video-caption.sent { align-self: flex-end; text-align: right; }
+        .shared-video-caption.received { align-self: flex-start; text-align: left; }
+        html.dark .shared-video-caption { color: #a1a1aa; }
+
         /* Activity Drawer Items */
         .drawer-activity-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid #eee; border-radius: 12px; cursor: pointer; color: inherit; }
         .drawer-activity-item:hover { background: #f5f5f5; }
@@ -334,19 +399,89 @@
             return null;
         }
 
+        function extractDirectVideoUrl(raw) {
+            if (typeof raw !== "string") return "";
+            const trimmed = raw.trim();
+            if (!trimmed || /\s/.test(trimmed)) return "";
+            if (isVideoUrl(trimmed)) return trimmed;
+            return "";
+        }
+
+        function buildClipsUrl(postId) {
+            if (!postId) return "clips.html";
+            return `clips.html?post=${encodeURIComponent(String(postId))}`;
+        }
+
+        function openClipInReels(postId, event) {
+            if (event) event.stopPropagation();
+            const cleanId = String(postId || "").trim();
+            if (cleanId) {
+                try {
+                    sessionStorage.setItem("nvaritia_target_clip_id", cleanId);
+                } catch (e) {}
+            }
+            window.location.href = buildClipsUrl(cleanId);
+        }
+
         function formatMessagePreview(raw) {
             const shared = parseSharedPost(raw);
-            if (!shared) return raw || "";
-            if (shared.author && shared.content) return `Shared ${shared.author}'s post: ${shared.content}`;
-            if (shared.author && shared.author !== "Shared Post") return `Shared ${shared.author}'s post`;
-            return shared.content ? `Shared post: ${shared.content}` : "Shared a post";
+            if (shared) {
+                if (shared.mediaUrl && isVideoUrl(shared.mediaUrl)) {
+                    return shared.author && shared.author !== "Shared Post"
+                        ? `Sent ${shared.author}'s video`
+                        : "Sent a video clip";
+                }
+                if (shared.author && shared.content) return `Shared ${shared.author}'s post: ${shared.content}`;
+                if (shared.author && shared.author !== "Shared Post") return `Shared ${shared.author}'s post`;
+                return shared.content ? `Shared post: ${shared.content}` : "Shared a post";
+            }
+            if (extractDirectVideoUrl(raw)) {
+                return "Sent a video clip";
+            }
+            return raw || "";
         }
 
         function isVideoUrl(u) {
-            return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(String(u || ""));
+            return /\.(mp4|webm|mov|m4v|ogg|3gp)(\?|#|$)/i.test(String(u || "")) || String(u || "").startsWith("data:video/");
+        }
+
+        function renderSharedVideoCard(videoUrl, uploaderName, postId, captionText, isSent) {
+            const safeUrl = escapeHtml(videoUrl);
+            const safeUploader = escapeHtml(uploaderName || "Creator");
+            const safePostId = escapeHtml(String(postId || ""));
+            const thumbSrc = videoUrl.includes("#") ? videoUrl : `${videoUrl}#t=0.1`;
+
+            let html = `
+                <div class="shared-video-card ${isSent ? 'sent' : 'received'}" data-clip-post-id="${safePostId}" onclick="openClipInReels('${safePostId}', event)">
+                    <video
+                        class="shared-video-thumb"
+                        src="${escapeHtml(thumbSrc)}"
+                        preload="metadata"
+                        muted
+                        playsinline
+                    ></video>
+                    <div class="shared-video-scrim"></div>
+                    <div class="shared-video-uploader">${safeUploader}</div>
+                </div>
+            `;
+
+            if (captionText) {
+                html += `<div class="shared-video-caption ${isSent ? 'sent' : 'received'}">${escapeHtml(captionText)}</div>`;
+            }
+            return html;
         }
 
         function renderSharedPostCard(shared, isSent) {
+            if (shared.mediaUrl && isVideoUrl(shared.mediaUrl)) {
+                return renderSharedVideoCard(
+                    shared.mediaUrl,
+                    shared.author || "Creator",
+                    shared.postId || "",
+                    shared.content || "",
+                    isSent
+                );
+            }
+
             const postHref = shared.postId
                 ? `feed.html?post=${encodeURIComponent(shared.postId)}`
                 : `feed.html`;
@@ -354,11 +489,7 @@
             let mediaHtml = "";
             if (shared.mediaUrl) {
                 const safeUrl = escapeHtml(shared.mediaUrl);
-                if (isVideoUrl(shared.mediaUrl)) {
-                    mediaHtml = `<video class="shared-post-media" src="${safeUrl}" controls playsinline preload="metadata" onclick="event.stopPropagation()" onerror="this.style.display='none'"></video>`;
-                } else {
-                    mediaHtml = `<img class="shared-post-media" src="${safeUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`;
-                }
+                mediaHtml = `<img class="shared-post-media" src="${safeUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`;
             }
 
             const bodyText = shared.content || (!shared.mediaUrl ? "Open shared post" : "");
@@ -908,13 +1039,23 @@
                 let lastSentIdx = -1;
                 data.messages.forEach((m, i) => { if (m.sender_email.toLowerCase() === me) lastSentIdx = i; });
 
+                const senderDisplayName = getUserDisplayName(currentUser, currentUser.username || "You");
+
                 chatContainer.innerHTML = data.messages.map((m, i) => {
                     const isSent = m.sender_email.toLowerCase() === me;
                     const rawContent = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
                     const shared = parseSharedPost(rawContent);
-                    let html = shared
-                        ? renderSharedPostCard(shared, isSent)
-                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(rawContent)}</div>`;
+                    const directVideoUrl = !shared ? extractDirectVideoUrl(rawContent) : "";
+
+                    let html;
+                    if (shared) {
+                        html = renderSharedPostCard(shared, isSent);
+                    } else if (directVideoUrl) {
+                        const uploaderLabel = isSent ? senderDisplayName : peerName;
+                        html = renderSharedVideoCard(directVideoUrl, uploaderLabel, "", "", isSent);
+                    } else {
+                        html = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(rawContent)}</div>`;
+                    }
 
                     if (isSent && i === lastSentIdx) {
                         if (m.read_at && m.read_at !== "") {
