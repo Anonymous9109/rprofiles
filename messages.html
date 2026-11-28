@@ -66,6 +66,18 @@
         .receipt { align-self: flex-end; font-size: clamp(11px, 3vw, 12px); color: #888; margin-top: -2px; }
         .receipt.seen { color: #2563eb; font-weight: 600; }
 
+        /* Shared Post Card in Chat */
+        .shared-post-card { max-width: min(82%, 340px); border-radius: 14px; overflow: hidden; border: 1px solid #dcdcdc; background: #ffffff; color: #111; cursor: pointer; text-align: left; transition: opacity 0.15s ease; }
+        .shared-post-card:hover { opacity: 0.94; }
+        .chat-bubble.sent .shared-post-card,
+        .shared-post-card.sent { background: #18181b; color: #fff; border-color: #27272a; align-self: flex-end; }
+        .shared-post-card.received { background: #ffffff; color: #111; border-color: #e4e4e7; align-self: flex-start; }
+        .shared-post-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.65; padding: 8px 12px 2px; }
+        .shared-post-author { font-size: 13px; font-weight: 700; padding: 0 12px 6px; }
+        .shared-post-media { width: 100%; max-height: 200px; object-fit: cover; display: block; background: #000; }
+        .shared-post-caption { font-size: 13px; line-height: 1.35; padding: 8px 12px; white-space: pre-wrap; word-break: break-word; }
+        .shared-post-cta { font-size: 11px; font-weight: 600; padding: 6px 12px 10px; opacity: 0.75; }
+
         /* Activity Drawer Items */
         .drawer-activity-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid #eee; border-radius: 12px; cursor: pointer; }
         .drawer-activity-item:hover { background: #f5f5f5; }
@@ -179,6 +191,70 @@
         let cachedNotifications = [];
         let cachedFriendRequests = [];
 
+        const SHARED_POST_PREFIX = "__NVARITIA_POST__:";
+
+        function getUserDisplayName(userObj, fallback = "") {
+            if (typeof getDisplayName === "function") {
+                return getDisplayName(userObj, fallback);
+            }
+            const dn = (userObj && (userObj.display_name || userObj.displayName)) || "";
+            const un = (userObj && userObj.username) || "";
+            return String(dn || un || fallback || "").trim();
+        }
+
+        function parseSharedPost(raw) {
+            if (typeof raw !== "string") return null;
+            const trimmed = raw.trim();
+            if (!trimmed.startsWith(SHARED_POST_PREFIX)) return null;
+            try {
+                const parsed = JSON.parse(trimmed.slice(SHARED_POST_PREFIX.length));
+                if (!parsed || !parsed.postId) return null;
+                return parsed;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function formatMessagePreview(raw) {
+            const shared = parseSharedPost(raw);
+            if (!shared) return raw || "";
+            const author = (shared.authorDisplayName || shared.authorUsername || "").trim();
+            const caption = (shared.content || "").trim();
+            if (author && caption) return `Shared ${author}'s post: ${caption}`;
+            if (author) return `Shared ${author}'s post`;
+            return caption ? `Shared post: ${caption}` : "Shared a post";
+        }
+
+        function isVideoUrl(u) {
+            return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(String(u || ""));
+        }
+
+        function renderSharedPostCard(shared, isSent) {
+            const author = (shared.authorDisplayName || shared.authorUsername || "Post").trim();
+            const caption = (shared.content || "").trim();
+            const mediaUrl = (shared.mediaUrl || "").trim();
+            const postHref = `feed.html?post=${encodeURIComponent(shared.postId)}`;
+
+            let mediaHtml = "";
+            if (mediaUrl) {
+                if (isVideoUrl(mediaUrl)) {
+                    mediaHtml = `<video class="shared-post-media" src="${escapeHtml(mediaUrl)}" muted playsinline preload="metadata"></video>`;
+                } else {
+                    mediaHtml = `<img class="shared-post-media" src="${escapeHtml(mediaUrl)}" alt="" loading="lazy">`;
+                }
+            }
+
+            return `
+                <div class="shared-post-card ${isSent ? 'sent' : 'received'}" onclick="window.location.href='${postHref}'">
+                    <div class="shared-post-badge">Shared Post</div>
+                    <div class="shared-post-author">${escapeHtml(author)}</div>
+                    ${mediaHtml}
+                    ${caption ? `<div class="shared-post-caption">${escapeHtml(caption)}</div>` : ''}
+                    <div class="shared-post-cta">Tap to view post →</div>
+                </div>
+            `;
+        }
+
         // Watched stories persistence (keyed by story ID so new stories reset automatically)
         const WATCHED_STORIES_KEY = `nvaritia_watched_stories_${(currentUser.email || '').toLowerCase()}`;
         function getWatchedStoryIds() {
@@ -254,13 +330,14 @@
 
             for (const s of ordered) {
                 const isWatched = watchedSet.has(s.id);
+                const labelName = getUserDisplayName(s, s.username);
                 const item = document.createElement('div');
                 item.className = `story-tray-item${isWatched ? ' watched' : ''}`;
                 item.innerHTML = `
                     <div class="story-ring-wrapper has-story${isWatched ? ' watched' : ''}">
                         <img class="avatar" src="${s.pfp_url || AVATAR_PLACEHOLDER}" alt="">
                     </div>
-                    <div class="story-tray-name">${escapeHtml(s.username)}</div>
+                    <div class="story-tray-name">${escapeHtml(labelName)}</div>
                 `;
                 item.addEventListener('click', () => {
                     markStoryWatched(s.id);
@@ -357,21 +434,22 @@
         }
 
         function notifyUser(title, body, icon) {
+            const cleanBody = formatMessagePreview(body);
             if (document.hidden && "Notification" in window && Notification.permission === "granted") {
                 try {
                     const validIcon = (icon && icon.startsWith('http')) ? icon : undefined;
                     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
                         navigator.serviceWorker.ready.then(reg => {
-                            reg.showNotification(title, { body, icon: validIcon });
+                            reg.showNotification(title, { body: cleanBody, icon: validIcon });
                         });
                     } else {
-                        new Notification(title, { body, icon: validIcon });
+                        new Notification(title, { body: cleanBody, icon: validIcon });
                     }
                 } catch (e) {
                     console.error("Notification error:", e);
                 }
             } else {
-                showToast(`${title}: ${body}`);
+                showToast(`${title}: ${cleanBody}`);
             }
         }
 
@@ -381,6 +459,7 @@
             if (n.type === 'comment') return 'commented on your post';
             if (n.type === 'comment_reply') return 'replied to your comment';
             if (n.type === 'follow') return 'started following you';
+            if (n.type === 'post_share') return n.message ? `shared a post: "${formatMessagePreview(n.message)}"` : 'shared a post with you';
             if (n.type === 'story_reply') return n.message ? `replied to your story: "${n.message}"` : 'replied to your story';
             return 'interacted with your post';
         }
@@ -391,11 +470,13 @@
 
             if (cachedFriendRequests.length > 0) {
                 const r = cachedFriendRequests[0];
+                const reqName = getUserDisplayName(r, r.username);
                 const extra = cachedFriendRequests.length > 1 ? ` (+${cachedFriendRequests.length - 1} more)` : '';
-                previewEl.textContent = `@${r.username} sent you a friend request${extra}`;
+                previewEl.textContent = `${reqName} sent you a friend request${extra}`;
             } else if (cachedNotifications.length > 0) {
                 const n = cachedNotifications[0];
-                previewEl.textContent = `@${n.actor_username} ${formatNotificationText(n)}`;
+                const actorName = getUserDisplayName({ display_name: n.actor_display_name, username: n.actor_username }, n.actor_username);
+                previewEl.textContent = `${actorName} ${formatNotificationText(n)}`;
             } else {
                 previewEl.textContent = 'No new activity';
             }
@@ -495,12 +576,13 @@
                 const el = document.createElement('div');
                 el.className = 'drawer-activity-item';
                 const storyKey = r.email || r.username || '';
+                const reqName = getUserDisplayName(r, r.username);
                 el.innerHTML = `
                     <div class="story-ring-wrapper" data-story-user="${escapeHtml(storyKey)}">
                         <img class="avatar" src="${r.pfp_url || AVATAR_PLACEHOLDER}">
                     </div>
                     <div class="info">
-                        <div class="name">@${escapeHtml(r.username)}${renderVerifiedBadge(r.verified)}</div>
+                        <div class="name">${escapeHtml(reqName)}${renderVerifiedBadge(r.verified)}</div>
                         <div class="preview">sent you a friend request</div>
                     </div>
                     <div class="fr-actions">
@@ -526,6 +608,7 @@
                 const el = document.createElement('div');
                 el.className = 'drawer-activity-item';
                 const storyKey = n.actor_email || n.actor_username || '';
+                const actorName = getUserDisplayName({ display_name: n.actor_display_name, username: n.actor_username }, n.actor_username);
                 const actionText = formatNotificationText(n);
                 const timeStr = new Date(n.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
 
@@ -534,12 +617,14 @@
                         <img class="avatar" src="${n.actor_pfp || AVATAR_PLACEHOLDER}">
                     </div>
                     <div class="info">
-                        <div class="name">@${escapeHtml(n.actor_username)}${renderVerifiedBadge(n.actor_verified)}</div>
+                        <div class="name">${escapeHtml(actorName)}${renderVerifiedBadge(n.actor_verified)}</div>
                         <div class="preview">${escapeHtml(actionText)} • ${timeStr}</div>
                     </div>
                 `;
                 el.addEventListener('click', () => {
-                    if (n.post_id) {
+                    if (n.type === 'post_share' && n.post_id) {
+                        window.location.href = `feed.html?post=${encodeURIComponent(n.post_id)}`;
+                    } else if (n.post_id) {
                         window.location.href = `feed.html?highlight=${n.post_id}`;
                     } else {
                         window.location.href = `profile.html?user=${encodeURIComponent(n.actor_username)}`;
@@ -567,7 +652,9 @@
                 for (const conv of data.conversations) {
                     const peer = conv.peer;
                     const peerEmail = peer.email.toLowerCase();
+                    const peerName = getUserDisplayName(peer, peer.username);
                     const lastMsg = conv.last_message;
+                    const previewText = formatMessagePreview(lastMsg);
 
                     if (!inboxLoadedOnce) {
                         inboxLastMessages[peerEmail] = lastMsg;
@@ -575,7 +662,7 @@
                         if (inboxLastMessages[peerEmail] !== lastMsg) {
                             inboxLastMessages[peerEmail] = lastMsg;
                             if (!activePeer || activePeer.email.toLowerCase() !== peerEmail) {
-                                notifyUser(`@${peer.username}`, lastMsg, peer.pfp_url);
+                                notifyUser(peerName, lastMsg, peer.pfp_url);
                             }
                         }
                     }
@@ -587,8 +674,8 @@
                             <img class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}">
                         </div>
                         <div class="info">
-                            <div class="name">@${escapeHtml(peer.username)}${renderVerifiedBadge(peer.verified)}</div>
-                            <div class="preview">${escapeHtml(lastMsg)}</div>
+                            <div class="name">${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}</div>
+                            <div class="preview">${escapeHtml(previewText)}</div>
                         </div>
                     `;
                     // Whole container is clickable to open conversation
@@ -606,6 +693,7 @@
             isActivityDrawerOpen = false;
             activePeer = peer;
             activeThreadLoadedOnce = false;
+            const peerName = getUserDisplayName(peer, peer.username);
 
             const avatarContainer = document.getElementById('drawer-avatar-container');
             avatarContainer.className = 'story-ring-wrapper';
@@ -613,7 +701,7 @@
             avatarContainer.onclick = null;
             avatarContainer.innerHTML = `<img id="drawer-avatar" class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}" alt="">`;
 
-            document.getElementById('drawer-title').innerHTML = `@${escapeHtml(peer.username)}${renderVerifiedBadge(peer.verified)}`;
+            document.getElementById('drawer-title').innerHTML = `${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}`;
             document.getElementById('block-peer-btn').style.display = 'inline';
             document.getElementById('dm-form').style.display = 'flex';
             document.getElementById('chat-messages').innerHTML = 'Loading...';
@@ -655,6 +743,7 @@
         async function loadThread(forceScroll) {
             if (!activePeer) return;
             const peerAtRequest = activePeer;
+            const peerName = getUserDisplayName(peerAtRequest, peerAtRequest.username);
             const chatContainer = document.getElementById('chat-messages');
             try {
                 const res = await fetch(`${WORKER_ORIGIN}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`);
@@ -683,7 +772,7 @@
                         const msgKey = m.id || `${m.sender_email}_${m.created_at}_${m.content}`;
                         if (!isSent && !notifiedMessageKeys.has(msgKey)) {
                             notifiedMessageKeys.add(msgKey);
-                            notifyUser(`@${peerAtRequest.username}`, m.content, peerAtRequest.pfp_url);
+                            notifyUser(peerName, m.content, peerAtRequest.pfp_url);
                         }
                     });
                 }
@@ -693,7 +782,10 @@
 
                 chatContainer.innerHTML = data.messages.map((m, i) => {
                     const isSent = m.sender_email.toLowerCase() === me;
-                    let html = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(m.content)}</div>`;
+                    const shared = parseSharedPost(m.content);
+                    let html = shared
+                        ? renderSharedPostCard(shared, isSent)
+                        : `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(m.content)}</div>`;
                     
                     if (isSent && i === lastSentIdx) {
                         if (m.read_at && m.read_at !== "") {
