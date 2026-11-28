@@ -24,6 +24,12 @@
 
         .wrapper { width: 100%; max-width: 680px; margin: 0 auto; padding: 16px; flex-grow: 1; }
 
+        .single-post-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; margin-bottom: 10px; background: #f4f4f5; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 12px; font-weight: 600; color: #111; }
+        .single-post-back { background: none; border: none; color: #111; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+        .single-post-back:hover { text-decoration: underline; }
+        html.dark .single-post-bar { background: #1e1e1e; border-color: #333; color: #eee; }
+        html.dark .single-post-back { color: #eee; }
+
         .footer-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; text-decoration: none; font-size: 10px; font-weight: 600; gap: 2px; background: none; border: none; cursor: pointer; }
         .footer-tab.active { color: #000; }
         .footer-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -123,6 +129,10 @@
     <input type="file" id="feed-story-file-input" accept="image/*,video/*" style="display:none;" onchange="handleFeedStoryFile(this)">
 
     <div class="wrapper">
+        <div id="single-post-bar" class="single-post-bar" style="display:none;">
+            <span>Shared Post</span>
+            <a href="feed.html" class="single-post-back" onclick="openFullFeed(event)">← Back to Feed</a>
+        </div>
         <div id="feed-container"><div class="loading-spinner">Loading posts...</div></div>
     </div>
 
@@ -157,7 +167,7 @@
     </div>
 
     <footer>
-        <a href="feed.html" class="footer-tab active">
+        <a href="feed.html" class="footer-tab active" onclick="openFullFeed(event)">
             <svg class="footer-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
             Home
         </a>
@@ -191,6 +201,23 @@
 
         const SEEN_ACTIVITY_KEY = `nvaritia_seen_activity_${((currentUser && currentUser.email) || '').toLowerCase()}`;
         const AVATAR_PLACEHOLDER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect width='100%' height='100%' fill='%23f0f0f0'/></svg>";
+
+        function getSinglePostIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const raw = params.get('post') || params.get('sharedPost') || params.get('postId') || '';
+            return String(raw).trim();
+        }
+
+        function openFullFeed(e) {
+            if (!getSinglePostIdFromUrl()) return;
+            if (e) e.preventDefault();
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.delete('post');
+            nextUrl.searchParams.delete('sharedPost');
+            nextUrl.searchParams.delete('postId');
+            window.history.replaceState({}, '', nextUrl.pathname + nextUrl.search);
+            loadFeed();
+        }
 
         function showToast(message) {
             const toast = document.getElementById('app-toast');
@@ -475,11 +502,51 @@
             } catch (err) {}
         }
 
+        async function loadSinglePost(postId, container) {
+            const viewerParam = currentUser && currentUser.email
+                ? `&email=${encodeURIComponent(currentUser.email)}`
+                : '';
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}/api/posts/single?id=${encodeURIComponent(postId)}${viewerParam}`);
+                const data = await res.json();
+                if (res.ok && data.post) {
+                    await renderPosts([data.post], container, { clear: true, highlightPostId: postId, observer: postObserver });
+                    if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
+                    return;
+                }
+            } catch (e) {}
+
+            // Fallback to cached feed if offline or endpoint not yet deployed
+            try {
+                const cached = JSON.parse(localStorage.getItem('rprofiles_cached_feed') || '[]');
+                const found = Array.isArray(cached) ? cached.find(p => String(p.id) === String(postId)) : null;
+                if (found) {
+                    await renderPosts([found], container, { clear: true, highlightPostId: postId, observer: postObserver });
+                    if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
+                    return;
+                }
+            } catch (e) {}
+
+            container.innerHTML = '<p style="color: #666; padding: 20px; text-align: center;">This shared post is unavailable or was removed.</p>';
+        }
+
         async function loadFeed() {
             const container = document.getElementById('feed-container');
-            container.innerHTML = '<div class="loading-spinner">Loading posts...</div>';
+            const singleBar = document.getElementById('single-post-bar');
+            const singlePostId = getSinglePostIdFromUrl();
             const params = new URLSearchParams(window.location.search);
-            const highlightPostId = params.get('highlight') || params.get('post');
+            const highlightPostId = params.get('highlight') || '';
+
+            if (singlePostId) {
+                if (singleBar) singleBar.style.display = 'flex';
+                container.innerHTML = '<div class="loading-spinner">Loading shared post...</div>';
+                await loadSinglePost(singlePostId, container);
+                return;
+            }
+
+            if (singleBar) singleBar.style.display = 'none';
+            container.innerHTML = '<div class="loading-spinner">Loading posts...</div>';
+
             try {
                 const feedUrl = currentUser && currentUser.email
                     ? `${WORKER_ORIGIN}/api/posts/feed?email=${encodeURIComponent(currentUser.email)}`
