@@ -408,20 +408,30 @@
             return "";
         }
 
-        function buildClipsUrl(postId) {
-            if (!postId) return "clips.html";
-            return `clips.html?post=${encodeURIComponent(String(postId))}`;
+        function buildClipsUrl(postId, videoUrl = "") {
+            const cleanId = String(postId || "").trim();
+            const cleanUrl = String(videoUrl || "").trim();
+            if (cleanId && cleanUrl) {
+                return `clips.html?post=${encodeURIComponent(cleanId)}&video=${encodeURIComponent(cleanUrl)}`;
+            }
+            if (cleanId) {
+                return `clips.html?post=${encodeURIComponent(cleanId)}`;
+            }
+            if (cleanUrl) {
+                return `clips.html?video=${encodeURIComponent(cleanUrl)}`;
+            }
+            return "clips.html";
         }
 
-        function openClipInReels(postId, event) {
+        function openClipInReels(postId, videoUrl, event) {
             if (event) event.stopPropagation();
             const cleanId = String(postId || "").trim();
-            if (cleanId) {
-                try {
-                    sessionStorage.setItem("nvaritia_target_clip_id", cleanId);
-                } catch (e) {}
-            }
-            window.location.href = buildClipsUrl(cleanId);
+            const cleanUrl = String(videoUrl || "").trim();
+            try {
+                if (cleanId) sessionStorage.setItem("nvaritia_target_clip_id", cleanId);
+                if (cleanUrl) sessionStorage.setItem("nvaritia_target_clip_url", cleanUrl);
+            } catch (e) {}
+            window.location.href = buildClipsUrl(cleanId, cleanUrl);
         }
 
         function formatMessagePreview(raw) {
@@ -453,7 +463,7 @@
             const thumbSrc = videoUrl.includes("#") ? videoUrl : `${videoUrl}#t=0.1`;
 
             let html = `
-                <div class="shared-video-card ${isSent ? 'sent' : 'received'}" data-clip-post-id="${safePostId}" onclick="openClipInReels('${safePostId}', event)">
+                <div class="shared-video-card ${isSent ? 'sent' : 'received'}" data-clip-post-id="${safePostId}" onclick="openClipInReels('${safePostId}', '${safeUrl}', event)">
                     <video
                         class="shared-video-thumb"
                         src="${escapeHtml(thumbSrc)}"
