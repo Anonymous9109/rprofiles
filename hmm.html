@@ -11,9 +11,6 @@
             --text: #ffffff;
             --muted: #b3b3bc;
             --line: rgba(255, 255, 255, 0.14);
-            --btn-bg: rgba(0, 0, 0, 0.56);
-            --btn-border: rgba(255, 255, 255, 0.92);
-            --btn-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body {
@@ -37,7 +34,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            background: linear-gradient(to bottom, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0));
+            background: linear-gradient(to bottom, rgba(0, 0, 0, 0.84), rgba(0, 0, 0, 0));
             z-index: 40;
             pointer-events: none;
         }
@@ -48,11 +45,11 @@
             letter-spacing: -0.02em;
             color: #ffffff;
             text-decoration: none;
-            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
         }
         .pill-link {
-            background: rgba(18, 18, 20, 0.72);
-            border: 1px solid rgba(255, 255, 255, 0.32);
+            background: rgba(18, 18, 20, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.35);
             color: #ffffff;
             text-decoration: none;
             font-size: 12px;
@@ -121,7 +118,7 @@
             width: 84px;
             height: 84px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.24);
+            background: rgba(15, 15, 18, 0.78);
             border: 2px solid #ffffff;
             display: flex;
             align-items: center;
@@ -130,19 +127,15 @@
             opacity: 0;
             pointer-events: none;
             z-index: 20;
-            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
-        }
-        .double-tap-burst.unliked {
-            background: rgba(0, 0, 0, 0.52);
-            border-color: rgba(255, 255, 255, 0.75);
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
         }
         .double-tap-burst.show {
-            transform: translate(-50%, -50%) scale(1.08);
+            transform: translate(-50%, -50%) scale(1.06);
             opacity: 1;
         }
         .double-tap-burst svg {
-            width: 40px;
-            height: 40px;
+            width: 38px;
+            height: 38px;
             fill: #ffffff;
             stroke: #ffffff;
             stroke-width: 2;
@@ -154,7 +147,7 @@
             right: 0;
             bottom: calc(56px + env(safe-area-inset-bottom, 0px));
             padding: 36px 16px 18px;
-            background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0));
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0));
             display: flex;
             align-items: flex-end;
             justify-content: space-between;
@@ -184,29 +177,28 @@
             border-radius: 50%;
             object-fit: cover;
             background: var(--surface);
-            border: 1.5px solid rgba(255, 255, 255, 0.55);
-            box-shadow: var(--btn-shadow);
+            border: 1.5px solid rgba(255, 255, 255, 0.65);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
             display: block;
             cursor: pointer;
         }
         .reel-author {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
+            gap: 5px;
             font-size: 14px;
             font-weight: 700;
             color: #ffffff;
             text-decoration: none;
-            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
             max-width: 100%;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .reel-author svg,
-        .reel-author img.verified-badge,
-        .reel-author .verified-badge {
-            flex-shrink: 0;
+        .reel-author span {
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .reel-caption {
             font-size: 13px;
@@ -215,7 +207,7 @@
             max-height: 60px;
             overflow-y: auto;
             word-break: break-word;
-            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
         }
 
         .reel-side-actions {
@@ -230,27 +222,34 @@
             flex-direction: column;
             align-items: center;
         }
-        button.side-btn,
-        button.side-btn.reaction-btn {
-            background: var(--btn-bg) !important;
-            border: 1.5px solid var(--btn-border) !important;
-            border-radius: 50% !important;
-            width: 44px !important;
-            height: 44px !important;
-            padding: 0 !important;
+
+        /* Default (unliked) & general side buttons: dark pill + white border + white icon */
+        .reel-side-actions button.reel-action-btn,
+        html.dark .reel-side-actions button.reel-action-btn {
+            position: relative;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            cursor: pointer;
-            box-shadow: var(--btn-shadow);
+            width: 46px !important;
+            height: 46px !important;
+            min-width: 46px !important;
+            min-height: 46px !important;
+            padding: 0 !important;
+            border-radius: 50% !important;
+            background-color: rgba(18, 18, 22, 0.82) !important;
+            border: 1.5px solid #ffffff !important;
+            color: #ffffff !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            cursor: pointer !important;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6) !important;
             backdrop-filter: blur(8px);
             transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
         }
-        button.side-btn:active,
-        button.side-btn.reaction-btn:active {
+        .reel-side-actions button.reel-action-btn:active {
             transform: scale(0.92);
         }
-        button.side-btn svg {
+        .reel-side-actions button.reel-action-btn svg {
             width: 20px;
             height: 20px;
             fill: none;
@@ -258,33 +257,29 @@
             stroke-width: 2.1;
             stroke-linecap: round;
             stroke-linejoin: round;
-            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
             transition: fill 0.16s ease, stroke 0.16s ease;
         }
-        button.side-btn.active-like,
-        button.side-btn.reaction-btn.active-like,
-        html.dark button.side-btn.active-like,
-        html.dark button.side-btn.reaction-btn.active-like {
-            background: #ffffff !important;
+
+        /* Active liked state: solid white circle + crisp dark/black filled icon */
+        .reel-side-actions button.reel-like-btn.is-liked,
+        html.dark .reel-side-actions button.reel-like-btn.is-liked {
+            background-color: #ffffff !important;
             border-color: #ffffff !important;
-            color: #000000 !important;
-            transform: scale(1.04);
+            color: #111111 !important;
         }
-        button.side-btn.active-like svg,
-        button.side-btn.reaction-btn.active-like svg,
-        html.dark button.side-btn.active-like svg,
-        html.dark button.side-btn.reaction-btn.active-like svg {
-            fill: #000000 !important;
-            stroke: #000000 !important;
-            filter: none;
+        .reel-side-actions button.reel-like-btn.is-liked svg,
+        html.dark .reel-side-actions button.reel-like-btn.is-liked svg {
+            fill: #111111 !important;
+            stroke: #111111 !important;
         }
+
         .side-count {
             font-size: 11px;
             font-weight: 700;
             color: #ffffff;
             margin-top: 4px;
             text-align: center;
-            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
         }
 
         .state-box {
@@ -323,7 +318,7 @@
             width: 100%;
             min-height: 56px;
             height: calc(56px + env(safe-area-inset-bottom, 0px));
-            background: rgba(0, 0, 0, 0.92);
+            background: rgba(0, 0, 0, 0.94);
             border-top: 1px solid var(--line);
             display: flex;
             align-items: center;
@@ -476,6 +471,8 @@
         const THUMBS_UP_SVG = `<svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>`;
         const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect width='100%' height='100%' fill='%23222226'/></svg>";
 
+        // Map<string, { liked: boolean, count: number, busy: boolean }>
+        const reelLikes = new Map();
         let activeWatch = null;
         let reelObserver = null;
         let drawerObserver = null;
@@ -494,7 +491,7 @@
         function safeVerifiedBadge(verified) {
             if (!verified) return '';
             if (typeof renderVerifiedBadge === 'function') return renderVerifiedBadge(verified);
-            return `<span aria-label="Verified" title="Verified" style="display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:999px;background:#ffffff;color:#000000;font-size:10px;font-weight:800;line-height:1;">✓</span>`;
+            return '';
         }
 
         function safeMediaHtml(url) {
@@ -515,9 +512,125 @@
         }
 
         function getAuthorDisplayLabel(post) {
-            const displayName = String(post?.display_name || '').trim();
-            const username = String(post?.username || '').trim();
-            return displayName || username || 'User';
+            if (typeof getDisplayName === 'function') {
+                return getDisplayName(post, post?.username || post?.user_email || 'User');
+            }
+            return String(post?.display_name || post?.username || 'User').trim() || 'User';
+        }
+
+        function renderLikeButtonDom(postId, liked) {
+            const idStr = String(postId);
+            const isLiked = Boolean(liked);
+            return `
+                <button
+                    type="button"
+                    class="reel-action-btn reel-like-btn ${isLiked ? 'is-liked' : ''}"
+                    data-post-id="${safeEscapeHtml(idStr)}"
+                    data-liked="${isLiked ? 'true' : 'false'}"
+                    aria-pressed="${isLiked ? 'true' : 'false'}"
+                    aria-label="${isLiked ? 'Unlike reel' : 'Like reel'}"
+                >${THUMBS_UP_SVG}</button>
+            `;
+        }
+
+        function syncLikeButtonInSlide(slide, postId, liked, count) {
+            if (!slide) return;
+            const idStr = String(postId);
+            const isLiked = Boolean(liked);
+            const safeCount = Math.max(0, Number(count) || 0);
+
+            const group = slide.querySelector('.like-action-group');
+            if (group) {
+                let btn = group.querySelector('button.reel-like-btn');
+                if (!btn) {
+                    group.insertAdjacentHTML('afterbegin', renderLikeButtonDom(idStr, isLiked));
+                    btn = group.querySelector('button.reel-like-btn');
+                }
+                if (btn) {
+                    btn.className = `reel-action-btn reel-like-btn ${isLiked ? 'is-liked' : ''}`;
+                    btn.setAttribute('data-post-id', idStr);
+                    btn.setAttribute('data-liked', isLiked ? 'true' : 'false');
+                    btn.setAttribute('aria-pressed', isLiked ? 'true' : 'false');
+                    btn.setAttribute('aria-label', isLiked ? 'Unlike reel' : 'Like reel');
+                    if (!btn.querySelector('svg')) {
+                        btn.innerHTML = THUMBS_UP_SVG;
+                    }
+                    if (!btn.dataset.likeBound) {
+                        btn.dataset.likeBound = '1';
+                        btn.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggleReelLike(idStr);
+                        });
+                    }
+                }
+            }
+
+            const countEl = slide.querySelector('.likes-count');
+            if (countEl) {
+                countEl.textContent = String(safeCount);
+            }
+        }
+
+        function updateAllLikeButtonsForPost(postId, liked, count) {
+            const idStr = String(postId);
+            const safeCount = Math.max(0, Number(count) || 0);
+            const prev = reelLikes.get(idStr) || { liked: false, count: 0, busy: false };
+            reelLikes.set(idStr, { liked: Boolean(liked), count: safeCount, busy: prev.busy });
+
+            document.querySelectorAll(`.reel-item[data-post-id="${CSS.escape(idStr)}"]`).forEach(slide => {
+                syncLikeButtonInSlide(slide, idStr, liked, safeCount);
+            });
+        }
+
+        async function toggleReelLike(postId, explicitDesiredLiked = null) {
+            const user = typeof getSessionUser === 'function' ? getSessionUser() : null;
+            if (!user) {
+                if (typeof promptSignup === 'function') return promptSignup('like reels');
+                return;
+            }
+
+            const idStr = String(postId);
+            const cur = reelLikes.get(idStr) || { liked: false, count: 0, busy: false };
+            if (cur.busy) return cur.liked;
+
+            const nextLiked = typeof explicitDesiredLiked === 'boolean'
+                ? explicitDesiredLiked
+                : !cur.liked;
+
+            const delta = nextLiked === cur.liked ? 0 : (nextLiked ? 1 : -1);
+            const optimisticCount = Math.max(0, cur.count + delta);
+
+            reelLikes.set(idStr, { liked: nextLiked, count: optimisticCount, busy: true });
+            updateAllLikeButtonsForPost(idStr, nextLiked, optimisticCount);
+
+            try {
+                const res = await fetch(`${workerOrigin}/api/reactions/toggle`, {
+                    method: 'POST',
+                    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ postId: idStr, reaction: 'like' })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || 'Failed to update like');
+                }
+
+                // Treat only explicit 'like' as liked; anything else (null, 'dislike', etc.) is unliked
+                const confirmedLiked = data.userReaction === 'like';
+                const confirmedCount = typeof data.likes === 'number' ? data.likes : optimisticCount;
+
+                reelLikes.set(idStr, { liked: confirmedLiked, count: confirmedCount, busy: false });
+                updateAllLikeButtonsForPost(idStr, confirmedLiked, confirmedCount);
+                return confirmedLiked;
+            } catch (err) {
+                // Roll back cleanly if server fails
+                reelLikes.set(idStr, { liked: cur.liked, count: cur.count, busy: false });
+                updateAllLikeButtonsForPost(idStr, cur.liked, cur.count);
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Could not update like');
+                }
+                return cur.liked;
+            }
         }
 
         function logReelWatch(postId, durationMs, completed) {
@@ -583,7 +696,7 @@
             }
         }
 
-        function showDoubleTapLikeFeedback(slide, isLiked) {
+        function showDoubleTapBurst(slide) {
             if (!slide) return;
             let burst = slide.querySelector('.double-tap-burst');
             if (!burst) {
@@ -592,7 +705,6 @@
                 burst.innerHTML = THUMBS_UP_SVG;
                 slide.appendChild(burst);
             }
-            burst.classList.toggle('unliked', !isLiked);
             burst.classList.remove('show');
             void burst.offsetWidth;
             burst.classList.add('show');
@@ -600,7 +712,7 @@
             burst._hideTimer = setTimeout(() => burst.classList.remove('show'), 480);
         }
 
-        function bindDoubleTapLike(slide, postId) {
+        function bindMediaGestures(slide, postId) {
             let lastTapTime = 0;
             let singleTapTimer = null;
             const target = slide.querySelector('.reel-media-layer') || slide;
@@ -612,12 +724,10 @@
                 if (now - lastTapTime < 280) {
                     clearTimeout(singleTapTimer);
                     lastTapTime = 0;
-                    const likeBtn = slide.querySelector('.like-toggle-btn');
-                    const willBeLiked = likeBtn ? !likeBtn.classList.contains('active-like') : true;
-                    if (typeof toggleReaction === 'function') {
-                        toggleReaction(postId, 'like', likeBtn);
-                    }
-                    showDoubleTapLikeFeedback(slide, willBeLiked);
+                    const cur = reelLikes.get(String(postId)) || { liked: false };
+                    const targetLiked = !cur.liked;
+                    toggleReelLike(postId, targetLiked);
+                    showDoubleTapBurst(slide);
                 } else {
                     lastTapTime = now;
                     const vid = slide.querySelector('.nv-video-el');
@@ -631,24 +741,6 @@
                     }, 280);
                 }
             });
-        }
-
-        function patchToggleReactionForReels() {
-            const origToggle = window.toggleReaction;
-            if (typeof origToggle !== 'function' || origToggle._reelsPatched) return;
-
-            const wrappedToggle = async function(postId, reactionType, buttonEl = null) {
-                const res = await origToggle.apply(this, arguments);
-                document.querySelectorAll(`.post-box[data-post-id="${CSS.escape(String(postId))}"] .side-btn.reaction-btn`).forEach(btn => {
-                    btn.classList.add('side-btn');
-                });
-                if (buttonEl && buttonEl.classList.contains('side-btn')) {
-                    buttonEl.classList.add('reaction-btn');
-                }
-                return res;
-            };
-            wrappedToggle._reelsPatched = true;
-            window.toggleReaction = wrappedToggle;
         }
 
         function ensureDragHandleOnDrawer() {
@@ -702,32 +794,6 @@
                     if (drawer) drawer.classList.remove('open');
                     syncBackdropState();
                 });
-            }
-
-            const origOpen = window.openCommentsDrawer;
-            if (typeof origOpen === 'function' && !origOpen._reelsWrapped) {
-                const wrappedOpen = function(postId) {
-                    const res = origOpen.apply(this, arguments);
-                    ensureDragHandleOnDrawer();
-                    bindDrawerDragToDismiss();
-                    syncBackdropState();
-                    return res;
-                };
-                wrappedOpen._reelsWrapped = true;
-                window.openCommentsDrawer = wrappedOpen;
-            }
-
-            const origClose = window.closeCommentsDrawer;
-            if (typeof origClose === 'function' && !origClose._reelsWrapped) {
-                const wrappedClose = function() {
-                    const drawer = document.getElementById('comments-drawer');
-                    if (drawer) drawer.style.transform = '';
-                    const res = origClose.apply(this, arguments);
-                    syncBackdropState();
-                    return res;
-                };
-                wrappedClose._reelsWrapped = true;
-                window.closeCommentsDrawer = wrappedClose;
             }
         }
 
@@ -848,8 +914,8 @@
                     if (!res.ok) return fallback;
                     const json = await res.json();
                     return {
-                        likes: json.likes ?? fallback.likes,
-                        dislikes: json.dislikes ?? fallback.dislikes,
+                        likes: typeof json.likes === 'number' ? json.likes : fallback.likes,
+                        dislikes: typeof json.dislikes === 'number' ? json.dislikes : fallback.dislikes,
                         userReaction: json.userReaction ?? null
                     };
                 } catch (_) {
@@ -919,8 +985,8 @@
 
         async function initReels() {
             flushActiveWatch(false);
+            reelLikes.clear();
             renderState('Loading feed videos...', '', false);
-            patchToggleReactionForReels();
 
             try {
                 const { videos, totalPosts } = await fetchFeedVideos();
@@ -950,6 +1016,10 @@
                     const caption = post.content || '';
                     const postId = String(post.id ?? `reel-${i}`);
                     const commentsCount = post.comments_count ?? 0;
+
+                    const initialLiked = rxData.userReaction === 'like';
+                    const initialLikes = Math.max(0, Number(rxData.likes) || 0);
+                    reelLikes.set(postId, { liked: initialLiked, count: initialLikes, busy: false });
 
                     if (typeof _sharedPostCache !== 'undefined' && post.id) {
                         _sharedPostCache.set(post.id, {
@@ -995,20 +1065,18 @@
                             ${caption ? `<div class="reel-caption">${safeEscapeHtml(caption)}</div>` : ''}
                         </div>
                         <div class="reel-side-actions">
-                            <div class="side-action-group">
-                                <button type="button" class="side-btn reaction-btn like-toggle-btn ${rxData.userReaction === 'like' ? 'active-like' : ''}" aria-label="Like reel" aria-pressed="${rxData.userReaction === 'like' ? 'true' : 'false'}" data-action="like" data-post-id="${safeEscapeHtml(postId)}">
-                                    ${THUMBS_UP_SVG}
-                                </button>
-                                <div class="side-count likes-count">${Number(rxData.likes) || 0}</div>
+                            <div class="side-action-group like-action-group">
+                                ${renderLikeButtonDom(postId, initialLiked)}
+                                <div class="side-count likes-count">${initialLikes}</div>
                             </div>
                             <div class="side-action-group">
-                                <button type="button" class="side-btn" aria-label="Comments" data-action="comments" data-post-id="${safeEscapeHtml(postId)}">
+                                <button type="button" class="reel-action-btn" aria-label="Comments" data-action="comments" data-post-id="${safeEscapeHtml(postId)}">
                                     <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                                 </button>
                                 <div class="side-count comments-count">${Number(commentsCount) || 0}</div>
                             </div>
                             <div class="side-action-group">
-                                <button type="button" class="side-btn" aria-label="Share reel" data-action="share" data-post-id="${safeEscapeHtml(postId)}">
+                                <button type="button" class="reel-action-btn" aria-label="Share reel" data-action="share" data-post-id="${safeEscapeHtml(postId)}">
                                     <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                                 </button>
                                 <div class="side-count">Share</div>
@@ -1016,17 +1084,22 @@
                         </div>
                     `;
 
-                    overlay.querySelectorAll('.side-btn').forEach(btn => {
+                    const likeBtn = overlay.querySelector('.reel-like-btn');
+                    if (likeBtn) {
+                        likeBtn.dataset.likeBound = '1';
+                        likeBtn.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggleReelLike(postId);
+                        });
+                    }
+
+                    overlay.querySelectorAll('.reel-action-btn[data-action]').forEach(btn => {
                         btn.addEventListener('click', (e) => {
                             e.stopPropagation();
                             const action = btn.getAttribute('data-action');
                             const targetPostId = btn.getAttribute('data-post-id');
-                            if (action === 'like' && typeof toggleReaction === 'function') {
-                                toggleReaction(targetPostId, 'like', btn);
-                                requestAnimationFrame(() => {
-                                    btn.setAttribute('aria-pressed', btn.classList.contains('active-like') ? 'true' : 'false');
-                                });
-                            } else if (action === 'comments' && typeof openCommentsDrawer === 'function') {
+                            if (action === 'comments' && typeof openCommentsDrawer === 'function') {
                                 openCommentsDrawer(targetPostId);
                             } else if (action === 'share' && typeof sharePost === 'function') {
                                 sharePost(targetPostId);
@@ -1037,7 +1110,7 @@
                     slide.appendChild(mediaLayer);
                     slide.appendChild(overlay);
                     fragment.appendChild(slide);
-                    bindDoubleTapLike(slide, postId);
+                    bindMediaGestures(slide, postId);
                 }
 
                 feedEl.innerHTML = '';
