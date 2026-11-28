@@ -93,6 +93,9 @@
             scroll-behavior: smooth;
             scrollbar-width: none;
         }
+        .reels-feed.instant-jump {
+            scroll-behavior: auto;
+        }
         .reels-feed::-webkit-scrollbar { display: none; }
 
         .reel-item {
@@ -889,6 +892,76 @@
             return Math.max(0, Number(raw) || 0);
         }
 
+        function getTargetClipIdentifier() {
+            const params = new URLSearchParams(window.location.search);
+            const fromQueryId = (params.get('post') || params.get('clip') || params.get('id') || '').trim();
+            const fromQueryUrl = (params.get('video') || params.get('url') || '').trim();
+
+            let fromSessionId = '';
+            let fromSessionUrl = '';
+            try {
+                fromSessionId = (sessionStorage.getItem('nvaritia_target_clip_id') || '').trim();
+                fromSessionUrl = (sessionStorage.getItem('nvaritia_target_clip_url') || '').trim();
+                if (fromSessionId) sessionStorage.removeItem('nvaritia_target_clip_id');
+                if (fromSessionUrl) sessionStorage.removeItem('nvaritia_target_clip_url');
+            } catch (_) {}
+
+            return {
+                id: fromQueryId || fromSessionId,
+                videoUrl: fromQueryUrl || fromSessionUrl
+            };
+        }
+
+        function stripMediaQueryFragment(u) {
+            return String(u || '').split('#')[0].split('?')[0].trim();
+        }
+
+        function jumpToSharedClip(items) {
+            if (!Array.isArray(items) || !items.length) return null;
+            const target = getTargetClipIdentifier();
+            if (!target.id && !target.videoUrl) return null;
+
+            const targetBaseUrl = stripMediaQueryFragment(target.videoUrl);
+
+            let matched = null;
+            if (target.id) {
+                matched = items.find((item) => {
+                    const pid = String(item.postId ?? item.post?.id ?? item.post?.post_id ?? item.post?.postId ?? '').trim();
+                    return pid && pid === target.id;
+                }) || null;
+            }
+
+            if (!matched && target.videoUrl) {
+                matched = items.find((item) => {
+                    const rawUrl = String(item.videoUrl ?? item.post?.media_url ?? item.post?.video_url ?? item.post?.url ?? '').trim();
+                    if (!rawUrl) return false;
+                    return rawUrl === target.videoUrl || (targetBaseUrl && stripMediaQueryFragment(rawUrl) === targetBaseUrl);
+                }) || null;
+            }
+
+            if (!matched) return null;
+
+            const slide = feedEl.querySelector(`.reel-item[data-post-id="${CSS.escape(matched.postId)}"]`);
+            if (!slide) return null;
+
+            feedEl.classList.add('instant-jump');
+            slide.scrollIntoView({ behavior: 'auto', block: 'start' });
+            feedEl.scrollTop = slide.offsetTop;
+            requestAnimationFrame(() => feedEl.classList.remove('instant-jump'));
+
+            feedEl.querySelectorAll('.reel-item.is-active').forEach(el => {
+                if (el !== slide) el.classList.remove('is-active');
+            });
+            slide.classList.add('is-active');
+            activePostId = matched.postId;
+            startWatchSession(matched.postId);
+
+            const vid = slide.querySelector('.nv-video-el');
+            if (vid) playReelVideo(vid);
+
+            return matched.postId;
+        }
+
         function renderLikeButtonDom(postId, liked) {
             const idStr = String(postId);
             const isLiked = Boolean(liked);
@@ -1472,7 +1545,7 @@
             }
         }
 
-        function setupReelObserver() {
+        function setupReelObserver(skipInitialActiveId = null) {
             if (reelObserver) {
                 reelObserver.disconnect();
                 reelObserver = null;
@@ -1481,12 +1554,13 @@
             if (!items.length) return;
 
             if (!('IntersectionObserver' in window)) {
-                const firstVid = items[0].querySelector('.nv-video-el');
-                const firstId = items[0].getAttribute('data-post-id');
-                items[0].classList.add('is-active');
-                activePostId = firstId;
-                startWatchSession(firstId);
-                playReelVideo(firstVid);
+                const targetSlide = (skipInitialActiveId && feedEl.querySelector(`.reel-item[data-post-id="${CSS.escape(String(skipInitialActiveId))}"]`)) || items[0];
+                const vid = targetSlide.querySelector('.nv-video-el');
+                const id = targetSlide.getAttribute('data-post-id');
+                targetSlide.classList.add('is-active');
+                activePostId = id;
+                startWatchSession(id);
+                playReelVideo(vid);
                 return;
             }
 
@@ -1675,7 +1749,8 @@
                 }
                 renderThreeColumnVideoGrid(loadedReelItems, searchInputEl ? searchInputEl.value : '');
                 setupCommentsSheetGestures();
-                setupReelObserver();
+                const jumpedPostId = jumpToSharedClip(loadedReelItems);
+                setupReelObserver(jumpedPostId);
             } catch (err) {
                 renderState(
                     'Could not load feed videos',
