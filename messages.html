@@ -298,6 +298,7 @@
         let activeThreadLoadedOnce = false;
         let inboxLoadedOnce = false;
         let inboxLastMessages = {};
+        let lastRenderedThreadSig = "";
 
         const storyCache = new Map();
         let friendStoriesList = [];
@@ -952,6 +953,7 @@
             isActivityDrawerOpen = false;
             activePeer = peer;
             activeThreadLoadedOnce = false;
+            lastRenderedThreadSig = "";
             const peerName = getUserDisplayName(peer, peer.username);
 
             const avatarContainer = document.getElementById('drawer-avatar-container');
@@ -977,6 +979,7 @@
             document.getElementById('chat-drawer').classList.remove('open');
             activePeer = null;
             isActivityDrawerOpen = false;
+            lastRenderedThreadSig = "";
             loadInbox();
             loadActivity();
         }
@@ -999,6 +1002,19 @@
             } catch (e) {}
         }
 
+        function getThreadSignature(messages, me) {
+            if (!Array.isArray(messages) || !messages.length) return "empty";
+            let lastSentIdx = -1;
+            messages.forEach((m, i) => {
+                if (String(m.sender_email || "").toLowerCase() === me) lastSentIdx = i;
+            });
+            return messages.map((m, i) => {
+                const raw = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
+                const receipt = (i === lastSentIdx) ? (m.read_at || "delivered") : "";
+                return `${m.id || i}|${m.sender_email}|${raw}|${receipt}`;
+            }).join("||");
+        }
+
         async function loadThread(forceScroll) {
             if (!activePeer) return;
             const peerAtRequest = activePeer;
@@ -1011,7 +1027,10 @@
                 if (activePeer !== peerAtRequest) return;
 
                 if (!data.messages.length) {
-                    chatContainer.innerHTML = '<p style="color: #666; text-align: center; font-size: 11px; margin: auto;">No messages yet.</p>';
+                    if (lastRenderedThreadSig !== "empty") {
+                        lastRenderedThreadSig = "empty";
+                        chatContainer.innerHTML = '<p style="color: #666; text-align: center; font-size: 11px; margin: auto;">No messages yet.</p>';
+                    }
                     return;
                 }
 
@@ -1036,50 +1055,57 @@
                     });
                 }
 
-                let lastSentIdx = -1;
-                data.messages.forEach((m, i) => { if (m.sender_email.toLowerCase() === me) lastSentIdx = i; });
+                const nextSig = getThreadSignature(data.messages, me);
+                if (nextSig !== lastRenderedThreadSig) {
+                    lastRenderedThreadSig = nextSig;
 
-                const senderDisplayName = getUserDisplayName(currentUser, currentUser.username || "You");
+                    let lastSentIdx = -1;
+                    data.messages.forEach((m, i) => { if (m.sender_email.toLowerCase() === me) lastSentIdx = i; });
 
-                chatContainer.innerHTML = data.messages.map((m, i) => {
-                    const isSent = m.sender_email.toLowerCase() === me;
-                    const rawContent = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
-                    const shared = parseSharedPost(rawContent);
-                    const directVideoUrl = !shared ? extractDirectVideoUrl(rawContent) : "";
+                    const senderDisplayName = getUserDisplayName(currentUser, currentUser.username || "You");
 
-                    let html;
-                    if (shared) {
-                        html = renderSharedPostCard(shared, isSent);
-                    } else if (directVideoUrl) {
-                        const uploaderLabel = isSent ? senderDisplayName : peerName;
-                        html = renderSharedVideoCard(directVideoUrl, uploaderLabel, "", "", isSent);
-                    } else {
-                        html = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(rawContent)}</div>`;
-                    }
+                    chatContainer.innerHTML = data.messages.map((m, i) => {
+                        const isSent = m.sender_email.toLowerCase() === me;
+                        const rawContent = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
+                        const shared = parseSharedPost(rawContent);
+                        const directVideoUrl = !shared ? extractDirectVideoUrl(rawContent) : "";
 
-                    if (isSent && i === lastSentIdx) {
-                        if (m.read_at && m.read_at !== "") {
-                            let d = new Date(m.read_at);
-                            if (isNaN(d.getTime())) {
-                                d = new Date(m.read_at.replace(' ', 'T') + 'Z');
-                            }
-                            if (!isNaN(d.getTime())) {
-                                const t = d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-                                html += `<div class="receipt seen">Seen ${t}</div>`;
-                            } else {
-                                html += `<div class="receipt seen">Seen</div>`;
-                            }
+                        let html;
+                        if (shared) {
+                            html = renderSharedPostCard(shared, isSent);
+                        } else if (directVideoUrl) {
+                            const uploaderLabel = isSent ? senderDisplayName : peerName;
+                            html = renderSharedVideoCard(directVideoUrl, uploaderLabel, "", "", isSent);
                         } else {
-                            html += `<div class="receipt">Delivered</div>`;
+                            html = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(rawContent)}</div>`;
                         }
-                    }
-                    return html;
-                }).join('');
+
+                        if (isSent && i === lastSentIdx) {
+                            if (m.read_at && m.read_at !== "") {
+                                let d = new Date(m.read_at);
+                                if (isNaN(d.getTime())) {
+                                    d = new Date(m.read_at.replace(' ', 'T') + 'Z');
+                                }
+                                if (!isNaN(d.getTime())) {
+                                    const t = d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                                    html += `<div class="receipt seen">Seen ${t}</div>`;
+                                } else {
+                                    html += `<div class="receipt seen">Seen</div>`;
+                                }
+                            } else {
+                                html += `<div class="receipt">Delivered</div>`;
+                            }
+                        }
+                        return html;
+                    }).join('');
+                }
 
                 if (forceScroll === true || nearBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
                 if (hasUnread) markRead();
             } catch (err) {
-                chatContainer.innerHTML = '<p style="color: red; font-size: 11px;">Failed to load thread.</p>';
+                if (!chatContainer.children.length) {
+                    chatContainer.innerHTML = '<p style="color: red; font-size: 11px;">Failed to load thread.</p>';
+                }
             }
         }
 
