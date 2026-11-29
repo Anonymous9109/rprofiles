@@ -686,8 +686,20 @@
             input.value = '';
         }
 
+        function isLikelyVideoFile(file) {
+            if (!file) return false;
+            if (file.type && file.type.startsWith('video/')) return true;
+            return /\.(mp4|webm|mov|m4v|3gp|mkv|avi)$/i.test(file.name || '');
+        }
+
+        function isLikelyImageFile(file) {
+            if (!file) return false;
+            if (file.type && file.type.startsWith('image/')) return true;
+            return /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(file.name || '');
+        }
+
         function getVideoDurationSeconds(file) {
-            return new Promise((resolve, reject) => {
+            return new Promise((resolve) => {
                 const probe = document.createElement('video');
                 const url = URL.createObjectURL(file);
                 let settled = false;
@@ -700,33 +712,26 @@
                     URL.revokeObjectURL(url);
                 };
 
-                const timer = setTimeout(() => {
+                const finish = (val) => {
                     if (settled) return;
                     settled = true;
+                    clearTimeout(timer);
                     cleanup();
-                    resolve(null);
-                }, 6000);
+                    resolve(val);
+                };
+
+                const timer = setTimeout(() => finish(null), 5000);
 
                 probe.preload = 'metadata';
                 probe.muted = true;
                 probe.playsInline = true;
 
                 probe.onloadedmetadata = () => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timer);
                     const dur = probe.duration;
-                    cleanup();
-                    resolve(isFinite(dur) && dur > 0 ? dur : null);
+                    finish(isFinite(dur) && dur > 0 ? dur : null);
                 };
 
-                probe.onerror = () => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timer);
-                    cleanup();
-                    reject(new Error('Could not read video file. Please select a valid MP4 or WebM video.'));
-                };
+                probe.onerror = () => finish(null);
 
                 probe.src = url;
             });
@@ -755,20 +760,14 @@
                 _previewBlobUrl = null;
             }
 
-            if (file.type.startsWith('video/')) {
-                try {
-                    const duration = await getVideoDurationSeconds(file);
-                    _selectedDuration = duration;
-                    if (duration !== null && duration > MAX_VIDEO_SECONDS) {
-                        removeMedia();
-                        const mins = Math.floor(duration / 60);
-                        const secs = Math.round(duration % 60);
-                        showError(`Video is ${mins}:${String(secs).padStart(2, '0')}. Maximum allowed length is 2:00.`);
-                        return;
-                    }
-                } catch (err) {
+            if (isLikelyVideoFile(file)) {
+                const duration = await getVideoDurationSeconds(file);
+                _selectedDuration = duration;
+                if (duration !== null && duration > MAX_VIDEO_SECONDS) {
                     removeMedia();
-                    showError(err.message);
+                    const mins = Math.floor(duration / 60);
+                    const secs = Math.round(duration % 60);
+                    showError(`Video is ${mins}:${String(secs).padStart(2, '0')}. Maximum allowed length is 2:00.`);
                     return;
                 }
 
@@ -779,7 +778,7 @@
                 vidEl.src = _previewBlobUrl;
                 vidEl.currentTime = 0;
                 document.getElementById('scrubber-fill').style.width = '0%';
-                document.getElementById('video-time').innerText = '0:00 / 0:00';
+                document.getElementById('video-time').innerText = duration ? `0:00 / ${formatTime(duration)}` : '0:00 / --:--';
                 syncPlayIcon();
 
                 playerBox.style.display = 'block';
@@ -787,7 +786,7 @@
                 wrapEl.classList.add('active');
                 typeBadge.innerText = 'VIDEO';
                 selectedLabel.innerText = 'Video selected';
-            } else if (file.type.startsWith('image/')) {
+            } else if (isLikelyImageFile(file)) {
                 vidEl.pause();
                 vidEl.removeAttribute('src');
                 playerBox.style.display = 'none';
@@ -805,7 +804,7 @@
                 return;
             }
 
-            document.getElementById('file-name').innerText = file.name;
+            document.getElementById('file-name').innerText = file.name || 'video.mp4';
             document.getElementById('file-meta-size').innerText = formatBytes(file.size);
         }
 
@@ -838,8 +837,7 @@
         }
 
         async function prepareMediaForUpload(file) {
-            const isVideo = file.type.startsWith('video/');
-            if (isVideo) {
+            if (isLikelyVideoFile(file)) {
                 if (typeof compressVideo === 'function') {
                     try {
                         const compressed = await Promise.race([
@@ -976,7 +974,7 @@
 
                     if (!vidEl.paused) vidEl.pause();
 
-                    if (media.type.startsWith('video/')) {
+                    if (isLikelyVideoFile(media)) {
                         const dur = _selectedDuration !== null ? _selectedDuration : await getVideoDurationSeconds(media);
                         if (dur !== null && dur > MAX_VIDEO_SECONDS) {
                             throw new Error('Videos cannot exceed 2 minutes (2:00).');
@@ -996,7 +994,11 @@
                 const formData = new FormData();
                 formData.append('content', text);
                 if (toUpload) {
-                    formData.append('media', toUpload, toUpload.name || media.name || 'upload.mp4');
+                    const fallbackType = isLikelyVideoFile(media) ? 'video/mp4' : (media.type || 'application/octet-stream');
+                    const uploadFile = toUpload instanceof File && toUpload.type
+                        ? toUpload
+                        : new File([toUpload], toUpload.name || media.name || 'upload.mp4', { type: toUpload.type || fallbackType });
+                    formData.append('media', uploadFile, uploadFile.name);
                 }
 
                 setButtonsDisabled(true, 'Uploading...');
