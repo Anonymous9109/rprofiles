@@ -878,56 +878,61 @@
             return clean;
         }
 
-        async function postWithRetry(url, formData, headers, onStep, maxRetries = 2) {
-            let lastErr = null;
-            for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 120000);
-                try {
-                    if (typeof onStep === 'function') {
-                        onStep(attempt);
-                    }
-                    const res = await fetch(url, {
-                        method: 'POST',
-                        headers,
-                        body: formData,
-                        signal: controller.signal
-                    });
-                    clearTimeout(timer);
+        function uploadFormDataWithRetry(url, formData, headers, onProgress, maxRetries = 2) {
+            return new Promise((resolve, reject) => {
+                let attempt = 0;
 
-                    const rawText = await res.text();
-                    let data = {};
-                    try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+                const sendAttempt = () => {
+                    attempt++;
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', url, true);
+                    xhr.timeout = 120000;
 
-                    if (res.ok) {
-                        return data;
+                    for (const [k, v] of Object.entries(headers || {})) {
+                        try { xhr.setRequestHeader(k, v); } catch (_) {}
                     }
 
-                    const serverMsg = data.error || data.message || (rawText && rawText.slice(0, 140)) || `HTTP ${res.status}`;
-                    const err = new Error(`Upload failed (${res.status}): ${serverMsg}`);
-                    err.status = res.status;
-                    if (res.status >= 500 && attempt <= maxRetries) {
-                        lastErr = err;
-                        await new Promise(r => setTimeout(r, 900 * attempt));
-                        continue;
-                    }
-                    throw err;
-                } catch (err) {
-                    clearTimeout(timer);
-                    const isAbort = err && err.name === 'AbortError';
-                    const isNetwork = !err.status && (isAbort || err instanceof TypeError || /network|fetch|failed/i.test(err.message || ''));
-                    lastErr = isAbort
-                        ? new Error('Upload timed out after 2 minutes. Try a shorter clip or check your connection.')
-                        : err;
+                    xhr.upload.onprogress = (e) => {
+                        if (e.lengthComputable && typeof onProgress === 'function') {
+                            onProgress(e.loaded / e.total, attempt);
+                        }
+                    };
 
-                    if (isNetwork && attempt <= maxRetries) {
-                        await new Promise(r => setTimeout(r, 900 * attempt));
-                        continue;
-                    }
-                    throw lastErr;
-                }
-            }
-            throw lastErr || new Error('Upload failed.');
+                    xhr.onload = () => {
+                        let data = {};
+                        try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            resolve(data);
+                        } else if (xhr.status >= 500 && attempt <= maxRetries) {
+                            setTimeout(sendAttempt, 900 * attempt);
+                        } else {
+                            const detail = data.error || data.message || (xhr.responseText && xhr.responseText.slice(0, 140)) || '';
+                            reject(new Error(`Server error (${xhr.status})${detail ? `: ${detail}` : ''}`));
+                        }
+                    };
+
+                    xhr.onerror = () => {
+                        if (attempt <= maxRetries) {
+                            setTimeout(sendAttempt, 900 * attempt);
+                        } else {
+                            reject(new Error('Failed to fetch: request blocked or connection reset by server/CORS. Check that /api/posts/create allows OPTIONS & POST with Authorization.'));
+                        }
+                    };
+
+                    xhr.ontimeout = () => {
+                        if (attempt <= maxRetries) {
+                            setTimeout(sendAttempt, 900 * attempt);
+                        } else {
+                            reject(new Error('Upload timed out after 2 minutes. Try a smaller video clip.'));
+                        }
+                    };
+
+                    xhr.send(formData);
+                };
+
+                sendAttempt();
+            });
         }
 
         function setButtonsDisabled(disabled, label) {
@@ -976,9 +981,9 @@
                         if (dur !== null && dur > MAX_VIDEO_SECONDS) {
                             throw new Error('Videos cannot exceed 2 minutes (2:00).');
                         }
-                        setPublishStep('Optimizing video...', 20);
+                        setPublishStep('Preparing video...', 15);
                     } else {
-                        setPublishStep('Optimizing photo...', 20);
+                        setPublishStep('Optimizing photo...', 15);
                     }
 
                     toUpload = await prepareMediaForUpload(media);
@@ -995,17 +1000,18 @@
                 }
 
                 setButtonsDisabled(true, 'Uploading...');
-                const headers = buildUploadHeaders();
+                setPublishStep('Uploading to Nvaritia...', 20);
 
-                await postWithRetry(
+                await uploadFormDataWithRetry(
                     `${WORKER_ORIGIN}/api/posts/create`,
                     formData,
-                    headers,
-                    (attempt) => {
-                        setPublishStep(
-                            attempt > 1 ? `Retrying upload (attempt ${attempt})...` : 'Uploading to Nvaritia...',
-                            attempt > 1 ? 45 : 65
-                        );
+                    buildUploadHeaders(),
+                    (ratio, attempt) => {
+                        const pct = 20 + ratio * 75;
+                        const label = attempt > 1
+                            ? `Retrying upload (attempt ${attempt})...`
+                            : 'Uploading media...';
+                        setPublishStep(label, pct);
                     },
                     2
                 );
