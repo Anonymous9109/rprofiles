@@ -1,42 +1,22 @@
 const WORKER_ORIGIN = "https://icy-glitter-5cd3.socials-73a.workers.dev";
-const DEFAULT_PFP_PATH = "/default-pfp.svg";
-
-function computeHueFromSeed(seed = "nvaritia") {
-    let h = 210;
-    const str = String(seed || "nvaritia");
-    for (let i = 0; i < str.length; i++) {
-        h = (h * 31 + str.charCodeAt(i)) % 360;
-    }
-    return h;
-}
 
 function getFallbackSvgDataUri(seed = "nvaritia") {
     const clean = String(seed || "nvaritia").trim();
     const initial = (clean.replace(/^@/, "")[0] || "?").toUpperCase();
-    const hue = computeHueFromSeed(clean);
-    const svg = `<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="hsl(${hue},45%,52%)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="38" font-weight="700">${escapeHtml(initial)}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="#1f1f23"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="38" font-weight="700">${escapeHtml(initial)}</text></svg>`;
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
 function getDefaultPfpUrl(seed = "") {
     const cleanSeed = String(seed || "nvaritia").trim();
-    const hue = computeHueFromSeed(cleanSeed);
-    return `${WORKER_ORIGIN}${DEFAULT_PFP_PATH}?h=${hue}`;
-}
-
-function isUniversalDefaultPfpUrl(val) {
-    if (!val) return false;
-    const s = String(val).trim().toLowerCase();
-    return s === DEFAULT_PFP_PATH || s.startsWith(`${DEFAULT_PFP_PATH}?`) || s.includes(`${DEFAULT_PFP_PATH}?`);
+    return `${WORKER_ORIGIN}/default-pfp.svg?h=${encodeURIComponent(cleanSeed)}`;
 }
 
 function getAvatarSrc(pfpUrl, seed = "") {
     const fallback = getDefaultPfpUrl(seed);
     if (pfpUrl === null || pfpUrl === undefined) return fallback;
     const s = String(pfpUrl).trim();
-    if (!s || s.toLowerCase() === "null" || s.toLowerCase() === "undefined" || s.toLowerCase() === "default") {
-        return fallback;
-    }
+    if (!s || s.toLowerCase() === "null" || s.toLowerCase() === "undefined") return fallback;
     if (/^https?:\/\//i.test(s) || /^data:image\//i.test(s)) return s;
     if (s.startsWith("/")) return `${WORKER_ORIGIN}${s}`;
     return `${WORKER_ORIGIN}/${s}`;
@@ -56,24 +36,10 @@ function applyAvatarFallback(imgEl, seed = "") {
     }
 }
 
-function syncUniversalAvatars(rootEl = document) {
-    if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
-    rootEl.querySelectorAll("img[data-avatar-seed]").forEach(img => {
-        const seed = img.getAttribute("data-avatar-seed") || "nvaritia";
-        const currentSrc = img.getAttribute("src") || "";
-        img.src = getAvatarSrc(currentSrc, seed);
-        if (!img.onerror) {
-            img.onerror = () => applyAvatarFallback(img, seed);
-        }
-    });
-}
-
 window.getDefaultPfpUrl = getDefaultPfpUrl;
 window.getAvatarSrc = getAvatarSrc;
 window.getFallbackSvgDataUri = getFallbackSvgDataUri;
 window.applyAvatarFallback = applyAvatarFallback;
-window.isUniversalDefaultPfpUrl = isUniversalDefaultPfpfpUrl = isUniversalDefaultPfpUrl;
-window.syncUniversalAvatars = syncUniversalAvatars;
 
 // Verified Badge SVG HTML helpers
 const VERIFIED_BADGE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-left:3px;color:#3b82f6;" title="Verified Account"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
@@ -739,8 +705,6 @@ function showConfirmDialog(title, message, confirmLabel, onConfirm) {
         window.addEventListener('online', updateOnlineStatus);
         window.addEventListener('offline', updateOnlineStatus);
         updateOnlineStatus();
-
-        syncUniversalAvatars(document);
     });
 })();
 
@@ -812,11 +776,7 @@ window.syncAndroidFcmToken = syncAndroidFcmToken;
 
 function setSessionUser(user, token) {
     if (user && user.theme) applyTheme(user.theme);
-    const seed = (user && (user.username || user.email || user.display_name)) || "nvaritia";
-    const normalizedUser = user
-        ? { ...user, pfp_url: getAvatarSrc(user.pfp_url, seed) }
-        : null;
-    localStorage.setItem('Nvaritia_session', JSON.stringify(normalizedUser));
+    localStorage.setItem('Nvaritia_session', JSON.stringify(user));
     if (token) setSessionToken(token);
     syncAndroidFcmToken();
 }
@@ -841,7 +801,7 @@ function requireAuth(allowGuest = false) {
     const path = window.location.pathname;
     const onIndex = path.endsWith('index.html') || path === '/' || path.endsWith('/');
     if (!user) {
-        if (allowGuest) return { email: '', username: '', display_name: '', pfp_url: getDefaultPfpUrl('guest'), guest: true };
+        if (allowGuest) return { email: '', username: '', display_name: '', guest: true };
         if (!onIndex) {
             try { sessionStorage.setItem('Nvaritia_notice', 'Please sign up or log in to continue.'); } catch (e) {}
             window.location.href = 'index.html';
@@ -1031,36 +991,21 @@ function renderFriendsInShareModal(filterText = "") {
     for (const friend of filtered) {
         const friendLabel = getDisplayName(friend, friend.email);
         const friendSeed = friend.username || friend.email || friendLabel;
-        const avatarSrc = getAvatarSrc(friend.pfp_url, friendSeed);
-
-        const rowEl = document.createElement('div');
-        rowEl.className = 'share-friend-row';
-
-        const metaEl = document.createElement('div');
-        metaEl.className = 'share-friend-meta';
-
-        const avatarEl = document.createElement('img');
-        avatarEl.className = 'share-friend-avatar';
-        avatarEl.src = avatarSrc;
-        avatarEl.alt = friendLabel;
-        avatarEl.onerror = () => applyAvatarFallback(avatarEl, friendSeed);
-
-        const nameEl = document.createElement('div');
-        nameEl.className = 'share-friend-name';
-        nameEl.innerHTML = `${escapeHtml(friendLabel)}${renderVerifiedBadge(friend.verified)}`;
-
-        metaEl.appendChild(avatarEl);
-        metaEl.appendChild(nameEl);
-
-        const sendBtn = document.createElement('button');
-        sendBtn.type = 'button';
-        sendBtn.className = 'share-friend-send-btn';
-        sendBtn.innerText = 'Send';
-
-        sendBtn.addEventListener('click', async () => {
-            if (!_shareTargetPost || sendBtn.disabled) return;
-            sendBtn.disabled = true;
-            sendBtn.innerText = 'Sending...';
+        const friendAvatarSrc = getAvatarSrc(friend.pfp_url, friendSeed);
+        const row = document.createElement('div');
+        row.className = 'share-friend-row';
+        row.innerHTML = `
+            <div class="share-friend-meta">
+                <img class="share-friend-avatar" src="${escapeHtml(friendAvatarSrc)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(friendSeed)}');">
+                <span class="share-friend-name">${escapeHtml(friendLabel)}${renderVerifiedBadge(friend.verified)}</span>
+            </div>
+            <button type="button" class="share-friend-send-btn">Send</button>
+        `;
+        const btn = row.querySelector('.share-friend-send-btn');
+        btn.addEventListener('click', async () => {
+            if (!_shareTargetPost) return;
+            btn.disabled = true;
+            btn.innerText = "Sending...";
             try {
                 const res = await fetch(`${WORKER_ORIGIN}/api/posts/share`, {
                     method: 'POST',
@@ -1069,405 +1014,88 @@ function renderFriendsInShareModal(filterText = "") {
                         postId: _shareTargetPost.id,
                         recipientEmail: friend.email,
                         authorUsername: _shareTargetPost.username || "",
-                        authorDisplayName: _shareTargetPost.displayName || _shareTargetPost.username || "",
+                        authorDisplayName: _shareTargetPost.display_name || "",
                         snippet: _shareTargetPost.content || "",
-                        mediaUrl: _shareTargetPost.mediaUrl || ""
+                        mediaUrl: _shareTargetPost.media_url || ""
                     })
                 });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    throw new Error(data.error || "Could not share post");
-                }
-                sendBtn.innerText = 'Sent';
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Could not share post");
+                btn.innerText = "Sent ✓";
                 showToast(`Shared with ${friendLabel}`);
             } catch (err) {
-                sendBtn.disabled = false;
-                sendBtn.innerText = 'Send';
-                showToast(err.message || "Failed to share post");
+                btn.disabled = false;
+                btn.innerText = "Send";
+                showToast(err.message);
             }
         });
-
-        rowEl.appendChild(metaEl);
-        rowEl.appendChild(sendBtn);
-        listEl.appendChild(rowEl);
+        listEl.appendChild(row);
     }
 }
 
 async function sharePost(postId) {
     const user = getSessionUser();
-    if (!user || user.guest) {
-        promptSignup('share posts with friends');
-        return;
-    }
+    if (!user) return promptSignup('share posts with friends');
 
-    const post = _sharedPostCache.get(postId) || { id: postId };
-    _shareTargetPost = post;
+    const postMeta = _sharedPostCache.get(postId) || { id: postId, username: "", display_name: "", content: "", media_url: "" };
+    _shareTargetPost = postMeta;
 
-    const overlay = ensureShareFriendsModal();
+    const modal = ensureShareFriendsModal();
     const summaryEl = document.getElementById('share-post-summary');
     const searchEl = document.getElementById('share-friend-search');
-    if (searchEl) searchEl.value = '';
-
-    const authorText = post.displayName
-        ? `${escapeHtml(post.displayName)}`
-        : (post.username ? `@${escapeHtml(post.username)}` : "Post");
-    const bodyText = post.content ? ` — ${escapeHtml(String(post.content).slice(0, 90))}` : "";
-    if (summaryEl) summaryEl.innerHTML = `<strong>${authorText}</strong>${bodyText}`;
-
-    overlay.style.display = 'flex';
     const listEl = document.getElementById('share-friends-list');
-    if (listEl) listEl.innerHTML = `<div style="text-align:center; padding:14px; color:#666;">Loading friends...</div>`;
 
-    await ensureFriendsLoaded(true);
-    renderFriendsInShareModal("");
+    const authorLabel = getDisplayName(postMeta);
+    summaryEl.innerHTML = authorLabel
+        ? `<strong>${escapeHtml(authorLabel)}</strong>${postMeta.content ? `: ${escapeHtml(postMeta.content)}` : " (Media post)"}`
+        : `Post ID: ${escapeHtml(postId)}`;
+    searchEl.value = "";
+    listEl.innerHTML = `<div style="text-align:center; padding:14px; color:#666;">Loading friends...</div>`;
+    modal.style.display = 'flex';
+
+    try {
+        const friends = await ensureFriendsLoaded(true);
+        renderFriendsInShareModal("");
+        if (!Array.isArray(friends)) throw new Error("Failed to load friends");
+    } catch (err) {
+        listEl.innerHTML = `<p style="color:#ef4444; text-align:center; padding:12px;">${escapeHtml(err.message)}</p>`;
+    }
 }
 
-window.sharePost = sharePost;
 window.parseSharedPostContent = parseSharedPostContent;
 window.formatInboxPreviewText = formatInboxPreviewText;
 window.renderSharedPostBubbleHtml = renderSharedPostBubbleHtml;
 
-// ===== STORIES VIEWER DRAWER (SLIDES IN FROM RIGHT) =====
-let _activeStoryState = {
-    ownerEmail: '',
-    isOwnStory: false,
-    returnUrl: ''
-};
+// ===== POSTS RENDERING & ACTIONS (CONTROLLED BY APP.JS) =====
+const POST_LIKE_SVG = `<svg class="reaction-icon" viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>`;
+const POST_DISLIKE_SVG = `<svg class="reaction-icon" viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"></path></svg>`;
+const POST_COMMENT_SVG = `<svg class="reaction-icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
+const POST_SHARE_SVG = `<svg class="reaction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`;
 
-function ensureStoryViewerDrawer() {
-    let drawer = document.getElementById('nv-story-viewer-drawer');
-    if (drawer) return drawer;
+const NV_PLAY_SVG = `<svg width="26" height="26" viewBox="0 0 24 24" fill="#ffffff" stroke="none" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
+const NV_PAUSE_SVG = `<svg width="24" height="24" viewBox="0 0 24 24" fill="#ffffff" stroke="none"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`;
 
-    drawer = document.createElement('div');
-    drawer.id = 'nv-story-viewer-drawer';
-    drawer.className = 'nv-story-drawer';
-    drawer.innerHTML = `
-        <div class="nv-story-topbar">
-            <div class="nv-story-top-left">
-                <button type="button" class="nv-story-close-btn" id="nv-story-close-btn" aria-label="Close story">✕</button>
-                <img id="nv-story-author-pfp" class="nv-story-author-pfp" src="" alt="Story author">
-                <div class="nv-story-author-meta">
-                    <span id="nv-story-author-name" class="nv-story-author-name"></span>
-                    <span id="nv-story-time-ago" class="nv-story-time-ago"></span>
-                </div>
-            </div>
-            <button type="button" id="nv-story-delete-btn" class="nv-story-delete-btn" style="display:none;">Delete</button>
-        </div>
-        <div class="nv-story-stage" id="nv-story-stage"></div>
-        <div class="nv-story-reply-bar" id="nv-story-reply-bar" style="display:none;">
-            <input type="text" id="nv-story-reply-input" class="nv-story-reply-input" placeholder="Reply to story..." maxlength="300">
-            <button type="button" id="nv-story-reply-send" class="nv-story-reply-send">Send</button>
-        </div>
-    `;
-    document.body.appendChild(drawer);
-
-    document.getElementById('nv-story-close-btn').addEventListener('click', closeStoryViewerDrawer);
-
-    document.getElementById('nv-story-delete-btn').addEventListener('click', async () => {
-        const user = getSessionUser();
-        if (!user || user.guest) return;
-        showConfirmDialog(
-            'Delete Story',
-            'Delete your current story?',
-            'Delete',
-            async () => {
-                try {
-                    const res = await fetch(`${WORKER_ORIGIN}/api/stories/delete`, {
-                        method: 'POST',
-                        headers: authHeaders({ 'Content-Type': 'application/json' }),
-                        body: JSON.stringify({})
-                    });
-                    if (!res.ok) throw new Error('Could not delete story');
-                    closeStoryViewerDrawer();
-                    showToast('Story deleted');
-                    if (typeof window.onStoryUpdated === 'function') {
-                        window.onStoryUpdated();
-                    } else if (_activeStoryState.returnUrl) {
-                        window.location.href = _activeStoryState.returnUrl;
-                    }
-                } catch (e) {
-                    showToast(e.message || 'Failed to delete story');
-                }
-            }
-        );
-    });
-
-    const sendReply = async () => {
-        const user = getSessionUser();
-        if (!user || user.guest) {
-            promptSignup('reply to stories');
-            return;
-        }
-        const input = document.getElementById('nv-story-reply-input');
-        const text = (input ? input.value : '').trim();
-        if (!text || !_activeStoryState.ownerEmail) return;
-
-        const btn = document.getElementById('nv-story-reply-send');
-        if (btn) btn.disabled = true;
-        try {
-            const res = await fetch(`${WORKER_ORIGIN}/api/stories/reply`, {
-                method: 'POST',
-                headers: authHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify({
-                    ownerEmail: _activeStoryState.ownerEmail,
-                    content: text
-                })
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || 'Could not send reply');
-            if (input) input.value = '';
-            showToast('Reply sent');
-        } catch (e) {
-            showToast(e.message || 'Failed to send reply');
-        } finally {
-            if (btn) btn.disabled = false;
-        }
-    };
-
-    document.getElementById('nv-story-reply-send').addEventListener('click', sendReply);
-    document.getElementById('nv-story-reply-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            sendReply();
-        }
-    });
-
-    return drawer;
+function isVideoMediaUrl(url) {
+    if (!url || typeof url !== "string") return false;
+    const clean = url.split("?")[0].split("#")[0].toLowerCase();
+    return /\.(mp4|webm|mov|m4v|ogg)$/i.test(clean);
 }
 
-function closeStoryViewerDrawer() {
-    const drawer = document.getElementById('nv-story-viewer-drawer');
-    if (!drawer) return;
-    const vid = drawer.querySelector('video');
-    if (vid) {
-        try { vid.pause(); } catch (e) {}
-    }
-    drawer.classList.remove('open');
+function formatVideoTime(sec) {
+    if (!isFinite(sec) || sec < 0) return "0:00";
+    const total = Math.floor(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-async function openStoryViewerDrawer(ownerEmail, meta = {}) {
-    const cleanOwner = String(ownerEmail || '').toLowerCase().trim();
-    if (!cleanOwner) return;
-
-    const drawer = ensureStoryViewerDrawer();
-    const stage = document.getElementById('nv-story-stage');
-    const delBtn = document.getElementById('nv-story-delete-btn');
-    const replyBar = document.getElementById('nv-story-reply-bar');
-    const authorPfpEl = document.getElementById('nv-story-author-pfp');
-    const authorNameEl = document.getElementById('nv-story-author-name');
-    const timeAgoEl = document.getElementById('nv-story-time-ago');
-
-    const session = getSessionUser();
-    const isOwn = !!(session && !session.guest && session.email && session.email.toLowerCase() === cleanOwner);
-
-    _activeStoryState = {
-        ownerEmail: cleanOwner,
-        isOwnStory: isOwn,
-        returnUrl: meta.returnUrl || ''
-    };
-
-    const authorLabel = meta.displayName || meta.username || cleanOwner;
-    const avatarSeed = meta.username || cleanOwner;
-    if (authorPfpEl) {
-        authorPfpEl.src = getAvatarSrc(meta.pfpUrl, avatarSeed);
-        authorPfpEl.onerror = () => applyAvatarFallback(authorPfpEl, avatarSeed);
-    }
-    if (authorNameEl) {
-        authorNameEl.innerHTML = `${escapeHtml(authorLabel)}${renderVerifiedBadge(meta.verified)}`;
-    }
-    if (timeAgoEl) timeAgoEl.innerText = 'Loading story...';
-    if (stage) stage.innerHTML = '<div style="color:#aaa; font-size:14px;">Loading story...</div>';
-    if (delBtn) delBtn.style.display = 'none';
-    if (replyBar) replyBar.style.display = 'none';
-
-    requestAnimationFrame(() => {
-        drawer.classList.add('open');
-    });
-
-    try {
-        const res = await fetch(`${WORKER_ORIGIN}/api/stories/get?email=${encodeURIComponent(cleanOwner)}`);
-        const data = await res.json().catch(() => ({}));
-        const story = data && data.story;
-        if (!story || !story.media_url) {
-            if (stage) stage.innerHTML = '<div style="color:#ccc; font-size:14px;">This story has expired or is unavailable.</div>';
-            if (timeAgoEl) timeAgoEl.innerText = '';
-            return;
-        }
-
-        if (timeAgoEl) {
-            timeAgoEl.innerText = story.created_at ? formatTimeAgo(story.created_at) : 'Active story';
-        }
-        if (delBtn) delBtn.style.display = isOwn ? 'inline-block' : 'none';
-        if (replyBar) replyBar.style.display = isOwn ? 'none' : 'flex';
-
-        const isVideo = /\.(mp4|webm|mov|m4v|3gp)(\?|$)/i.test(story.media_url) || story.media_url.includes('/stories/');
-        if (stage) {
-            if (isVideo) {
-                stage.innerHTML = `
-                    <video id="nv-story-video" class="nv-story-media-video" src="${escapeHtml(story.media_url)}" autoplay playsinline controls></video>
-                `;
-                const vEl = document.getElementById('nv-story-video');
-                if (vEl) {
-                    vEl.muted = false;
-                    vEl.play().catch(() => {
-                        vEl.muted = true;
-                        vEl.play().catch(() => {});
-                    });
-                }
-            } else {
-                stage.innerHTML = `<img class="nv-story-media-img" src="${escapeHtml(story.media_url)}" alt="Story">`;
-            }
-        }
-    } catch (e) {
-        if (stage) stage.innerHTML = '<div style="color:#ccc; font-size:14px;">Could not load story.</div>';
-    }
-}
-
-window.openStoryViewerDrawer = openStoryViewerDrawer;
-window.closeStoryViewerDrawer = closeStoryViewerDrawer;
-
-// ===== CUSTOM POST VIDEO PLAYER (TAP TO PAUSE/PLAY + SEEK BAR + TIMER) =====
-const _nvVideoPlayerMap = new WeakMap();
-
-function formatVideoClock(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-    const total = Math.floor(seconds);
-    const mins = Math.floor(total / 60);
-    const secs = total % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-}
-
-function syncVideoHud(wrap) {
-    const state = _nvVideoPlayerMap.get(wrap);
-    if (!state) return;
-    const { video, fillEl, timerEl, centerBtn, scrubInput } = state;
-    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
-    const cur = Number.isFinite(video.currentTime) ? video.currentTime : 0;
-    const pct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
-
-    if (fillEl) fillEl.style.width = `${pct}%`;
-    if (scrubInput) scrubInput.value = String(Math.round(pct * 10));
-    if (timerEl) {
-        timerEl.innerText = `${formatVideoClock(cur)} / ${formatVideoClock(dur)}`;
-    }
-    if (centerBtn) {
-        centerBtn.innerHTML = video.paused
-            ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`
-            : `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>`;
-        centerBtn.setAttribute("aria-label", video.paused ? "Play video" : "Pause video");
-    }
-    wrap.classList.toggle("is-playing", !video.paused);
-}
-
-function flashVideoHud(wrap) {
-    wrap.classList.add("show-hud");
-    clearTimeout(wrap._hudTimer);
-    wrap._hudTimer = setTimeout(() => {
-        wrap.classList.remove("show-hud");
-    }, 1800);
-}
-
-function initCustomVideoPlayers(rootEl = document) {
-    if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
-    const wraps = rootEl.querySelectorAll(".nv-video-wrap[data-player-bound]");
-    wraps.forEach(wrap => {
-        if (wrap._nvBound) return;
-        wrap._nvBound = true;
-
-        const video = wrap.querySelector("video.nv-video-el");
-        const centerBtn = wrap.querySelector(".nv-video-center-btn");
-        const fillEl = wrap.querySelector(".nv-video-progress-fill");
-        const hitEl = wrap.querySelector(".nv-video-progress-hit");
-        const timerEl = wrap.querySelector(".nv-video-timer");
-        if (!video) return;
-
-        _nvVideoPlayerMap.set(wrap, { video, centerBtn, fillEl, hitEl, timerEl });
-
-        const togglePlay = (e) => {
-            if (e) e.stopPropagation();
-            if (video.paused) {
-                video.play().catch(() => {});
-            } else {
-                video.pause();
-            }
-            syncVideoHud(wrap);
-            flashVideoHud(wrap);
-        };
-
-        video.addEventListener("click", togglePlay);
-        if (centerBtn) centerBtn.addEventListener("click", togglePlay);
-
-        video.addEventListener("play", () => {
-            syncVideoHud(wrap);
-            flashVideoHud(wrap);
-        });
-        video.addEventListener("pause", () => {
-            syncVideoHud(wrap);
-            wrap.classList.add("show-hud");
-        });
-        video.addEventListener("timeupdate", () => syncVideoHud(wrap));
-        video.addEventListener("loadedmetadata", () => syncVideoHud(wrap));
-        video.addEventListener("durationchange", () => syncVideoHud(wrap));
-
-        if (hitEl) {
-            let seeking = false;
-            const seekFromClientX = (clientX) => {
-                const rect = hitEl.getBoundingClientRect();
-                if (!rect.width) return;
-                const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-                if (Number.isFinite(video.duration) && video.duration > 0) {
-                    video.currentTime = ratio * video.duration;
-                    syncVideoHud(wrap);
-                }
-            };
-
-            hitEl.addEventListener("pointerdown", (e) => {
-                e.stopPropagation();
-                seeking = true;
-                hitEl.setPointerCapture(e.pointerId);
-                seekFromClientX(e.clientX);
-                flashVideoHud(wrap);
-            });
-
-            hitEl.addEventListener("pointermove", (e) => {
-                if (!seeking) return;
-                e.stopPropagation();
-                seekFromClientX(e.clientX);
-            });
-
-            const stopSeek = (e) => {
-                if (!seeking) return;
-                if (e) e.stopPropagation();
-                seeking = false;
-            };
-
-            hitEl.addEventListener("pointerup", stopSeek);
-            hitEl.addEventListener("pointercancel", stopSeek);
-        }
-
-        syncVideoHud(wrap);
-    });
-}
-
-window.initCustomVideoPlayers = initCustomVideoPlayers;
-
-// ===== MEDIA & POSTS RENDERER =====
-function isVideoMediaUrl(mediaUrl) {
-    if (!mediaUrl) return false;
-    const clean = String(mediaUrl).split('?')[0].toLowerCase();
-    return /\.(mp4|webm|mov|m4v|3gp|ogg)$/i.test(clean);
-}
-
-function renderMediaHtml(mediaUrl, altText = "Post media") {
-    if (!mediaUrl) return '';
-    const safeUrl = escapeHtml(mediaUrl);
+function renderPostMediaHtml(mediaUrl) {
+    if (!mediaUrl) return "";
     if (isVideoMediaUrl(mediaUrl)) {
         return `
-            <div class="nv-video-wrap" data-player-bound="1">
-                <video class="nv-video-el" src="${safeUrl}" playsinline preload="metadata"></video>
-                <button type="button" class="nv-video-center-btn" aria-label="Play video">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-                </button>
+            <div class="nv-video-wrap" onclick="event.stopPropagation()">
+                <video class="nv-video-el" src="${escapeHtml(mediaUrl)}" playsinline preload="metadata"></video>
+                <button type="button" class="nv-video-center-btn" aria-label="Play video">${NV_PLAY_SVG}</button>
                 <div class="nv-video-hud">
                     <div class="nv-video-timer-row">
                         <span class="nv-video-timer">0:00 / 0:00</span>
@@ -1481,356 +1109,1629 @@ function renderMediaHtml(mediaUrl, altText = "Post media") {
             </div>
         `;
     }
-    return `<img src="${safeUrl}" class="post-media" alt="${escapeHtml(altText)}">`;
+    return `<img class="post-media" src="${escapeHtml(mediaUrl)}" loading="lazy" alt="Post media">`;
 }
 
-function formatTimeAgo(dateStr) {
-    if (!dateStr) return '';
-    let normalized = String(dateStr).trim();
-    if (!normalized.includes('T') && normalized.includes(' ')) {
-        normalized = normalized.replace(' ', 'T') + 'Z';
-    } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(normalized)) {
-        normalized += 'Z';
+function bindCustomVideoPlayers(rootEl = document) {
+    rootEl.querySelectorAll(".nv-video-wrap").forEach(wrap => {
+        if (wrap.dataset.playerBound === "1") return;
+        wrap.dataset.playerBound = "1";
+
+        const video = wrap.querySelector(".nv-video-el");
+        const btn = wrap.querySelector(".nv-video-center-btn");
+        const timerEl = wrap.querySelector(".nv-video-timer");
+        const hitEl = wrap.querySelector(".nv-video-progress-hit");
+        const fillEl = wrap.querySelector(".nv-video-progress-fill");
+        let hudTimer = null;
+
+        const flashHud = () => {
+            wrap.classList.add("show-hud");
+            clearTimeout(hudTimer);
+            hudTimer = setTimeout(() => wrap.classList.remove("show-hud"), 1800);
+        };
+
+        const syncUi = () => {
+            const cur = video.currentTime || 0;
+            const dur = isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+            timerEl.textContent = `${formatVideoTime(cur)} / ${formatVideoTime(dur)}`;
+            fillEl.style.width = dur > 0 ? `${Math.min(100, (cur / dur) * 100)}%` : "0%";
+        };
+
+        const togglePlay = (e) => {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            if (video.paused || video.ended) {
+                document.querySelectorAll(".nv-video-el").forEach(other => {
+                    if (other !== video && !other.paused) other.pause();
+                });
+                video.play().catch(() => {});
+                flashHud();
+            } else {
+                video.pause();
+            }
+        };
+
+        btn.addEventListener("click", togglePlay);
+        video.addEventListener("click", togglePlay);
+
+        video.addEventListener("play", () => {
+            wrap.classList.add("is-playing");
+            btn.innerHTML = NV_PAUSE_SVG;
+            btn.setAttribute("aria-label", "Pause video");
+            flashHud();
+        });
+
+        video.addEventListener("pause", () => {
+            wrap.classList.remove("is-playing", "show-hud");
+            btn.innerHTML = NV_PLAY_SVG;
+            btn.setAttribute("aria-label", "Play video");
+        });
+
+        video.addEventListener("ended", () => {
+            wrap.classList.remove("is-playing", "show-hud");
+            btn.innerHTML = NV_PLAY_SVG;
+            fillEl.style.width = "100%";
+        });
+
+        video.addEventListener("loadedmetadata", syncUi);
+        video.addEventListener("durationchange", syncUi);
+        video.addEventListener("timeupdate", syncUi);
+
+        const scrubTo = (clientX) => {
+            if (!isFinite(video.duration) || video.duration <= 0) return;
+            const rect = hitEl.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            video.currentTime = ratio * video.duration;
+            syncUi();
+            flashHud();
+        };
+
+        let scrubbing = false;
+        hitEl.addEventListener("pointerdown", (e) => {
+            e.stopPropagation();
+            scrubbing = true;
+            try { hitEl.setPointerCapture(e.pointerId); } catch (err) {}
+            scrubTo(e.clientX);
+        });
+        hitEl.addEventListener("pointermove", (e) => {
+            if (!scrubbing) return;
+            scrubTo(e.clientX);
+        });
+        const stopScrub = () => { scrubbing = false; };
+        hitEl.addEventListener("pointerup", stopScrub);
+        hitEl.addEventListener("pointercancel", stopScrub);
+    });
+}
+
+window.bindCustomVideoPlayers = bindCustomVideoPlayers;
+
+function updatePostCommentCount(postId, count) {
+    const safeCount = Math.max(0, Number(count) || 0);
+    document.querySelectorAll(`.post-box[data-post-id="${postId}"] .comments-count`).forEach(el => {
+        el.innerText = safeCount;
+    });
+}
+
+function incrementPostCommentCount(postId, delta = 1) {
+    const first = document.querySelector(`.post-box[data-post-id="${postId}"] .comments-count`);
+    const current = first ? (parseInt(first.innerText, 10) || 0) : 0;
+    updatePostCommentCount(postId, current + delta);
+}
+
+function blockAuthorFromFeed(authorEmail, authorDisplayName, authorUsername) {
+    blockUser(authorEmail, authorDisplayName || authorUsername, () => {
+        document.querySelectorAll(`[data-author="${authorEmail.toLowerCase()}"]`).forEach(el => el.remove());
+    });
+}
+
+async function toggleReaction(postId, reactionType, buttonEl = null) {
+    const user = getSessionUser();
+    if (!user) return promptSignup('like or dislike posts');
+    try {
+        const res = await fetch(`${WORKER_ORIGIN}/api/reactions/toggle`, {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ postId, reaction: reactionType })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to update reaction');
+
+        const boxes = document.querySelectorAll(`.post-box[data-post-id="${postId}"]`);
+        if (boxes.length) {
+            boxes.forEach(box => {
+                const lSpan = box.querySelector('.likes-count');
+                const dSpan = box.querySelector('.dislikes-count');
+                if (lSpan) lSpan.innerText = data.likes;
+                if (dSpan) dSpan.innerText = data.dislikes;
+
+                const buttons = box.querySelectorAll('.reaction-btn');
+                if (buttons[0]) buttons[0].className = `reaction-btn ${data.userReaction === 'like' ? 'active-like' : ''}`;
+                if (buttons[1]) buttons[1].className = `reaction-btn ${data.userReaction === 'dislike' ? 'active-dislike' : ''}`;
+            });
+        } else if (buttonEl) {
+            const card = buttonEl.closest('.post-box');
+            if (card) {
+                const lSpan = card.querySelector('.likes-count');
+                const dSpan = card.querySelector('.dislikes-count');
+                if (lSpan) lSpan.innerText = data.likes;
+                if (dSpan) dSpan.innerText = data.dislikes;
+
+                const buttons = card.querySelectorAll('.reaction-btn');
+                if (buttons[0]) buttons[0].className = `reaction-btn ${data.userReaction === 'like' ? 'active-like' : ''}`;
+                if (buttons[1]) buttons[1].className = `reaction-btn ${data.userReaction === 'dislike' ? 'active-dislike' : ''}`;
+            }
+        }
+    } catch (err) {
+        showToast(err.message);
     }
-    const then = new Date(normalized).getTime();
-    if (isNaN(then)) return '';
-    const diffSec = Math.max(0, Math.floor((Date.now() - then) / 1000));
-    if (diffSec < 60) return `${diffSec}s ago`;
-    const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return `${diffMin}m ago`;
-    const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) return `${diffHr}h ago`;
-    const diffDay = Math.floor(diffHr / 24);
-    if (diffDay < 7) return `${diffDay}d ago`;
-    return new Date(then).toLocaleDateString();
 }
 
-function formatPostTextWithLinks(text) {
-    const escaped = escapeHtml(text || "");
-    const withMentions = escaped.replace(/(^|\s)@([a-zA-Z0-9_]+)/g, (match, prefix, handle) => {
-        const cleanHandle = handle.toLowerCase();
-        return `${prefix}<a href="profile.html?u=${encodeURIComponent(cleanHandle)}" onclick="goToProfile(this.href, event)" style="font-weight:700; color:inherit; text-decoration:underline;">@${escapeHtml(handle)}</a>`;
-    });
-    return withMentions.replace(/(^|\s)#([a-zA-Z0-9_]{1,32})/g, (match, prefix, tag) => {
-        const cleanTag = tag.toLowerCase();
-        return `${prefix}<a href="feed.html?tag=${encodeURIComponent(cleanTag)}" style="font-weight:700; color:inherit; text-decoration:underline;">#${escapeHtml(tag)}</a>`;
+async function deletePost(postId) {
+    showConfirmDialog("Delete Post", "Are you sure you want to delete this post?", "Delete", async () => {
+        try {
+            const res = await fetch(`${WORKER_ORIGIN}/api/posts/delete`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ postId })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to delete');
+            document.querySelectorAll(`.post-box[data-post-id="${postId}"]`).forEach(el => el.remove());
+            showToast("Post deleted");
+        } catch (err) {
+            showToast(err.message);
+        }
     });
 }
 
-function renderPosts(posts, containerId, options = {}) {
-    const container = document.getElementById(containerId);
+async function renderPosts(posts, container, options = {}) {
     if (!container) return;
-
     const {
-        showDelete = false,
-        adminMode = false,
-        emptyMessage = 'No posts found.',
+        clear = true,
         highlightPostId = null,
-        onDelete = null,
-        onReport = null,
-        onBlock = null,
-        onToggleReaction = null
+        observer = null,
+        fallbackAuthor = null
     } = options;
 
-    const currentUser = getSessionUser();
-    const isGuest = !currentUser || currentUser.guest;
-    const isFeedPage = window.location.pathname.endsWith('feed.html');
-
-    container.innerHTML = '';
-
-    if (!posts || posts.length === 0) {
-        container.innerHTML = `<p style="color:#666; text-align:center; padding:24px;">${escapeHtml(emptyMessage)}</p>`;
+    if (clear) container.innerHTML = '';
+    if (!posts || (!posts.length && clear)) {
+        container.innerHTML = '<p style="color: #666; padding: 12px; text-align: center;">No posts recorded.</p>';
         return;
     }
 
-    posts.forEach(post => {
-        const authorDisplayName = getDisplayName(post, post.username || post.user_email);
-        const authorSeed = post.username || post.user_email || authorDisplayName;
+    const viewer = getSessionUser();
+    const viewerEmail = viewer && viewer.email ? viewer.email : '';
+
+    for (const post of posts) {
+        const authorEmail = post.user_email || (fallbackAuthor && fallbackAuthor.email) || '';
+        const authorUsername = post.username || (fallbackAuthor && fallbackAuthor.username) || '';
+        const authorDisplayName = getDisplayName(post, getDisplayName(fallbackAuthor, authorUsername || authorEmail));
+        const authorSeed = authorUsername || authorEmail || authorDisplayName;
+        const rawAuthorPfp = post.pfp_url || (fallbackAuthor && fallbackAuthor.pfp_url) || '';
+        const authorPfp = getAvatarSrc(rawAuthorPfp, authorSeed);
+        const authorVerified = post.verified !== undefined ? post.verified : (fallbackAuthor && fallbackAuthor.verified);
+        const initialCommentsCount = post.comments_count ?? post.comment_count ?? post.commentsCount ?? 0;
 
         _sharedPostCache.set(post.id, {
             id: post.id,
-            username: post.username || "",
-            displayName: authorDisplayName,
-            userEmail: post.user_email || "",
+            user_email: authorEmail,
+            username: authorUsername,
+            display_name: authorDisplayName,
             content: post.content || "",
-            mediaUrl: post.media_url || ""
+            media_url: post.media_url || ""
         });
 
-        const isOwnPost = !isGuest && currentUser && currentUser.email && post.user_email &&
-            currentUser.email.toLowerCase() === post.user_email.toLowerCase();
-        const canDelete = showDelete && (adminMode || isOwnPost);
-        const canReportAndBlock = !isOwnPost && !adminMode;
-        const isHighlighted = highlightPostId && post.id === highlightPostId;
-        const hasStory = isFeedPage && Boolean(post.has_story);
-        const avatarSrc = getAvatarSrc(post.pfp_url, authorSeed);
+        const isOwner = !!(viewer && viewer.email && authorEmail && viewer.email.toLowerCase() === authorEmail.toLowerCase());
+        let rxData = { likes: post.likes_count || 0, dislikes: post.dislikes_count || 0, userReaction: null };
+        try {
+            const rxRes = await fetch(`${WORKER_ORIGIN}/api/reactions/get?postId=${encodeURIComponent(post.id)}&email=${encodeURIComponent(viewerEmail)}`);
+            if (rxRes.ok) rxData = await rxRes.json();
+        } catch (e) {}
 
-        const postDiv = document.createElement('div');
-        postDiv.className = isHighlighted ? 'post-box highlighted' : 'post-box';
-        postDiv.dataset.postId = post.id;
+        const isHighlighted = highlightPostId === post.id;
+        const postEl = document.createElement('div');
+        postEl.className = `post-box ${isHighlighted ? 'highlighted' : ''}`;
+        postEl.setAttribute('data-post-id', post.id);
+        postEl.setAttribute('data-author', authorEmail.toLowerCase());
 
-        const profileHref = `profile.html?u=${encodeURIComponent(post.username || post.user_email)}`;
-        const timeAgoStr = formatTimeAgo(post.created_at);
+        const formattedContent = post.content
+            ? `<div class="post-text">${escapeHtml(post.content).replace(
+                /@([a-zA-Z0-9_]+)/g,
+                '<a href="profile.html?user=$1" onclick="goToProfile(\'profile.html?user=$1\', event)" style="font-weight:600; color:#000; text-decoration:underline;">@$1</a>'
+            )}</div>`
+            : '';
 
-        let topMenuHtml = '';
-        if (canDelete || canReportAndBlock) {
-            topMenuHtml = `
-                <div class="post-menu-container">
-                    <div class="post-menu-btn" onclick="togglePostMenu('${post.id}', event)">⋮</div>
-                    <div id="menu-${post.id}" class="post-menu-dropdown">
-                        ${canDelete ? `<div class="post-menu-item delete" onclick="handleDeleteClick('${post.id}')">Delete Post</div>` : ''}
-                        ${canReportAndBlock ? `
-                            <div class="post-menu-item" onclick="handleReportClick('${post.id}')">Report Post</div>
-                            <div class="post-menu-item block" onclick="handleBlockClick('${escapeHtml(post.user_email)}', '${escapeHtml(authorDisplayName)}')">Block User</div>
-                        ` : ''}
+        const ownerOrSafetyControls = isOwner
+            ? `<div class="delete-btn" onclick="event.stopPropagation(); deletePost('${post.id}')">Delete</div>`
+            : `<div class="safety-actions" onclick="event.stopPropagation()">
+                <div class="safety-btn" onclick="reportPost('${post.id}')">Report</div>
+                <div class="safety-btn" onclick="blockAuthorFromFeed('${escapeHtml(authorEmail)}', '${escapeHtml(authorDisplayName)}', '${escapeHtml(authorUsername)}')">Block</div>
+               </div>`;
+
+        const profileUrl = `profile.html?user=${encodeURIComponent(authorUsername || authorEmail)}`;
+        const hasStory = Boolean(post.has_story || (fallbackAuthor && fallbackAuthor.has_story));
+        const hasStoryClass = hasStory ? 'has-story' : '';
+        const avatarClickAttr = hasStory && typeof viewUserStory === 'function'
+            ? `onclick="event.stopPropagation(); viewUserStory('${escapeHtml(authorEmail)}', '${escapeHtml(post.story_created_at || '')}', { username: '${escapeHtml(authorUsername)}', display_name: '${escapeHtml(authorDisplayName)}', pfp_url: '${escapeHtml(authorPfp)}' })"`
+            : `onclick="goToProfile('${profileUrl}', event)"`;
+
+        const authorRowHtml = `
+            <div class="post-header-line">
+                <div class="feed-avatar-container ${hasStoryClass}" ${avatarClickAttr} title="${hasStory ? 'View Story' : 'View Profile'}">
+                    <img class="post-avatar" src="${escapeHtml(authorPfp)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(authorSeed)}');">
+                </div>
+                <div style="flex-grow: 1;">
+                    <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(authorDisplayName)}</a>${renderVerifiedBadge(authorVerified)}
+                    <br><span class="post-timestamp">${new Date(post.created_at).toLocaleString()}</span>
+                </div>
+                ${ownerOrSafetyControls}
+            </div>
+        `;
+
+        const mediaHtml = renderPostMediaHtml(post.media_url);
+
+        postEl.innerHTML = `
+            ${authorRowHtml}
+            ${formattedContent}
+            ${mediaHtml}
+            <div class="post-actions">
+                <div class="reaction-group">
+                    <div class="reaction-btn ${rxData.userReaction === 'like' ? 'active-like' : ''}" onclick="event.stopPropagation(); toggleReaction('${post.id}', 'like', this)">
+                        ${POST_LIKE_SVG} <span class="likes-count">${rxData.likes}</span>
+                    </div>
+                    <div class="reaction-btn ${rxData.userReaction === 'dislike' ? 'active-dislike' : ''}" onclick="event.stopPropagation(); toggleReaction('${post.id}', 'dislike', this)">
+                        ${POST_DISLIKE_SVG} <span class="dislikes-count">${rxData.dislikes}</span>
+                    </div>
+                    <div class="reaction-btn" aria-label="Comments" onclick="event.stopPropagation(); openCommentsDrawer('${post.id}')">
+                        ${POST_COMMENT_SVG} <span class="comments-count">${initialCommentsCount}</span>
+                    </div>
+                </div>
+                <div class="reaction-btn" aria-label="Share" onclick="event.stopPropagation(); sharePost('${post.id}')">
+                    ${POST_SHARE_SVG}
+                </div>
+            </div>
+        `;
+        container.appendChild(postEl);
+        if (observer) {
+            observer.observe(postEl);
+        }
+    }
+
+    bindCustomVideoPlayers(container);
+
+    if (highlightPostId && observer) {
+        const target = container.querySelector(`.post-box[data-post-id="${highlightPostId}"]`);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}
+
+window.renderPosts = renderPosts;
+window.toggleReaction = toggleReaction;
+window.deletePost = deletePost;
+window.sharePost = sharePost;
+window.blockAuthorFromFeed = blockAuthorFromFeed;
+
+// ===== COMMENTS DRAWER, FRIEND MENTIONING, IMAGE UPLOAD & STICKER LIBRARY =====
+let _activeCommentsPostId = null;
+let _replyingToCommentId = null;
+let _replyingToCommentName = null;
+let _commentsViewportBound = false;
+let _stickerUploading = false;
+let _commentImageUploading = false;
+let _composerTypingMode = false;
+let _mentionActiveQuery = null;
+let _mentionMatches = [];
+let _mentionSelectedIdx = 0;
+let _activeStickerTab = 'all';
+let _browseAllUploaded = false;
+let _sharedStickersCache = [];
+let _mostUsedStickersCache = [];
+let _stickerUseCounts = new Map();
+let _savedStickersSet = new Set();
+let _stickerSaveLockUntil = new Map();
+let _lastDrawerHeight = 0;
+let _lastDrawerTop = 0;
+
+const COMMENT_STICKERS = ["😂", "🔥", "❤️", "😭", "👍", "💀", "🥺", "👏", "🎉", "🤔", "😍", "🙏"];
+const STICKER_PREFIX = "__STICKER__:";
+const COMMENT_IMAGE_PREFIX = "__COMMENT_IMG__:";
+const SHARED_STICKERS_STORAGE_KEY = "nvaritia_shared_stickers_v1";
+const SAVED_STICKERS_STORAGE_KEY = "nvaritia_saved_stickers_v1";
+const STICKER_USAGE_STORAGE_KEY = "nvaritia_sticker_usage_v1";
+
+const COMMENT_LIKE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>`;
+const COMMENT_DISLIKE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"></path></svg>`;
+const COMPOSER_IMAGE_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`;
+const COMPOSER_AT_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"></path></svg>`;
+const COMPOSER_STICKER_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"></path><path d="M15 3v6h6"></path><circle cx="9.5" cy="13.5" r="1"></circle><circle cx="14.5" cy="13.5" r="1"></circle><path d="M9.5 16.5a3.5 3.5 0 0 0 5 0"></path></svg>`;
+
+function isSafeStickerImageUrl(val) {
+    if (typeof val !== "string") return false;
+    const trimmed = val.trim();
+    if (/^https?:\/\//i.test(trimmed)) return true;
+    if (/^data:image\/(webp|png|jpeg|jpg|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return true;
+    return false;
+}
+
+function hydrateLocalStickerState() {
+    try {
+        const sharedRaw = JSON.parse(localStorage.getItem(SHARED_STICKERS_STORAGE_KEY) || "[]");
+        if (Array.isArray(sharedRaw)) {
+            _sharedStickersCache = sharedRaw.filter(isSafeStickerImageUrl);
+        }
+    } catch (e) {}
+
+    try {
+        const savedRaw = JSON.parse(localStorage.getItem(SAVED_STICKERS_STORAGE_KEY) || "[]");
+        if (Array.isArray(savedRaw)) {
+            _savedStickersSet = new Set(savedRaw.filter(isSafeStickerImageUrl));
+        }
+    } catch (e) {}
+
+    try {
+        const usageRaw = JSON.parse(localStorage.getItem(STICKER_USAGE_STORAGE_KEY) || "{}");
+        if (usageRaw && typeof usageRaw === "object") {
+            _stickerUseCounts = new Map(
+                Object.entries(usageRaw).map(([k, v]) => [k, Math.max(1, Number(v) || 1)])
+            );
+        }
+    } catch (e) {}
+}
+
+hydrateLocalStickerState();
+
+function persistLocalStickerState() {
+    try {
+        localStorage.setItem(SHARED_STICKERS_STORAGE_KEY, JSON.stringify(_sharedStickersCache.slice(0, 120)));
+        localStorage.setItem(SAVED_STICKERS_STORAGE_KEY, JSON.stringify([..._savedStickersSet].slice(0, 100)));
+        localStorage.setItem(STICKER_USAGE_STORAGE_KEY, JSON.stringify(Object.fromEntries([..._stickerUseCounts.entries()].slice(0, 150))));
+    } catch (e) {}
+}
+
+function recordStickerUsage(stickerKey) {
+    if (!stickerKey) return;
+    const nextCount = (_stickerUseCounts.get(stickerKey) || 0) + 1;
+    _stickerUseCounts.set(stickerKey, nextCount);
+    persistLocalStickerState();
+}
+
+function getRankedMostUsedStickers() {
+    const candidateMap = new Map();
+
+    for (const item of _mostUsedStickersCache) {
+        if (!item || !item.url || !isSafeStickerImageUrl(item.url)) continue;
+        const count = Math.max(Number(item.use_count) || 1, _stickerUseCounts.get(item.url) || 0);
+        candidateMap.set(item.url, { kind: 'image', value: item.url, count });
+    }
+
+    for (const url of [..._savedStickersSet, ..._sharedStickersCache]) {
+        if (!isSafeStickerImageUrl(url)) continue;
+        const count = _stickerUseCounts.get(url) || 1;
+        const prev = candidateMap.get(url);
+        if (!prev || count > prev.count) {
+            candidateMap.set(url, { kind: 'image', value: url, count });
+        }
+    }
+
+    for (const em of COMMENT_STICKERS) {
+        const count = _stickerUseCounts.get(em) || 1;
+        candidateMap.set(em, { kind: 'emoji', value: em, count });
+    }
+
+    return [...candidateMap.values()]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+}
+
+function syncStickerSaveIndicators() {
+    const savedCount = _savedStickersSet.size;
+
+    document.querySelectorAll('.sticker-tab-btn').forEach(btn => {
+        if ((btn.textContent || '').startsWith('My Collection')) {
+            btn.textContent = `My Collection (${savedCount})`;
+        }
+    });
+
+    document.querySelectorAll('.sticker-save-badge').forEach(badge => {
+        const card = badge.closest('.comment-sticker-card');
+        const img = card && card.querySelector('img');
+        const url = img ? img.getAttribute('src') : '';
+        if (!url) return;
+        const isSaved = _savedStickersSet.has(url);
+        badge.classList.toggle('saved', isSaved);
+        badge.textContent = isSaved ? '★' : '+';
+        badge.title = isSaved ? 'Saved in collection' : 'Save to collection';
+    });
+
+    document.querySelectorAll('.comment-sticker-save-toggle').forEach(el => {
+        const url = el.getAttribute('data-sticker-url') || '';
+        if (!url) return;
+        const isSaved = _savedStickersSet.has(url);
+        el.classList.toggle('saved', isSaved);
+        el.textContent = isSaved ? '★ Saved in collection' : '+ Save sticker';
+    });
+}
+
+async function loadSharedStickers() {
+    const user = getSessionUser();
+    const email = user && user.email ? user.email : '';
+    try {
+        const query = email ? `?email=${encodeURIComponent(email)}` : '';
+        const res = await fetch(`${WORKER_ORIGIN}/api/stickers/list${query}`, {
+            headers: authHeaders()
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (Array.isArray(data.mostUsedStickers)) {
+            _mostUsedStickersCache = data.mostUsedStickers.filter(s => s && isSafeStickerImageUrl(s.url));
+            for (const s of _mostUsedStickersCache) {
+                const cnt = Math.max(Number(s.use_count) || 1, _stickerUseCounts.get(s.url) || 0);
+                _stickerUseCounts.set(s.url, cnt);
+            }
+        }
+
+        const serverStickers = Array.isArray(data.stickers)
+            ? data.stickers.map(s => {
+                const u = typeof s === 'string' ? s : s && s.url;
+                if (u && s && typeof s === 'object' && s.use_count) {
+                    _stickerUseCounts.set(u, Math.max(Number(s.use_count) || 1, _stickerUseCounts.get(u) || 0));
+                }
+                return u;
+            }).filter(isSafeStickerImageUrl)
+            : [];
+
+        if (Array.isArray(data.savedUrls)) {
+            const now = Date.now();
+            const mergedSaved = new Set(_savedStickersSet);
+            const serverSavedSet = new Set(data.savedUrls.filter(isSafeStickerImageUrl));
+
+            for (const [lockedUrl, lockUntil] of _stickerSaveLockUntil.entries()) {
+                if (lockUntil <= now) {
+                    _stickerSaveLockUntil.delete(lockedUrl);
+                    continue;
+                }
+                if (_savedStickersSet.has(lockedUrl)) mergedSaved.add(lockedUrl);
+                else mergedSaved.delete(lockedUrl);
+            }
+
+            for (const u of serverSavedSet) {
+                if ((_stickerSaveLockUntil.get(u) || 0) <= now) mergedSaved.add(u);
+            }
+            for (const u of [...mergedSaved]) {
+                if ((_stickerSaveLockUntil.get(u) || 0) <= now && !serverSavedSet.has(u)) {
+                    mergedSaved.delete(u);
+                }
+            }
+
+            _savedStickersSet = mergedSaved;
+        }
+
+        _sharedStickersCache = [...new Set([...serverStickers, ..._sharedStickersCache])];
+        persistLocalStickerState();
+        renderStickerPicker();
+        syncStickerSaveIndicators();
+    } catch (e) {}
+}
+
+async function publishStickerToDatabase(url) {
+    if (!isSafeStickerImageUrl(url)) return;
+    _sharedStickersCache = [url, ..._sharedStickersCache.filter(u => u !== url)];
+    recordStickerUsage(url);
+    persistLocalStickerState();
+    renderStickerPicker();
+    syncStickerSaveIndicators();
+
+    try {
+        await fetch(`${WORKER_ORIGIN}/api/stickers/create`, {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ url, incrementUse: true })
+        });
+        await loadSharedStickers();
+    } catch (e) {}
+}
+
+async function toggleSaveSticker(event, url) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const user = getSessionUser();
+    if (!user) return promptSignup('save stickers to your collection');
+    if (!isSafeStickerImageUrl(url)) return;
+
+    const currentlySaved = _savedStickersSet.has(url);
+    const nextSaved = !currentlySaved;
+
+    _stickerSaveLockUntil.set(url, Date.now() + 4000);
+    if (nextSaved) {
+        _savedStickersSet.add(url);
+        showToast("Saved to your stickers");
+    } else {
+        _savedStickersSet.delete(url);
+        showToast("Removed from your stickers");
+    }
+    persistLocalStickerState();
+    renderStickerPicker();
+    syncStickerSaveIndicators();
+
+    try {
+        const res = await fetch(`${WORKER_ORIGIN}/api/stickers/save`, {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ url, saved: nextSaved })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            if (typeof data.saved === 'boolean') {
+                if (data.saved) _savedStickersSet.add(url);
+                else _savedStickersSet.delete(url);
+                persistLocalStickerState();
+                renderStickerPicker();
+                syncStickerSaveIndicators();
+            }
+        }
+    } catch (e) {}
+}
+
+function setStickerTab(tabName) {
+    _activeStickerTab = tabName;
+    if (tabName === 'all') {
+        _browseAllUploaded = true;
+    }
+    renderStickerPicker();
+    syncStickerSaveIndicators();
+}
+
+function toggleBrowseAllUploadedStickers(forceState = null) {
+    _browseAllUploaded = typeof forceState === 'boolean' ? forceState : !_browseAllUploaded;
+    if (_browseAllUploaded) _activeStickerTab = 'all';
+    renderStickerPicker();
+    syncStickerSaveIndicators();
+}
+
+function renderStickerCardHtml(item, showSaveBadge = true) {
+    if (item.kind === 'image') {
+        const isSaved = _savedStickersSet.has(item.value);
+        const badgeHtml = showSaveBadge
+            ? `<button type="button" class="sticker-save-badge ${isSaved ? 'saved' : ''}" title="${isSaved ? 'Saved in collection' : 'Save to collection'}" onclick="toggleSaveSticker(event, decodeURIComponent('${encodeURIComponent(item.value)}'))">${isSaved ? '★' : '+'}</button>`
+            : '';
+        return `
+            <div class="comment-sticker-card img-sticker" title="Post image sticker" onclick="sendImageStickerUrl(decodeURIComponent('${encodeURIComponent(item.value)}'))">
+                <img src="${escapeHtml(item.value)}" alt="Sticker">
+                ${badgeHtml}
+            </div>
+        `;
+    }
+    return `
+        <button type="button" class="comment-sticker-card" onclick="sendStickerComment(decodeURIComponent('${encodeURIComponent(item.value)}'))">${escapeHtml(item.value)}</button>
+    `;
+}
+
+function renderStickerPicker() {
+    const panel = document.getElementById('comment-sticker-panel');
+    if (!panel) return;
+
+    const savedList = [..._savedStickersSet];
+    const allUploadedList = [...new Set([...savedList, ..._sharedStickersCache])];
+    const mostUsedList = getRankedMostUsedStickers();
+
+    const mostUsedCardsHtml = mostUsedList.map(item => renderStickerCardHtml(item, true)).join('');
+    const arrowButtonHtml = `
+        <button type="button" class="most-used-arrow-btn" title="Browse all uploaded stickers" aria-label="Browse all uploaded stickers" onclick="toggleBrowseAllUploadedStickers()">
+            ${_browseAllUploaded ? '↑' : '→'}
+        </button>
+    `;
+
+    let secondarySectionHtml = '';
+    if (_activeStickerTab === 'saved') {
+        const savedCards = savedList.length
+            ? savedList.map(url => renderStickerCardHtml({ kind: 'image', value: url }, true)).join('')
+            : `<p style="color:#666; font-size:12px; padding:8px; margin:auto;">No saved stickers yet. Tap + on any sticker to save it.</p>`;
+        secondarySectionHtml = `
+            <div class="sticker-section-header">
+                <span>My Collection (${savedList.length})</span>
+            </div>
+            <div class="comment-sticker-grid">${savedCards}</div>
+        `;
+    } else if (_activeStickerTab === 'emoji') {
+        const emojiCards = COMMENT_STICKERS.map(st => renderStickerCardHtml({ kind: 'emoji', value: st }, false)).join('');
+        secondarySectionHtml = `
+            <div class="sticker-section-header">
+                <span>Emojis</span>
+            </div>
+            <div class="comment-sticker-grid">${emojiCards}</div>
+        `;
+    } else if (_browseAllUploaded) {
+        const uploadedCards = allUploadedList.length
+            ? allUploadedList.map(url => renderStickerCardHtml({ kind: 'image', value: url }, true)).join('')
+            : `<p style="color:#666; font-size:12px; padding:8px; margin:auto;">No uploaded stickers yet.</p>`;
+        secondarySectionHtml = `
+            <div class="sticker-section-header">
+                <span>All Uploaded Stickers (${allUploadedList.length})</span>
+                <button type="button" class="sticker-browse-link" onclick="toggleBrowseAllUploadedStickers(false)">Hide</button>
+            </div>
+            <div class="comment-sticker-grid">${uploadedCards}</div>
+        `;
+    }
+
+    panel.innerHTML = `
+        <div class="sticker-tabs-row">
+            <div class="sticker-tab-group">
+                <button type="button" class="sticker-tab-btn ${_activeStickerTab === 'all' && !_browseAllUploaded ? 'active' : ''}" onclick="setStickerTab('all')">All Stickers</button>
+                <button type="button" class="sticker-tab-btn ${_activeStickerTab === 'saved' ? 'active' : ''}" onclick="setStickerTab('saved')">My Collection (${savedList.length})</button>
+                <button type="button" class="sticker-tab-btn ${_activeStickerTab === 'emoji' ? 'active' : ''}" onclick="setStickerTab('emoji')">Emojis</button>
+            </div>
+            <button type="button" class="comment-sticker-upload-btn" id="comment-sticker-upload-btn" onclick="triggerStickerImagePick()">${_stickerUploading ? 'Uploading...' : '+ Upload Sticker'}</button>
+        </div>
+        <div class="sticker-section-header">
+            <span>Most used</span>
+            <button type="button" class="sticker-browse-link" onclick="toggleBrowseAllUploadedStickers()">All uploaded (${allUploadedList.length})</button>
+        </div>
+        <div class="most-used-strip">
+            ${mostUsedCardsHtml}
+            ${arrowButtonHtml}
+        </div>
+        ${secondarySectionHtml}
+    `;
+}
+
+function parseStickerContent(raw) {
+    if (typeof raw !== "string") return null;
+    if (raw.startsWith(STICKER_PREFIX)) {
+        const value = raw.slice(STICKER_PREFIX.length).trim();
+        if (!value) return null;
+        if (isSafeStickerImageUrl(value)) {
+            return { type: "image", value };
+        }
+        return { type: "emoji", value };
+    }
+    return null;
+}
+
+function parseCommentImageContent(raw) {
+    if (typeof raw !== "string") return null;
+    if (raw.startsWith(COMMENT_IMAGE_PREFIX)) {
+        const value = raw.slice(COMMENT_IMAGE_PREFIX.length).trim();
+        if (isSafeStickerImageUrl(value)) return value;
+    }
+    return null;
+}
+
+function formatMentionTextHtml(text) {
+    return escapeHtml(text || '').replace(
+        /(^|[\s(])@([a-zA-Z0-9_]+)/g,
+        (match, prefix, uname) => {
+            const safeUname = escapeHtml(uname);
+            const profileUrl = `profile.html?user=${encodeURIComponent(uname)}`;
+            return `${prefix}<a href="${profileUrl}" class="comment-mention-link" onclick="goToProfile('${profileUrl}', event)">@${safeUname}</a>`;
+        }
+    );
+}
+
+function renderCommentBodyHtml(rawContent) {
+    const sticker = parseStickerContent(rawContent);
+    if (sticker) {
+        if (sticker.type === "image") {
+            const isSaved = _savedStickersSet.has(sticker.value);
+            return `
+                <div class="comment-sticker-box">
+                    <img class="comment-sticker-img" src="${escapeHtml(sticker.value)}" alt="Sticker" loading="lazy">
+                    <span class="comment-sticker-save-toggle ${isSaved ? 'saved' : ''}" data-sticker-url="${escapeHtml(sticker.value)}" onclick="toggleSaveSticker(event, decodeURIComponent('${encodeURIComponent(sticker.value)}'))">${isSaved ? '★ Saved in collection' : '+ Save sticker'}</span>
+                </div>
+            `;
+        }
+        return `<div class="comment-sticker-badge" role="img" aria-label="Sticker">${escapeHtml(sticker.value)}</div>`;
+    }
+
+    const commentImgUrl = parseCommentImageContent(rawContent);
+    if (commentImgUrl) {
+        return `<img class="comment-media-img" src="${escapeHtml(commentImgUrl)}" alt="Comment image" loading="lazy">`;
+    }
+
+    return `<div class="comment-content">${formatMentionTextHtml(rawContent || '')}</div>`;
+}
+
+function setComposerTypingMode(active) {
+    const input = document.getElementById('comment-input');
+    const form = document.getElementById('comment-submit-form');
+    if (!form) return;
+    const hasText = !!(input && input.value.trim().length > 0);
+    const hasMention = _mentionActiveQuery !== null;
+    const isFocused = !!(input && document.activeElement === input);
+    _composerTypingMode = Boolean(active || isFocused || hasText || hasMention);
+    form.classList.toggle('composer-typing', _composerTypingMode);
+}
+
+function syncComposerUserAvatar() {
+    const img = document.getElementById('composer-user-pfp');
+    if (!img) return;
+    const user = getSessionUser();
+    const seed = (user && (user.username || user.email || user.display_name)) || "nvaritia";
+    img.dataset.pfpFallbackStep = "0";
+    img.src = getAvatarSrc(user && user.pfp_url, seed);
+    img.onerror = () => applyAvatarFallback(img, seed);
+}
+
+function getFriendUsernamesSet() {
+    const friends = Array.isArray(_friendsCache) ? _friendsCache : [];
+    return new Set(
+        friends
+            .map(f => (f && f.username ? String(f.username).trim().toLowerCase() : ""))
+            .filter(Boolean)
+    );
+}
+
+function validateFriendMentions(text) {
+    const mentionMatches = [...String(text || "").matchAll(/(?:^|\s)@([a-zA-Z0-9_]+)/g)];
+    if (!mentionMatches.length) return { ok: true, invalidUsernames: [] };
+
+    const friendSet = getFriendUsernamesSet();
+    const invalid = [];
+    for (const m of mentionMatches) {
+        const uname = (m[1] || "").toLowerCase();
+        if (!friendSet.has(uname)) {
+            invalid.push(m[1]);
+        }
+    }
+    return { ok: invalid.length === 0, invalidUsernames: invalid };
+}
+
+function closeFriendMentionDropdown() {
+    _mentionActiveQuery = null;
+    _mentionMatches = [];
+    _mentionSelectedIdx = 0;
+    const box = document.getElementById('friend-mention-box');
+    const atBtn = document.getElementById('comment-tag-btn');
+    if (box) {
+        box.classList.remove('open');
+        box.innerHTML = '';
+    }
+    if (atBtn) atBtn.classList.remove('active');
+}
+
+function renderFriendMentionDropdown() {
+    const box = document.getElementById('friend-mention-box');
+    if (!box) return;
+
+    if (_mentionActiveQuery === null) {
+        box.classList.remove('open');
+        box.innerHTML = '';
+        return;
+    }
+
+    const friends = Array.isArray(_friendsCache) ? _friendsCache : [];
+    const q = _mentionActiveQuery.toLowerCase();
+    _mentionMatches = friends.filter(f => {
+        const uname = (f && f.username ? String(f.username) : "").toLowerCase();
+        const dname = getDisplayName(f).toLowerCase();
+        return uname.startsWith(q) || uname.includes(q) || dname.includes(q);
+    });
+
+    if (_mentionSelectedIdx >= _mentionMatches.length) _mentionSelectedIdx = 0;
+
+    if (!_mentionMatches.length) {
+        box.innerHTML = `<div style="padding:8px 10px; font-size:12px; color:#666;">${friends.length ? "Only friends can be tagged (no matching friend)." : "You have no friends to tag yet."}</div>`;
+        box.classList.add('open');
+        return;
+    }
+
+    box.innerHTML = _mentionMatches.map((f, idx) => {
+        const fSeed = f.username || f.email || getDisplayName(f);
+        const fAvatar = getAvatarSrc(f.pfp_url, fSeed);
+        return `
+            <div class="friend-mention-item ${idx === _mentionSelectedIdx ? 'active' : ''}" onmousedown="event.preventDefault()" onclick="selectFriendMention(${idx})">
+                <img class="friend-mention-avatar" src="${escapeHtml(fAvatar)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(fSeed)}');">
+                <span>${escapeHtml(getDisplayName(f, f.username))} <span style="opacity:0.65;font-size:11px;">@${escapeHtml(f.username)}</span>${renderVerifiedBadge(f.verified)}</span>
+            </div>
+        `;
+    }).join('');
+    box.classList.add('open');
+}
+
+function selectFriendMention(index) {
+    const friend = _mentionMatches[index];
+    const input = document.getElementById('comment-input');
+    if (!friend || !input) return;
+
+    const val = input.value;
+    const caret = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
+    const beforeCaret = val.slice(0, caret);
+    const afterCaret = val.slice(caret);
+    const atMatch = beforeCaret.match(/(?:^|\s)@([a-zA-Z0-9_]*)$/);
+
+    if (atMatch) {
+        const startIdx = atMatch.index + (atMatch[0].startsWith(' ') || atMatch[0].startsWith('\n') ? 1 : 0);
+        const replacement = `@${friend.username} `;
+        input.value = val.slice(0, startIdx) + replacement + afterCaret;
+        const nextPos = startIdx + replacement.length;
+        focusCommentInput(nextPos);
+    } else {
+        input.value = `${val}${val && !val.endsWith(' ') ? ' ' : ''}@${friend.username} `;
+        focusCommentInput();
+    }
+
+    closeFriendMentionDropdown();
+    setComposerTypingMode(true);
+}
+
+async function updateFriendMentionStateFromInput() {
+    const input = document.getElementById('comment-input');
+    if (!input) return;
+    const val = input.value;
+    const caret = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
+    const beforeCaret = val.slice(0, caret);
+    const match = beforeCaret.match(/(?:^|\s)@([a-zA-Z0-9_]*)$/);
+
+    if (!match) {
+        closeFriendMentionDropdown();
+        return;
+    }
+
+    _mentionActiveQuery = match[1] || "";
+    const atBtn = document.getElementById('comment-tag-btn');
+    if (atBtn) atBtn.classList.add('active');
+    setComposerTypingMode(true);
+
+    if (!Array.isArray(_friendsCache)) {
+        await ensureFriendsLoaded(false);
+    }
+    renderFriendMentionDropdown();
+}
+
+async function triggerFriendTagMode() {
+    const user = getSessionUser();
+    if (!user) return promptSignup('tag friends');
+    const input = document.getElementById('comment-input');
+    if (!input) return;
+
+    setComposerTypingMode(true);
+    toggleStickerPicker(false);
+
+    const val = input.value;
+    const needsSpace = val.length > 0 && !/\s$/.test(val);
+    const caret = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
+    const before = val.slice(0, caret);
+    const after = val.slice(caret);
+
+    if (!/(?:^|\s)@[a-zA-Z0-9_]*$/.test(before)) {
+        const insert = `${needsSpace ? ' ' : ''}@`;
+        input.value = before + insert + after;
+        const nextPos = before.length + insert.length;
+        focusCommentInput(nextPos);
+    } else {
+        focusCommentInput();
+    }
+
+    await ensureFriendsLoaded(false);
+    await updateFriendMentionStateFromInput();
+}
+
+function focusCommentInput(caretPos = null) {
+    const input = document.getElementById('comment-input');
+    if (!input) return;
+    input.disabled = false;
+    input.readOnly = false;
+    input.style.pointerEvents = 'auto';
+    if (document.activeElement !== input) {
+        input.focus({ preventScroll: true });
+    }
+    if (typeof caretPos === 'number') {
+        try { input.setSelectionRange(caretPos, caretPos); } catch (e) {}
+    }
+}
+
+function syncCommentsDrawerViewport() {
+    const drawer = document.getElementById('comments-drawer');
+    if (!drawer || !drawer.classList.contains('open')) return;
+
+    let targetHeight = window.innerHeight;
+    let targetTop = 0;
+
+    if (window.visualViewport) {
+        targetHeight = Math.round(window.visualViewport.height);
+        targetTop = Math.round(window.visualViewport.offsetTop);
+    }
+
+    if (targetHeight !== _lastDrawerHeight || targetTop !== _lastDrawerTop) {
+        _lastDrawerHeight = targetHeight;
+        _lastDrawerTop = targetTop;
+        drawer.style.height = `${targetHeight}px`;
+        drawer.style.top = `${targetTop}px`;
+    }
+}
+
+function resetCommentsDrawerViewport() {
+    _lastDrawerHeight = 0;
+    _lastDrawerTop = 0;
+    const drawer = document.getElementById('comments-drawer');
+    if (!drawer) return;
+    drawer.style.height = '';
+    drawer.style.top = '';
+}
+
+function toggleStickerPicker(forceState = null) {
+    const panel = document.getElementById('comment-sticker-panel');
+    const stickerBtn = document.getElementById('comment-sticker-toggle-btn');
+    if (!panel) return;
+    const nextOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
+    if (nextOpen) {
+        closeFriendMentionDropdown();
+        _browseAllUploaded = false;
+        renderStickerPicker();
+        syncStickerSaveIndicators();
+        loadSharedStickers();
+    }
+    panel.classList.toggle('open', nextOpen);
+    if (stickerBtn) stickerBtn.classList.toggle('active', nextOpen);
+    syncCommentsDrawerViewport();
+}
+
+function triggerStickerImagePick() {
+    const user = getSessionUser();
+    if (!user) return promptSignup('post image stickers');
+    if (_stickerUploading) return;
+    const input = document.getElementById('comment-sticker-file-input');
+    if (input) input.click();
+}
+
+function triggerCommentImagePick() {
+    const user = getSessionUser();
+    if (!user) return promptSignup('attach images to comments');
+    if (_commentImageUploading) return;
+    const input = document.getElementById('comment-image-file-input');
+    if (input) input.click();
+}
+
+function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Could not read image"));
+        reader.readAsDataURL(blob);
+    });
+}
+
+async function uploadMediaFile(file, maxDataUrlLen = 520000) {
+    const endpoints = [`${WORKER_ORIGIN}/api/comments/sticker`, `${WORKER_ORIGIN}/api/upload`];
+    for (const url of endpoints) {
+        try {
+            const fd = new FormData();
+            fd.append('media', file);
+            fd.append('file', file);
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: authHeaders(),
+                body: fd
+            });
+            if (res.status === 404) continue;
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Image upload failed');
+            const uploadedUrl = data.url || data.media_url || data.sticker_url || '';
+            if (uploadedUrl) return uploadedUrl;
+        } catch (err) {
+            if (/404/.test(err.message)) continue;
+            throw err;
+        }
+    }
+
+    const dataUrl = await blobToDataUrl(file);
+    if (typeof dataUrl === "string" && dataUrl.length <= maxDataUrlLen && isSafeStickerImageUrl(dataUrl)) {
+        return dataUrl;
+    }
+    throw new Error("Image is too large without a worker upload endpoint.");
+}
+
+async function handleCommentImageSelected(input) {
+    const rawFile = input && input.files && input.files[0];
+    if (!rawFile) return;
+    input.value = '';
+
+    if (!rawFile.type.startsWith('image/')) {
+        showToast("Please choose an image file.");
+        return;
+    }
+
+    _commentImageUploading = true;
+    try {
+        const prepared = await compressImage(rawFile, 1024, 0.82);
+        const imageUrl = await uploadMediaFile(prepared, 650000);
+        await postCommentPayload(`${COMMENT_IMAGE_PREFIX}${imageUrl}`);
+    } catch (err) {
+        showToast(err.message || "Failed to send image");
+    } finally {
+        _commentImageUploading = false;
+    }
+}
+
+async function handleStickerImageSelected(input) {
+    const rawFile = input && input.files && input.files[0];
+    if (!rawFile) return;
+    input.value = '';
+
+    if (!rawFile.type.startsWith('image/')) {
+        showToast("Please choose an image file.");
+        return;
+    }
+
+    _stickerUploading = true;
+    renderStickerPicker();
+    try {
+        const prepared = await compressImage(rawFile, 512, 0.82);
+        const stickerUrl = await uploadMediaFile(prepared, 420000);
+        await publishStickerToDatabase(stickerUrl);
+        await postCommentPayload(`${STICKER_PREFIX}${stickerUrl}`);
+    } catch (err) {
+        showToast(err.message || "Failed to send image sticker");
+    } finally {
+        _stickerUploading = false;
+        renderStickerPicker();
+        syncStickerSaveIndicators();
+    }
+}
+
+async function sendImageStickerUrl(url) {
+    if (!isSafeStickerImageUrl(url)) return;
+    try {
+        if (!_sharedStickersCache.includes(url)) {
+            _sharedStickersCache.unshift(url);
+        }
+        recordStickerUsage(url);
+        renderStickerPicker();
+        syncStickerSaveIndicators();
+        await postCommentPayload(`${STICKER_PREFIX}${url}`);
+        fetch(`${WORKER_ORIGIN}/api/stickers/create`, {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ url, incrementUse: true })
+        }).then(() => loadSharedStickers()).catch(() => {});
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+function ensureCommentsDrawer() {
+    let drawer = document.getElementById('comments-drawer');
+    if (drawer) {
+        syncComposerUserAvatar();
+        const existingInput = document.getElementById('comment-input');
+        if (existingInput) {
+            existingInput.disabled = false;
+            existingInput.readOnly = false;
+            existingInput.setAttribute('inputmode', 'text');
+            existingInput.style.pointerEvents = 'auto';
+        }
+        return drawer;
+    }
+
+    drawer = document.createElement('div');
+    drawer.id = 'comments-drawer';
+    drawer.className = 'comments-drawer';
+    drawer.innerHTML = `
+        <div class="drawer-header">
+            <button type="button" class="comments-back-btn" onclick="closeCommentsDrawer()" aria-label="Back">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <span id="comments-drawer-title">Comments</span>
+        </div>
+        <div class="drawer-body">
+            <div class="comments-container" id="comments-list">Loading comments...</div>
+            <div id="replying-banner" style="display: none; background: #f0f0f0; padding: 7px 10px; font-size: 12px; font-weight: bold; justify-content: space-between; align-items: center; border-radius: 4px; margin-bottom: 6px; flex-shrink: 0;">
+                <span id="replying-to-text">Replying...</span>
+                <span style="cursor: pointer; color: #666;" onclick="cancelReply()">Cancel</span>
+            </div>
+            <div id="friend-mention-box" class="friend-mention-box" role="listbox" aria-label="Tag friends"></div>
+            <input type="file" id="comment-image-file-input" accept="image/*" style="display: none;" onchange="handleCommentImageSelected(this)">
+            <input type="file" id="comment-sticker-file-input" accept="image/*" style="display: none;" onchange="handleStickerImageSelected(this)">
+            <div id="comment-sticker-panel" aria-label="Stickers"></div>
+            <form id="comment-submit-form">
+                <div class="composer-top-row">
+                    <img id="composer-user-pfp" class="composer-user-pfp" src="" alt="Your avatar">
+                    <input type="text" id="comment-input" inputmode="text" enterkeyhint="send" placeholder="Write a comment..." autocomplete="off" autocorrect="on" autocapitalize="sentences">
+                </div>
+                <div class="composer-bottom-bar">
+                    <div class="composer-actions-row">
+                        <button type="button" class="composer-icon-btn" id="comment-image-btn" title="Upload image" aria-label="Upload image" onmousedown="event.preventDefault()" onclick="triggerCommentImagePick()">${COMPOSER_IMAGE_SVG}</button>
+                        <button type="button" class="composer-icon-btn" id="comment-tag-btn" title="Tag a friend" aria-label="Tag a friend" onmousedown="event.preventDefault()" onclick="triggerFriendTagMode()">${COMPOSER_AT_SVG}</button>
+                        <button type="button" class="composer-icon-btn" id="comment-sticker-toggle-btn" title="Stickers" aria-label="Stickers" onmousedown="event.preventDefault()" onclick="toggleStickerPicker()">${COMPOSER_STICKER_SVG}</button>
+                    </div>
+                    <button type="submit" class="comment-post-btn" id="comment-post-submit-btn" onmousedown="event.preventDefault()">Send</button>
+                </div>
+            </form>
+        </div>
+    `;
+    document.body.appendChild(drawer);
+    syncComposerUserAvatar();
+    renderStickerPicker();
+
+    const form = document.getElementById('comment-submit-form');
+    const input = document.getElementById('comment-input');
+
+    form.addEventListener('submit', submitComment);
+
+    input.addEventListener('focus', () => {
+        input.disabled = false;
+        input.readOnly = false;
+        const stickerPanel = document.getElementById('comment-sticker-panel');
+        if (stickerPanel && stickerPanel.classList.contains('open')) {
+            stickerPanel.classList.remove('open');
+            const stickerBtn = document.getElementById('comment-sticker-toggle-btn');
+            if (stickerBtn) stickerBtn.classList.remove('active');
+        }
+        setComposerTypingMode(true);
+        if (!Array.isArray(_friendsCache)) {
+            ensureFriendsLoaded(false);
+        }
+    });
+
+    input.addEventListener('blur', () => {
+        setTimeout(() => {
+            const activeEl = document.activeElement;
+            const formEl = document.getElementById('comment-submit-form');
+            const mentionBox = document.getElementById('friend-mention-box');
+            const stickerPanel = document.getElementById('comment-sticker-panel');
+            const keepingComposerOpen =
+                (formEl && activeEl && formEl.contains(activeEl)) ||
+                (mentionBox && activeEl && mentionBox.contains(activeEl)) ||
+                (stickerPanel && activeEl && stickerPanel.contains(activeEl));
+            if (!keepingComposerOpen) {
+                setComposerTypingMode(false);
+            }
+        }, 50);
+    });
+
+    input.addEventListener('input', () => {
+        setComposerTypingMode(true);
+        updateFriendMentionStateFromInput();
+    });
+
+    input.addEventListener('keydown', (e) => {
+        if (_mentionActiveQuery !== null && _mentionMatches.length) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                _mentionSelectedIdx = (_mentionSelectedIdx + 1) % _mentionMatches.length;
+                renderFriendMentionDropdown();
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                _mentionSelectedIdx = (_mentionSelectedIdx - 1 + _mentionMatches.length) % _mentionMatches.length;
+                renderFriendMentionDropdown();
+                return;
+            }
+            if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                selectFriendMention(_mentionSelectedIdx);
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closeFriendMentionDropdown();
+                return;
+            }
+        }
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+        const drawerEl = document.getElementById('comments-drawer');
+        if (!drawerEl || !drawerEl.classList.contains('open')) return;
+        const inputEl = document.getElementById('comment-input');
+        if (inputEl && (e.target === inputEl || inputEl.contains(e.target))) return;
+
+        const formEl = document.getElementById('comment-submit-form');
+        const mentionBox = document.getElementById('friend-mention-box');
+        const stickerPanel = document.getElementById('comment-sticker-panel');
+        const clickedInsideComposer = formEl && formEl.contains(e.target);
+        const clickedMention = mentionBox && mentionBox.contains(e.target);
+        const clickedSticker = stickerPanel && stickerPanel.contains(e.target);
+
+        if (!clickedMention) {
+            closeFriendMentionDropdown();
+        }
+        if (!clickedInsideComposer && !clickedMention && !clickedSticker) {
+            if (inputEl && document.activeElement === inputEl) {
+                inputEl.blur();
+            }
+            setComposerTypingMode(false);
+        }
+    });
+
+    if (!_commentsViewportBound) {
+        _commentsViewportBound = true;
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncCommentsDrawerViewport, { passive: true });
+            window.visualViewport.addEventListener('scroll', syncCommentsDrawerViewport, { passive: true });
+        }
+        window.addEventListener('resize', syncCommentsDrawerViewport, { passive: true });
+    }
+
+    return drawer;
+}
+
+function openCommentsDrawer(postId) {
+    const drawer = ensureCommentsDrawer();
+    _activeCommentsPostId = postId;
+    cancelReply();
+    closeFriendMentionDropdown();
+    toggleStickerPicker(false);
+    setComposerTypingMode(false);
+    ensureFriendsLoaded(false);
+
+    const input = document.getElementById('comment-input');
+    if (input) {
+        input.disabled = false;
+        input.readOnly = false;
+        input.style.pointerEvents = 'auto';
+    }
+
+    syncCommentsDrawerViewport();
+    requestAnimationFrame(() => {
+        drawer.classList.add('open');
+        syncCommentsDrawerViewport();
+    });
+
+    loadComments();
+    loadSharedStickers();
+}
+
+function closeCommentsDrawer() {
+    const input = document.getElementById('comment-input');
+    if (input && document.activeElement === input) {
+        input.blur();
+    }
+    const drawer = document.getElementById('comments-drawer');
+    if (drawer) {
+        drawer.classList.remove('open');
+        resetCommentsDrawerViewport();
+    }
+    closeFriendMentionDropdown();
+    toggleStickerPicker(false);
+    setComposerTypingMode(false);
+    _activeCommentsPostId = null;
+    cancelReply();
+}
+
+async function deleteComment(commentId) {
+    const user = getSessionUser();
+    if (!user) return promptSignup('delete comments');
+
+    showConfirmDialog("Delete Comment", "Delete this comment?", "Delete", async () => {
+        try {
+            const res = await fetch(`${WORKER_ORIGIN}/api/comments/delete`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ commentId, postId: _activeCommentsPostId })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to delete comment');
+
+            const commentEl = document.getElementById(`comment-${commentId}`);
+            if (commentEl) commentEl.remove();
+
+            if (_activeCommentsPostId) {
+                await loadComments();
+            }
+            showToast("Comment deleted");
+        } catch (err) {
+            showToast(err.message);
+        }
+    });
+}
+
+async function loadComments() {
+    const listEl = document.getElementById('comments-list');
+    const titleEl = document.getElementById('comments-drawer-title');
+    if (!listEl || !_activeCommentsPostId) return;
+    listEl.innerHTML = '<div style="text-align:center; padding:20px; color:#666; font-weight:600;">Loading comments...</div>';
+
+    const user = getSessionUser();
+    const viewerEmail = user && user.email ? user.email : '';
+
+    try {
+        const res = await fetch(`${WORKER_ORIGIN}/api/comments/get?postId=${encodeURIComponent(_activeCommentsPostId)}&email=${encodeURIComponent(viewerEmail)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to load comments');
+
+        const comments = Array.isArray(data.comments) ? data.comments : [];
+        if (titleEl) titleEl.innerText = `Comments (${comments.length})`;
+        updatePostCommentCount(_activeCommentsPostId, comments.length);
+
+        if (!comments.length) {
+            listEl.innerHTML = '<p style="color: #666; text-align: center; font-size: 14px; margin: auto;">No comments yet.</p>';
+            return;
+        }
+
+        const commentMap = new Map();
+        const rootComments = [];
+
+        comments.forEach(c => {
+            c.replies = [];
+            commentMap.set(c.id, c);
+        });
+
+        comments.forEach(c => {
+            if (c.parent_id && commentMap.has(c.parent_id)) {
+                commentMap.get(c.parent_id).replies.push(c);
+            } else if (!c.parent_id) {
+                rootComments.push(c);
+            }
+        });
+
+        function renderCommentNode(c, isReply = false) {
+            const isMe = !!(user && user.email && c.user_email && c.user_email.toLowerCase() === user.email.toLowerCase());
+            const profileUrl = `profile.html?user=${encodeURIComponent(c.username || c.user_email)}`;
+            const authorName = getDisplayName(c, c.username || c.user_email);
+            const commentSeed = c.username || c.user_email || authorName;
+            const commentAvatarSrc = getAvatarSrc(c.pfp_url, commentSeed);
+
+            return `
+                <div class="comment-item ${isReply ? 'reply' : ''}" id="comment-${c.id}">
+                    <a href="${profileUrl}" class="comment-avatar-link" onclick="goToProfile('${profileUrl}', event)">
+                        <img class="comment-avatar" src="${escapeHtml(commentAvatarSrc)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(commentSeed)}');">
+                    </a>
+                    <div class="comment-main-col">
+                        <div class="comment-header-row">
+                            <a href="${profileUrl}" class="comment-author-link" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(authorName)}</a>${renderVerifiedBadge(c.verified)}
+                        </div>
+                        ${renderCommentBodyHtml(c.content)}
+                        <div class="comment-actions">
+                            <span class="comment-reaction-btn ${c.userReaction === 'like' ? 'active-like' : ''}" onclick="reactToComment('${c.id}', 'like', this)">
+                                ${COMMENT_LIKE_SVG} <span class="c-likes">${c.likes || 0}</span>
+                            </span>
+                            <span class="comment-reaction-btn ${c.userReaction === 'dislike' ? 'active-dislike' : ''}" onclick="reactToComment('${c.id}', 'dislike', this)">
+                                ${COMMENT_DISLIKE_SVG} <span class="c-dislikes">${c.dislikes || 0}</span>
+                            </span>
+                            <span style="cursor: pointer;" onclick="startReply('${c.id}', '${escapeHtml(authorName)}')">Reply</span>
+                            ${isMe ? `<span class="comment-delete-btn" onclick="deleteComment('${c.id}')">Delete</span>` : ''}
+                        </div>
                     </div>
                 </div>
             `;
         }
 
-        const likeCount = post.likes_count || 0;
-        const dislikeCount = post.dislikes_count || 0;
-        const commentCount = post.comments_count || 0;
-
-        postDiv.innerHTML = `
-            <div class="post-header">
-                <div class="post-author-group">
-                    <div class="feed-avatar-container${hasStory ? ' has-story' : ''}" data-story-owner="${escapeHtml((post.user_email || '').toLowerCase())}">
-                        <img src="${avatarSrc}" data-avatar-seed="${escapeHtml(authorSeed)}" alt="${escapeHtml(authorDisplayName)}" class="post-avatar">
-                    </div>
-                    <div class="post-author-info">
-                        <a href="${profileHref}" onclick="goToProfile(this.href, event)" class="post-author-name-link">
-                            <span class="post-meta">${escapeHtml(authorDisplayName)}${renderVerifiedBadge(post.verified)}</span>
-                        </a>
-                        ${timeAgoStr ? `<span class="post-time-ago">${escapeHtml(timeAgoStr)}</span>` : ''}
-                    </div>
-                </div>
-                ${topMenuHtml}
-            </div>
-            ${post.content ? `<div class="post-content">${formatPostTextWithLinks(post.content)}</div>` : ''}
-            ${renderMediaHtml(post.media_url, `Media by ${authorDisplayName}`)}
-            <div class="post-actions">
-                <div class="reaction-group">
-                    <button id="like-btn-${post.id}" class="reaction-btn" onclick="handleReactionClick('${post.id}', 'like')">
-                        <svg class="reaction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
-                        <span id="like-count-${post.id}">${likeCount}</span>
-                    </button>
-                    <button id="dislike-btn-${post.id}" class="reaction-btn" onclick="handleReactionClick('${post.id}', 'dislike')">
-                        <svg class="reaction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>
-                        <span id="dislike-count-${post.id}">${dislikeCount}</span>
-                    </button>
-                    <button class="reaction-btn" onclick="openCommentsDrawer('${post.id}')">
-                        <svg class="reaction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                        <span id="comment-count-${post.id}">${commentCount}</span>
-                    </button>
-                </div>
-                <button class="reaction-btn" onclick="sharePost('${post.id}')" title="Share post">
-                    <svg class="reaction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-                </button>
-            </div>
-        `;
-
-        const avatarImgEl = postDiv.querySelector('.post-avatar');
-        if (avatarImgEl) {
-            avatarImgEl.addEventListener('error', () => applyAvatarFallback(avatarImgEl, authorSeed));
+        listEl.innerHTML = '';
+        for (const root of rootComments) {
+            listEl.innerHTML += renderCommentNode(root, false);
+            for (const reply of root.replies) {
+                listEl.innerHTML += renderCommentNode(reply, true);
+            }
         }
-
-        const avatarContainer = postDiv.querySelector('.feed-avatar-container');
-        if (avatarContainer) {
-            avatarContainer.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (isFeedPage && hasStory && post.user_email) {
-                    openStoryViewerDrawer(post.user_email, {
-                        username: post.username,
-                        displayName: authorDisplayName,
-                        pfpUrl: avatarSrc,
-                        verified: post.verified
-                    });
-                } else {
-                    goToProfile(profileHref, e);
-                }
-            });
-        }
-
-        container.appendChild(postDiv);
-    });
-
-    initCustomVideoPlayers(container);
-    syncUniversalAvatars(container);
-
-    window._postCallbacks = { onDelete, onReport, onBlock, onToggleReaction };
-}
-
-function togglePostMenu(postId, event) {
-    event.stopPropagation();
-    const menu = document.getElementById(`menu-${postId}`);
-    if (!menu) return;
-    document.querySelectorAll('.post-menu-dropdown.open').forEach(el => {
-        if (el.id !== `menu-${postId}`) el.classList.remove('open');
-    });
-    menu.classList.toggle('open');
-}
-
-document.addEventListener('click', () => {
-    document.querySelectorAll('.post-menu-dropdown.open').forEach(el => el.classList.remove('open'));
-});
-
-function handleDeleteClick(postId) {
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('delete posts'); return; }
-    const cb = window._postCallbacks && window._postCallbacks.onDelete;
-    if (cb) cb(postId);
-}
-
-function handleReportClick(postId) {
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('report posts'); return; }
-    const cb = window._postCallbacks && window._postCallbacks.onReport;
-    if (cb) cb(postId);
-    else openReportModal(postId);
-}
-
-function handleBlockClick(blockedEmail, blockedLabel) {
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('block users'); return; }
-    const cb = window._postCallbacks && window._postCallbacks.onBlock;
-    if (cb) cb(blockedEmail, blockedLabel);
-    else blockUser(blockedEmail, blockedLabel);
-}
-
-function handleReactionClick(postId, reaction) {
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('react to posts'); return; }
-    const cb = window._postCallbacks && window._postCallbacks.onToggleReaction;
-    if (cb) cb(postId, reaction);
-    else toggleReaction(postId, reaction);
-}
-
-async function toggleReaction(postId, reaction) {
-    const user = requireAuth();
-    if (!user) return;
-    const likeBtn = document.getElementById(`like-btn-${postId}`);
-    const dislikeBtn = document.getElementById(`dislike-btn-${postId}`);
-    const likeCountEl = document.getElementById(`like-count-${postId}`);
-    const dislikeCountEl = document.getElementById(`dislike-count-${postId}`);
-
-    const wasLike = likeBtn && likeBtn.classList.contains('active-like');
-    const wasDislike = dislikeBtn && dislikeBtn.classList.contains('active-dislike');
-    let curLikes = parseInt(likeCountEl ? likeCountEl.innerText : '0', 10) || 0;
-    let curDislikes = parseInt(dislikeCountEl ? dislikeCountEl.innerText : '0', 10) || 0;
-
-    if (reaction === 'like') {
-        if (wasLike) { curLikes = Math.max(0, curLikes - 1); likeBtn.classList.remove('active-like'); }
-        else { curLikes++; likeBtn.classList.add('active-like'); if (wasDislike) { curDislikes = Math.max(0, curDislikes - 1); dislikeBtn.classList.remove('active-dislike'); } }
-    } else {
-        if (wasDislike) { curDislikes = Math.max(0, curDislikes - 1); dislikeBtn.classList.remove('active-dislike'); }
-        else { curDislikes++; dislikeBtn.classList.add('active-dislike'); if (wasLike) { curLikes = Math.max(0, curLikes - 1); likeBtn.classList.remove('active-like'); } }
+        syncStickerSaveIndicators();
+    } catch (err) {
+        listEl.innerHTML = `<p style="color:#ef4444; text-align:center;">Error: ${escapeHtml(err.message)}</p>`;
     }
-    if (likeCountEl) likeCountEl.innerText = curLikes;
-    if (dislikeCountEl) dislikeCountEl.innerText = curDislikes;
+}
+
+function startReply(commentId, displayName) {
+    _replyingToCommentId = commentId;
+    _replyingToCommentName = displayName;
+    const banner = document.getElementById('replying-banner');
+    const txt = document.getElementById('replying-to-text');
+    if (banner && txt) {
+        txt.innerText = `Replying to ${displayName}`;
+        banner.style.display = 'flex';
+    }
+    setComposerTypingMode(true);
+    focusCommentInput();
+}
+
+function cancelReply() {
+    _replyingToCommentId = null;
+    _replyingToCommentName = null;
+    const banner = document.getElementById('replying-banner');
+    if (banner) banner.style.display = 'none';
+}
+
+async function reactToComment(commentId, reactionType, btnEl) {
+    const user = getSessionUser();
+    if (!user) return promptSignup('react to comments');
 
     try {
-        const res = await fetch(`${WORKER_ORIGIN}/api/reactions/toggle`, {
+        const res = await fetch(`${WORKER_ORIGIN}/api/comments/react`, {
             method: 'POST',
             headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ postId, reaction })
+            body: JSON.stringify({ commentId, reaction: reactionType })
         });
         const data = await res.json();
-        if (res.ok) {
-            if (likeCountEl) likeCountEl.innerText = data.likes;
-            if (dislikeCountEl) dislikeCountEl.innerText = data.dislikes;
-            if (likeBtn) likeBtn.classList.toggle('active-like', data.userReaction === 'like');
-            if (dislikeBtn) dislikeBtn.classList.toggle('active-dislike', data.userReaction === 'dislike');
-        }
-    } catch (e) {}
+        if (!res.ok) throw new Error(data.error);
+
+        const parent = btnEl.parentElement;
+        const likeBtn = parent.children[0];
+        const dislikeBtn = parent.children[1];
+
+        likeBtn.querySelector('.c-likes').innerText = data.likes;
+        dislikeBtn.querySelector('.c-dislikes').innerText = data.dislikes;
+
+        likeBtn.className = `comment-reaction-btn ${data.userReaction === 'like' ? 'active-like' : ''}`;
+        dislikeBtn.className = `comment-reaction-btn ${data.userReaction === 'dislike' ? 'active-dislike' : ''}`;
+    } catch (err) {
+        showToast(err.message);
+    }
 }
 
-// ===== REPORT MODAL & BLOCK USER =====
-let currentReportingPostId = null;
+async function postCommentPayload(contentText) {
+    const user = getSessionUser();
+    if (!user) {
+        promptSignup('comment on posts');
+        return false;
+    }
+    if (!_activeCommentsPostId) return false;
+
+    const mentionCheck = validateFriendMentions(contentText);
+    if (!mentionCheck.ok) {
+        showToast(`You can only tag friends (@${mentionCheck.invalidUsernames.join(', @')})`);
+        return false;
+    }
+
+    const res = await fetch(`${WORKER_ORIGIN}/api/comments/add`, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+            postId: _activeCommentsPostId,
+            content: contentText,
+            parentId: _replyingToCommentId
+        })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to add comment');
+
+    cancelReply();
+    closeFriendMentionDropdown();
+    toggleStickerPicker(false);
+    await loadComments();
+    return true;
+}
+
+async function sendStickerComment(sticker) {
+    const user = getSessionUser();
+    if (!user) return promptSignup('post stickers');
+    if (!_activeCommentsPostId) return;
+
+    try {
+        recordStickerUsage(sticker);
+        await postCommentPayload(`${STICKER_PREFIX}${sticker}`);
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+async function submitComment(e) {
+    e.preventDefault();
+    const user = getSessionUser();
+    if (!user) return promptSignup('comment on posts');
+
+    const input = document.getElementById('comment-input');
+    const content = input ? input.value.trim() : '';
+    if (!content || !_activeCommentsPostId) return;
+
+    const submitBtn = document.getElementById('comment-post-submit-btn');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+        const posted = await postCommentPayload(content);
+        if (posted && input) {
+            input.value = '';
+            setComposerTypingMode(false);
+        }
+    } catch (err) {
+        showToast(err.message);
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+}
+
+window.openCommentsDrawer = openCommentsDrawer;
+window.closeCommentsDrawer = closeCommentsDrawer;
+window.startReply = startReply;
+window.cancelReply = cancelReply;
+window.reactToComment = reactToComment;
+window.deleteComment = deleteComment;
+window.submitComment = submitComment;
+window.sendStickerComment = sendStickerComment;
+window.sendImageStickerUrl = sendImageStickerUrl;
+window.toggleStickerPicker = toggleStickerPicker;
+window.triggerStickerImagePick = triggerStickerImagePick;
+window.handleStickerImageSelected = handleStickerImageSelected;
+window.triggerCommentImagePick = triggerCommentImagePick;
+window.handleCommentImageSelected = handleCommentImageSelected;
+window.triggerFriendTagMode = triggerFriendTagMode;
+window.selectFriendMention = selectFriendMention;
+window.setStickerTab = setStickerTab;
+window.toggleBrowseAllUploadedStickers = toggleBrowseAllUploadedStickers;
+window.toggleSaveSticker = toggleSaveSticker;
+
+// ===== REPORT & BLOCK MODALS =====
 const REPORT_REASONS = [
-    "Spam or misleading content",
+    "Spam or unwanted solicitation",
     "Harassment or bullying",
-    "Hate speech or discrimination",
-    "Violence or dangerous acts",
-    "Adult or sexually explicit content",
-    "Other policy violation"
+    "Hate speech or discriminatory content",
+    "Sexual content or nudity",
+    "Violence or dangerous activity",
+    "Copyright or intellectual property violation",
+    "Misinformation or scam"
 ];
 
-function openReportModal(postId) {
-    currentReportingPostId = postId;
-    let overlay = document.getElementById('ugc-report-overlay');
-    if (!overlay) {
-        overlay = document.createElement('div');
-        overlay.id = 'ugc-report-overlay';
-        overlay.className = 'ugc-overlay';
-        const optionsHtml = REPORT_REASONS.map((reason, idx) => `
-            <label class="report-option">
-                <input type="radio" name="ugc_report_reason" value="${escapeHtml(reason)}" ${idx === 0 ? 'checked' : ''}>
-                <span>${escapeHtml(reason)}</span>
-            </label>
-        `).join('');
-        overlay.innerHTML = `
-            <div class="ugc-dialog-box">
-                <div class="ugc-dialog-head">
-                    <span>Report Post</span>
-                    <span style="cursor:pointer;" onclick="closeReportModal()">✕</span>
-                </div>
-                <div class="ugc-dialog-body">
-                    <p style="color:#666; margin-bottom:4px;">Why are you reporting this post?</p>
-                    ${optionsHtml}
-                    <div style="display:flex; gap:8px; margin-top:10px; justify-content:flex-end;">
-                        <div class="ugc-btn ugc-btn-cancel" onclick="closeReportModal()">Cancel</div>
-                        <div id="ugc-submit-report-btn" class="ugc-btn ugc-btn-danger" onclick="submitReport()">Submit Report</div>
-                    </div>
+let _reportTargetPostId = null;
+
+function ensureReportModal() {
+    let overlay = document.getElementById('report-modal-overlay');
+    if (overlay) return overlay;
+
+    overlay = document.createElement('div');
+    overlay.id = 'report-modal-overlay';
+    overlay.className = 'ugc-overlay';
+
+    const optionsHtml = REPORT_REASONS.map((reason, idx) => `
+        <label class="report-option">
+            <input type="radio" name="reportReason" value="${escapeHtml(reason)}" ${idx === 0 ? 'checked' : ''}>
+            <span>${escapeHtml(reason)}</span>
+        </label>
+    `).join('');
+
+    overlay.innerHTML = `
+        <div class="ugc-dialog-box">
+            <div class="ugc-dialog-head">
+                <span>Report Post</span>
+                <span style="cursor:pointer;" id="report-close-btn">✕</span>
+            </div>
+            <div class="ugc-dialog-body">
+                <p style="color:#666; margin-bottom:2px;">Why are you reporting this post?</p>
+                ${optionsHtml}
+                <div style="display:flex; gap:8px; margin-top:8px; justify-content:flex-end;">
+                    <div id="report-cancel-btn" class="ugc-btn ugc-btn-cancel">Cancel</div>
+                    <div id="report-submit-btn" class="ugc-btn ugc-btn-danger">Submit Report</div>
                 </div>
             </div>
-        `;
-        document.body.appendChild(overlay);
-    }
-    overlay.style.display = 'flex';
-}
+        </div>
+    `;
+    document.body.appendChild(overlay);
 
-function closeReportModal() {
-    const overlay = document.getElementById('ugc-report-overlay');
-    if (overlay) overlay.style.display = 'none';
-    currentReportingPostId = null;
-}
+    const closeModal = () => { overlay.style.display = 'none'; _reportTargetPostId = null; };
+    document.getElementById('report-close-btn').addEventListener('click', closeModal);
+    document.getElementById('report-cancel-btn').addEventListener('click', closeModal);
 
-async function submitReport() {
-    const user = requireAuth();
-    if (!user || !currentReportingPostId) return;
-    const checked = document.querySelector('input[name="ugc_report_reason"]:checked');
-    const reason = checked ? checked.value : 'Inappropriate content';
-    const btn = document.getElementById('ugc-submit-report-btn');
-    if (btn) btn.innerText = 'Submitting...';
-    try {
-        const res = await fetch(`${WORKER_ORIGIN}/api/reports/create`, {
-            method: 'POST',
-            headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ postId: currentReportingPostId, reason })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            closeReportModal();
+    document.getElementById('report-submit-btn').addEventListener('click', async () => {
+        if (!_reportTargetPostId) return;
+        const selected = overlay.querySelector('input[name="reportReason"]:checked');
+        const reason = selected ? selected.value : REPORT_REASONS[0];
+        const postId = _reportTargetPostId;
+        closeModal();
+        try {
+            const res = await fetch(`${WORKER_ORIGIN}/api/reports/create`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ postId, reason })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to report');
             showToast(data.message || 'Report submitted.');
-        } else {
-            showToast(data.error || 'Failed to submit report.');
+        } catch (err) {
+            showToast(err.message);
         }
-    } catch (e) {
-        showToast('Network error submitting report.');
-    } finally {
-        if (btn) btn.innerText = 'Submit Report';
-    }
+    });
+
+    return overlay;
 }
 
-async function blockUser(blockedEmail, blockedLabel, onSuccessCallback = null) {
-    const user = requireAuth();
-    if (!user) return;
-    const displayTarget = blockedLabel || blockedEmail;
+function reportPost(postId) {
+    const user = getSessionUser();
+    if (!user) return promptSignup('report posts');
+    _reportTargetPostId = postId;
+    ensureReportModal().style.display = 'flex';
+}
+
+function blockUser(blockedEmail, blockedLabelName, onSuccessCallback) {
+    const user = getSessionUser();
+    if (!user) return promptSignup('block users');
+
+    const label = blockedLabelName || blockedEmail;
     showConfirmDialog(
-        `Block ${displayTarget}`,
-        `Block ${displayTarget}? You will no longer see their posts or messages, and they will not be able to message you.`,
-        'Block User',
+        `Block ${label}?`,
+        `You will no longer see posts or messages from ${label}.`,
+        "Block User",
         async () => {
             try {
                 const res = await fetch(`${WORKER_ORIGIN}/api/users/block`, {
@@ -1839,1047 +2740,272 @@ async function blockUser(blockedEmail, blockedLabel, onSuccessCallback = null) {
                     body: JSON.stringify({ blockedEmail })
                 });
                 const data = await res.json();
-                if (res.ok) {
-                    showToast(`${displayTarget} has been blocked.`);
-                    if (typeof onSuccessCallback === 'function') onSuccessCallback();
-                    else if (typeof loadFeed === 'function') loadFeed();
-                    else if (typeof loadProfile === 'function') loadProfile();
-                } else {
-                    showToast(data.error || 'Failed to block user.');
-                }
-            } catch (e) {
-                showToast('Network error blocking user.');
+                if (!res.ok) throw new Error(data.error || 'Failed to block user');
+                showToast(`${label} has been blocked.`);
+                if (typeof onSuccessCallback === 'function') onSuccessCallback();
+            } catch (err) {
+                showToast(err.message);
             }
         }
     );
 }
 
-// ===== COMMENTS SLIDE-IN DRAWER, STICKERS & FRIEND-ONLY @MENTIONS =====
-let activeCommentPostId = null;
-let activeReplyParentId = null;
-let activeReplyTargetUser = null;
-let activeStickerTab = "most_used";
-let mostUsedOffset = 0;
-
-const STICKER_PREFIX = "__STICKER__:";
-const COMMENT_IMG_PREFIX = "__COMMENT_IMG__:";
-
-const DEFAULT_COMMENT_STICKERS = [
-    "😂", "🔥", "❤️", "😭", "💀", "🙏",
-    "👏", "😍", "🤔", "👀", "💯", "🎉",
-    "😮", "😢", "🤝", "🫡", "✨", "😎"
-];
-
-let _stickerLibraryState = {
-    loaded: false,
-    mostUsedStickers: [],
-    stickers: [],
-    savedUrls: new Set()
-};
-
-function isImageStickerUrl(url) {
-    if (!url || typeof url !== "string") return false;
-    const s = url.trim();
-    return /^https?:\/\//i.test(s) || /^data:image\/(webp|png|jpeg|jpg|gif);base64,/i.test(s);
-}
-
-function isCommentImagePayload(content) {
-    return typeof content === "string" && content.startsWith(COMMENT_IMG_PREFIX);
-}
-
-function getCommentImageUrl(content) {
-    if (!isCommentImagePayload(content)) return "";
-    return content.slice(COMMENT_IMG_PREFIX.length).trim();
-}
-
-function isStickerPayload(content) {
-    if (!content || typeof content !== "string") return false;
-    const trimmed = content.trim();
-    if (trimmed.startsWith(STICKER_PREFIX)) {
-        const payload = trimmed.slice(STICKER_PREFIX.length).trim();
-        return DEFAULT_COMMENT_STICKERS.includes(payload) || isImageStickerUrl(payload);
-    }
-    return DEFAULT_COMMENT_STICKERS.includes(trimmed);
-}
-
-function getStickerValue(content) {
-    if (!content) return "";
-    const trimmed = content.trim();
-    if (trimmed.startsWith(STICKER_PREFIX)) {
-        return trimmed.slice(STICKER_PREFIX.length).trim();
-    }
-    return trimmed;
-}
-
-function buildMostUsedRanking() {
-    const rankMap = new Map();
-
-    DEFAULT_COMMENT_STICKERS.forEach((em, idx) => {
-        rankMap.set(em, {
-            url: em,
-            isImage: false,
-            count: Math.max(1, 20 - idx)
-        });
-    });
-
-    for (const s of (_stickerLibraryState.mostUsedStickers || [])) {
-        if (!s || !s.url) continue;
-        const u = String(s.url).trim();
-        rankMap.set(u, {
-            url: u,
-            isImage: isImageStickerUrl(u),
-            count: (Number(s.use_count) || 1) + 50
-        });
-    }
-
-    for (const s of (_stickerLibraryState.stickers || [])) {
-        if (!s || !s.url) continue;
-        const u = String(s.url).trim();
-        const existing = rankMap.get(u);
-        const cnt = Number(s.use_count) || 1;
-        if (!existing || cnt > existing.count) {
-            rankMap.set(u, {
-                url: u,
-                isImage: isImageStickerUrl(u),
-                count: cnt
-            });
-        }
-    }
-
-    return [...rankMap.values()]
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 12);
-}
-
-async function fetchStickerLibrary(force = false) {
-    const user = getSessionUser();
-    const queryEmail = user && user.email ? encodeURIComponent(user.email.toLowerCase()) : "";
-    if (_stickerLibraryState.loaded && !force) return _stickerLibraryState;
-
-    try {
-        const res = await fetch(`${WORKER_ORIGIN}/api/stickers/list?email=${queryEmail}`, {
-            headers: authHeaders()
-        });
-        if (!res.ok) return _stickerLibraryState;
-        const data = await res.json();
-        _stickerLibraryState.loaded = true;
-        _stickerLibraryState.mostUsedStickers = Array.isArray(data.mostUsedStickers) ? data.mostUsedStickers : [];
-        _stickerLibraryState.stickers = Array.isArray(data.stickers) ? data.stickers : [];
-        _stickerLibraryState.savedUrls = new Set(Array.isArray(data.savedUrls) ? data.savedUrls : []);
-    } catch (e) {}
-    return _stickerLibraryState;
-}
-
-async function toggleSaveStickerInCollection(stickerValue, event) {
-    if (event) {
-        event.preventDefault();
-        event.stopPropagation();
-    }
-    const user = getSessionUser();
-    if (!user || user.guest) {
-        promptSignup('save stickers to your collection');
-        return;
-    }
-    const cleanVal = String(stickerValue || "").trim();
-    if (!cleanVal) return;
-
-    const currentlySaved = _stickerLibraryState.savedUrls.has(cleanVal);
-    const nextSaved = !currentlySaved;
-
-    if (nextSaved) _stickerLibraryState.savedUrls.add(cleanVal);
-    else _stickerLibraryState.savedUrls.delete(cleanVal);
-    renderStickerPanel();
-
-    try {
-        const res = await fetch(`${WORKER_ORIGIN}/api/stickers/save`, {
-            method: 'POST',
-            headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ url: cleanVal, saved: nextSaved })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            throw new Error(data.error || "Failed to update saved sticker");
-        }
-        showToast(nextSaved ? "Saved to your stickers" : "Removed from saved stickers");
-    } catch (e) {
-        if (currentlySaved) _stickerLibraryState.savedUrls.add(cleanVal);
-        else _stickerLibraryState.savedUrls.delete(cleanVal);
-        renderStickerPanel();
-        showToast(e.message || "Could not update saved sticker");
-    }
-}
-
-window.toggleSaveStickerInCollection = toggleSaveStickerInCollection;
-
-function syncComposerVisualState() {
-    const form = document.getElementById('comment-submit-form');
-    const input = document.getElementById('comment-input');
-    if (!form || !input) return;
-
-    const hasText = input.value.trim().length > 0;
-    const isFocused = document.activeElement === input;
-    const shouldExpand = hasText || isFocused;
-
-    form.classList.toggle('composer-typing', shouldExpand);
-}
-
-function updateCommentComposerUserPfp() {
-    const pfpEl = document.getElementById('comment-composer-pfp');
-    if (!pfpEl) return;
-    const user = getSessionUser();
-    const seed = (user && (user.username || user.email || user.display_name)) || "nvaritia";
-    pfpEl.src = getAvatarSrc(user && user.pfp_url, seed);
-    pfpEl.onerror = () => applyAvatarFallback(pfpEl, seed);
-}
-
-function closeFriendMentionDropdown() {
-    const box = document.getElementById('friend-mention-dropdown');
-    if (box) {
-        box.classList.remove('open');
-        box.innerHTML = '';
-    }
-}
-
-function insertFriendMention(username) {
-    const input = document.getElementById('comment-input');
-    if (!input) return;
-
-    const val = input.value;
-    const caret = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
-    const beforeCaret = val.slice(0, caret);
-    const afterCaret = val.slice(caret);
-    const atMatch = beforeCaret.match(/(^|\s)@([a-zA-Z0-9_]*)$/);
-
-    let nextVal = val;
-    let nextPos = caret;
-    if (atMatch) {
-        const prefix = atMatch[1] || '';
-        const startIdx = caret - atMatch[0].length;
-        const insertion = `${prefix}@${username} `;
-        nextVal = val.slice(0, startIdx) + insertion + afterCaret;
-        nextPos = startIdx + insertion.length;
-    } else {
-        const needsSpace = beforeCaret.length > 0 && !/\s$/.test(beforeCaret);
-        const insertion = `${needsSpace ? ' ' : ''}@${username} `;
-        nextVal = beforeCaret + insertion + afterCaret;
-        nextPos = beforeCaret.length + insertion.length;
-    }
-
-    input.value = nextVal;
-    closeFriendMentionDropdown();
-    syncComposerVisualState();
-    input.focus();
-    try { input.setSelectionRange(nextPos, nextPos); } catch (e) {}
-}
-
-async function handleCommentMentionInput() {
-    const input = document.getElementById('comment-input');
-    const box = document.getElementById('friend-mention-dropdown');
-    if (!input || !box) return;
-
-    const user = getSessionUser();
-    if (!user || user.guest) {
-        closeFriendMentionDropdown();
-        return;
-    }
-
-    const val = input.value;
-    const caret = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
-    const beforeCaret = val.slice(0, caret);
-    const atMatch = beforeCaret.match(/(^|\s)@([a-zA-Z0-9_]*)$/);
-
-    if (!atMatch) {
-        closeFriendMentionDropdown();
-        return;
-    }
-
-    const query = (atMatch[2] || '').toLowerCase();
-    const friends = await ensureFriendsLoaded(false);
-
-    const matches = friends.filter(f => {
-        const uname = (f.username || '').toLowerCase();
-        const dname = getDisplayName(f).toLowerCase();
-        return uname.startsWith(query) || uname.includes(query) || dname.includes(query);
-    }).slice(0, 8);
-
-    if (!matches.length) {
-        closeFriendMentionDropdown();
-        return;
-    }
-
-    box.innerHTML = '';
-    for (const f of matches) {
-        const label = getDisplayName(f, f.username);
-        const uname = f.username || '';
-        const seed = uname || f.email || label;
-        const item = document.createElement('div');
-        item.className = 'friend-mention-item';
-
-        const img = document.createElement('img');
-        img.className = 'friend-mention-avatar';
-        img.src = getAvatarSrc(f.pfp_url, seed);
-        img.alt = label;
-        img.onerror = () => applyAvatarFallback(img, seed);
-
-        const textSpan = document.createElement('span');
-        textSpan.innerHTML = `${escapeHtml(label)} <span style="opacity:0.65; font-size:12px;">@${escapeHtml(uname)}</span>`;
-
-        item.appendChild(img);
-        item.appendChild(textSpan);
-        item.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            insertFriendMention(uname);
-        });
-        box.appendChild(item);
-    }
-
-    box.classList.add('open');
-}
-
-function triggerFriendTagButton() {
-    const user = getSessionUser();
-    if (!user || user.guest) {
-        promptSignup('tag friends in comments');
-        return;
-    }
-    const input = document.getElementById('comment-input');
-    if (!input) return;
-
-    const val = input.value;
-    const caret = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
-    const beforeCaret = val.slice(0, caret);
-    const afterCaret = val.slice(caret);
-    const needsSpace = beforeCaret.length > 0 && !/\s$/.test(beforeCaret);
-    const addition = `${needsSpace ? ' ' : ''}@`;
-
-    input.value = beforeCaret + addition + afterCaret;
-    const nextPos = beforeCaret.length + addition.length;
-    syncComposerVisualState();
-    input.focus();
-    try { input.setSelectionRange(nextPos, nextPos); } catch (e) {}
-    handleCommentMentionInput();
-}
-
-function formatCommentTextWithMentions(rawText) {
-    const escaped = escapeHtml(rawText || "");
-    return escaped.replace(/(^|\s)@([a-zA-Z0-9_]+)/g, (match, prefix, handle) => {
-        const cleanHandle = handle.toLowerCase();
-        return `${prefix}<a href="profile.html?u=${encodeURIComponent(cleanHandle)}" onclick="goToProfile(this.href, event)" class="comment-mention-link">@${escapeHtml(handle)}</a>`;
+// ===== CLIENT-SIDE IMAGE & VIDEO COMPRESSION ENGINE =====
+function compressImage(file, maxDimension = 1280, quality = 0.8) {
+    return new Promise((resolve) => {
+        if (!file || !file.type.startsWith('image/')) return resolve(file);
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            let { width, height } = img;
+            if (width <= maxDimension && height <= maxDimension && file.size < 450 * 1024) return resolve(file);
+            if (width > height) {
+                if (width > maxDimension) { height = Math.round((height * maxDimension) / width); width = maxDimension; }
+            } else {
+                if (height > maxDimension) { width = Math.round((width * maxDimension) / height); height = maxDimension; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            canvas.toBlob((blob) => {
+                if (!blob || blob.size >= file.size) return resolve(file);
+                resolve(new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".jpg", { type: "image/jpeg" }));
+            }, "image/jpeg", quality);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
     });
 }
 
-function ensureCommentsDrawer() {
-    let drawer = document.getElementById('comments-drawer');
+async function compressVideo(file) {
+    return file;
+}
+
+// ===== STORIES VIEWER, POSTING & RELATIVE TIME =====
+function parseUtcTimestamp(input) {
+    if (!input) return NaN;
+    if (typeof input === 'number') {
+        return input < 1e12 ? input * 1000 : input;
+    }
+    let s = String(input).trim();
+    if (!s) return NaN;
+    if (/^\d+$/.test(s)) {
+        const num = Number(s);
+        return num < 1e12 ? num * 1000 : num;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(s)) {
+        s = s.replace(' ', 'T') + 'Z';
+    }
+    return new Date(s).getTime();
+}
+
+function formatTimeAgo(isoOrDate) {
+    const ts = parseUtcTimestamp(isoOrDate);
+    if (isNaN(ts)) return 'just now';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return diffSec <= 5 ? 'just now' : `${diffSec} sec ago`;
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin} min ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr} ${diffHr === 1 ? 'hr' : 'hrs'} ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    return `${diffDay} ${diffDay === 1 ? 'day' : 'days'} ago`;
+}
+
+let _activeStoryOwnerEmail = null;
+
+function ensureStoryDrawer() {
+    let drawer = document.getElementById('nv-story-drawer');
     if (drawer) return drawer;
 
     drawer = document.createElement('div');
-    drawer.id = 'comments-drawer';
-    drawer.className = 'comments-drawer';
+    drawer.id = 'nv-story-drawer';
+    drawer.className = 'nv-story-drawer';
     drawer.innerHTML = `
-        <div class="drawer-header">
-            <button type="button" class="comments-back-btn" onclick="closeCommentsDrawer()" aria-label="Back to feed">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-            </button>
-            <span>Comments</span>
+        <div class="nv-story-stage" id="nv-story-stage"></div>
+        <div class="nv-story-topbar">
+            <div class="nv-story-top-left">
+                <button type="button" class="nv-story-close-btn" id="nv-story-close-btn" aria-label="Close story">✕</button>
+                <img id="nv-story-author-pfp" class="nv-story-author-pfp" src="" alt="">
+                <div class="nv-story-author-meta">
+                    <span id="nv-story-author-name" class="nv-story-author-name"></span>
+                    <span id="nv-story-time-ago" class="nv-story-time-ago"></span>
+                </div>
+            </div>
+            <button type="button" class="nv-story-delete-btn" id="nv-story-delete-btn" style="display:none;">Delete</button>
         </div>
-        <div class="drawer-body">
-            <div id="comments-container" class="comments-container"></div>
-            <div id="comment-sticker-panel"></div>
-            <div id="friend-mention-dropdown" class="friend-mention-box"></div>
-            <form id="comment-submit-form" onsubmit="submitComment(event)">
-                <div class="composer-top-row">
-                    <img id="comment-composer-pfp" class="composer-user-pfp" src="${getDefaultPfpUrl('nvaritia')}" alt="Your avatar">
-                    <input type="text" id="comment-input" placeholder="Add a comment..." autocomplete="off">
-                </div>
-                <div class="composer-bottom-bar">
-                    <div class="composer-actions-row">
-                        <button type="button" id="comment-tag-btn" class="composer-icon-btn" onclick="triggerFriendTagButton()" title="Tag a friend (@)" aria-label="Tag a friend">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"></path></svg>
-                        </button>
-                        <button type="button" id="comment-sticker-toggle-btn" class="composer-icon-btn" onclick="toggleStickerPanel(event)" title="Stickers" aria-label="Stickers">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"></path><polyline points="14 3 14 9 20 9"></polyline></svg>
-                        </button>
-                        <button type="button" id="comment-img-btn" class="composer-icon-btn" onclick="triggerCommentImageUpload()" title="Attach photo" aria-label="Attach photo">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                        </button>
-                        <input type="file" id="comment-image-file-input" accept="image/*" style="display:none;" onchange="handleCommentImageSelected(event)">
-                        <input type="file" id="comment-sticker-file-input" accept="image/*" style="display:none;" onchange="handleStickerImageSelected(event)">
-                    </div>
-                    <button type="submit" id="comment-post-btn" class="comment-post-btn">Post</button>
-                </div>
-            </form>
+        <div class="nv-story-reply-bar" id="nv-story-reply-bar">
+            <input type="text" id="nv-story-reply-input" class="nv-story-reply-input" maxlength="300" placeholder="Reply to story...">
+            <button type="button" id="nv-story-reply-send" class="nv-story-reply-send">Send</button>
         </div>
     `;
     document.body.appendChild(drawer);
 
-    const inputEl = document.getElementById('comment-input');
-    if (inputEl) {
-        inputEl.addEventListener('focus', () => {
-            syncComposerVisualState();
-            handleCommentMentionInput();
-        });
-        inputEl.addEventListener('blur', () => {
-            setTimeout(() => {
-                closeFriendMentionDropdown();
-                syncComposerVisualState();
-            }, 140);
-        });
-        inputEl.addEventListener('input', () => {
-            syncComposerVisualState();
-            handleCommentMentionInput();
-        });
-        inputEl.addEventListener('click', () => {
-            syncComposerVisualState();
-            handleCommentMentionInput();
-        });
-    }
+    document.getElementById('nv-story-close-btn').addEventListener('click', closeStoryDrawer);
+    document.getElementById('nv-story-delete-btn').addEventListener('click', deleteActiveStory);
+    document.getElementById('nv-story-reply-send').addEventListener('click', sendStoryReply);
+    document.getElementById('nv-story-reply-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            sendStoryReply();
+        }
+    });
 
-    updateCommentComposerUserPfp();
-    renderStickerPanel();
     return drawer;
 }
 
-function renderStickerCardNode(stickerVal, isImg, showSaveBtn = true) {
-    const card = document.createElement('div');
-    card.className = isImg ? 'comment-sticker-card img-sticker' : 'comment-sticker-card';
-    card.title = isImg ? 'Send sticker' : `Send ${stickerVal}`;
-
-    if (isImg) {
-        const img = document.createElement('img');
-        img.src = getAvatarSrc(stickerVal, 'sticker');
-        img.alt = 'Sticker';
-        img.onerror = () => { img.src = getFallbackSvgDataUri('sticker'); };
-        card.appendChild(img);
-    } else {
-        card.textContent = stickerVal;
+function closeStoryDrawer() {
+    const drawer = document.getElementById('nv-story-drawer');
+    if (!drawer) return;
+    drawer.classList.remove('open');
+    const stage = document.getElementById('nv-story-stage');
+    if (stage) {
+        const vid = stage.querySelector('video');
+        if (vid) vid.pause();
+        setTimeout(() => {
+            if (!drawer.classList.contains('open')) stage.innerHTML = '';
+        }, 280);
     }
+    _activeStoryOwnerEmail = null;
+}
 
-    card.addEventListener('click', (e) => {
-        if (e.target && e.target.classList.contains('sticker-save-badge')) return;
-        sendStickerComment(stickerVal);
+async function deleteActiveStory() {
+    if (!_activeStoryOwnerEmail) return;
+    showConfirmDialog("Delete Story", "Delete your active story?", "Delete", async () => {
+        try {
+            const res = await fetch(`${WORKER_ORIGIN}/api/stories/delete`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({})
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to delete story');
+            closeStoryDrawer();
+            showToast("Story deleted");
+            if (typeof loadProfilePage === 'function') await loadProfilePage();
+        } catch (err) {
+            showToast(err.message);
+        }
     });
-
-    if (showSaveBtn) {
-        const isSaved = _stickerLibraryState.savedUrls.has(stickerVal);
-        const saveBadge = document.createElement('button');
-        saveBadge.type = 'button';
-        saveBadge.className = `sticker-save-badge${isSaved ? ' saved' : ''}`;
-        saveBadge.title = isSaved ? 'Remove from your stickers' : 'Save to your stickers';
-        saveBadge.textContent = isSaved ? '✓' : '+';
-        saveBadge.addEventListener('click', (e) => toggleSaveStickerInCollection(stickerVal, e));
-        card.appendChild(saveBadge);
-    }
-
-    return card;
 }
 
-function renderStickerPanel() {
-    const panel = document.getElementById('comment-sticker-panel');
-    if (!panel) return;
-    panel.innerHTML = '';
-
-    const tabsRow = document.createElement('div');
-    tabsRow.className = 'sticker-tabs-row';
-
-    const tabGroup = document.createElement('div');
-    tabGroup.className = 'sticker-tab-group';
-
-    const tabs = [
-        { id: 'most_used', label: 'Most Used' },
-        { id: 'all_uploaded', label: 'All Stickers' },
-        { id: 'my_saved', label: 'My Stickers' }
-    ];
-
-    for (const t of tabs) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `sticker-tab-btn${activeStickerTab === t.id ? ' active' : ''}`;
-        btn.textContent = t.label;
-        btn.addEventListener('click', () => {
-            activeStickerTab = t.id;
-            renderStickerPanel();
-        });
-        tabGroup.appendChild(btn);
-    }
-
-    const uploadBtn = document.createElement('button');
-    uploadBtn.type = 'button';
-    uploadBtn.className = 'comment-sticker-upload-btn';
-    uploadBtn.textContent = '+ Upload Sticker';
-    uploadBtn.addEventListener('click', triggerStickerImageUpload);
-
-    tabsRow.appendChild(tabGroup);
-    tabsRow.appendChild(uploadBtn);
-    panel.appendChild(tabsRow);
-
-    if (activeStickerTab === 'most_used') {
-        const header = document.createElement('div');
-        header.className = 'sticker-section-header';
-        header.innerHTML = `<span>Most Used</span>`;
-        const browseBtn = document.createElement('button');
-        browseBtn.type = 'button';
-        browseBtn.className = 'sticker-browse-link';
-        browseBtn.textContent = 'Browse All Stickers →';
-        browseBtn.addEventListener('click', () => {
-            activeStickerTab = 'all_uploaded';
-            renderStickerPanel();
-        });
-        header.appendChild(browseBtn);
-        panel.appendChild(header);
-
-        const ranked = buildMostUsedRanking();
-        if (!ranked.length) {
-            const empty = document.createElement('div');
-            empty.style.cssText = 'font-size:12px; color:#666; padding:6px;';
-            empty.textContent = 'No stickers yet.';
-            panel.appendChild(empty);
-            return;
-        }
-
-        if (mostUsedOffset >= ranked.length) mostUsedOffset = 0;
-
-        const strip = document.createElement('div');
-        strip.className = 'most-used-strip';
-
-        const visibleCount = Math.min(4, ranked.length);
-        for (let i = 0; i < visibleCount; i++) {
-            const item = ranked[(mostUsedOffset + i) % ranked.length];
-            strip.appendChild(renderStickerCardNode(item.url, item.isImage, true));
-        }
-
-        const nextArrowBtn = document.createElement('button');
-        nextArrowBtn.type = 'button';
-        nextArrowBtn.className = 'most-used-arrow-btn';
-        nextArrowBtn.title = 'Next stickers';
-        nextArrowBtn.setAttribute('aria-label', 'Next stickers');
-        nextArrowBtn.textContent = '→';
-        nextArrowBtn.addEventListener('click', () => {
-            mostUsedOffset = (mostUsedOffset + 1) % ranked.length;
-            renderStickerPanel();
-        });
-        strip.appendChild(nextArrowBtn);
-
-        panel.appendChild(strip);
-        return;
-    }
-
-    if (activeStickerTab === 'all_uploaded') {
-        const header = document.createElement('div');
-        header.className = 'sticker-section-header';
-        header.innerHTML = `<span>All Uploaded Stickers</span><span>Tap to send • + to save</span>`;
-        panel.appendChild(header);
-
-        const grid = document.createElement('div');
-        grid.className = 'comment-sticker-grid';
-
-        const uploadedList = Array.isArray(_stickerLibraryState.stickers) ? _stickerLibraryState.stickers : [];
-        const seen = new Set();
-
-        for (const s of uploadedList) {
-            if (!s || !s.url) continue;
-            const u = String(s.url).trim();
-            if (seen.has(u)) continue;
-            seen.add(u);
-            grid.appendChild(renderStickerCardNode(u, isImageStickerUrl(u), true));
-        }
-
-        for (const em of DEFAULT_COMMENT_STICKERS) {
-            if (seen.has(em)) continue;
-            seen.add(em);
-            grid.appendChild(renderStickerCardNode(em, false, true));
-        }
-
-        panel.appendChild(grid);
-        return;
-    }
-
-    const header = document.createElement('div');
-    header.className = 'sticker-section-header';
-    header.innerHTML = `<span>My Saved Stickers</span><span>Your personal collection</span>`;
-    panel.appendChild(header);
-
-    const grid = document.createElement('div');
-    grid.className = 'comment-sticker-grid';
-
-    const savedList = [..._stickerLibraryState.savedUrls];
-    if (!savedList.length) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size:12px; color:#666; padding:6px;';
-        empty.textContent = 'No saved stickers yet. Tap + on any sticker or upload your own.';
-        grid.appendChild(empty);
-    } else {
-        for (const u of savedList) {
-            grid.appendChild(renderStickerCardNode(u, isImageStickerUrl(u), true));
-        }
-    }
-
-    panel.appendChild(grid);
-}
-
-async function toggleStickerPanel(event) {
-    if (event) {
-        event.preventDefault();
-        event.stopPropagation();
-    }
+async function sendStoryReply() {
     const user = getSessionUser();
-    if (!user || user.guest) {
-        promptSignup('use stickers in comments');
-        return;
-    }
-    const panel = document.getElementById('comment-sticker-panel');
-    const btn = document.getElementById('comment-sticker-toggle-btn');
-    if (!panel) return;
-    const isOpen = panel.classList.toggle('open');
-    if (btn) btn.classList.toggle('active', isOpen);
-    if (isOpen) {
-        await fetchStickerLibrary(true);
-        renderStickerPanel();
-    }
-}
-
-function triggerStickerImageUpload() {
-    const user = getSessionUser();
-    if (!user || user.guest) {
-        promptSignup('upload stickers');
-        return;
-    }
-    const fileInput = document.getElementById('comment-sticker-file-input');
-    if (!fileInput) return;
-    fileInput.value = '';
-    fileInput.click();
-}
-
-function triggerCommentImageUpload() {
-    const user = getSessionUser();
-    if (!user || user.guest) {
-        promptSignup('attach images to comments');
-        return;
-    }
-    const fileInput = document.getElementById('comment-image-file-input');
-    if (!fileInput) return;
-    fileInput.value = '';
-    fileInput.click();
-}
-
-async function handleCommentImageSelected(event) {
-    const file = event && event.target && event.target.files && event.target.files[0];
-    if (!file || !activeCommentPostId) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-        showToast("Image must be 5MB or smaller.");
-        return;
-    }
-    if (!file.type || !file.type.startsWith("image/")) {
-        showToast("Please select an image file.");
-        return;
-    }
-
-    showToast("Uploading photo...");
-    try {
-        const fd = new FormData();
-        fd.append("media", file);
-        const res = await fetch(`${WORKER_ORIGIN}/api/comments/sticker`, {
-            method: "POST",
-            headers: authHeaders(),
-            body: fd
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            throw new Error(data.error || "Failed to upload photo");
-        }
-        const imgUrl = data.url || data.sticker_url || data.media_url;
-        if (!imgUrl) {
-            throw new Error("Upload succeeded but no image URL returned");
-        }
-        await postCommentPayload(`${COMMENT_IMG_PREFIX}${imgUrl}`);
-    } catch (err) {
-        showToast(err.message || "Failed to attach photo");
-    }
-}
-
-async function handleStickerImageSelected(event) {
-    const file = event && event.target && event.target.files && event.target.files[0];
-    if (!file || !activeCommentPostId) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-        showToast("Sticker image must be 5MB or smaller.");
-        return;
-    }
-    if (!file.type || !file.type.startsWith("image/")) {
-        showToast("Please select an image file.");
-        return;
-    }
-
-    showToast("Uploading sticker...");
-    try {
-        const fd = new FormData();
-        fd.append("media", file);
-        const res = await fetch(`${WORKER_ORIGIN}/api/comments/sticker`, {
-            method: "POST",
-            headers: authHeaders(),
-            body: fd
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            throw new Error(data.error || "Failed to upload sticker");
-        }
-        const stickerUrl = data.url || data.sticker_url || data.media_url;
-        if (!stickerUrl) {
-            throw new Error("Sticker upload succeeded but no URL returned");
-        }
-
-        await fetch(`${WORKER_ORIGIN}/api/stickers/create`, {
-            method: "POST",
-            headers: authHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ url: stickerUrl, incrementUse: true })
-        }).catch(() => {});
-
-        _stickerLibraryState.savedUrls.add(stickerUrl);
-        _stickerLibraryState.loaded = false;
-        await fetchStickerLibrary(true);
-        renderStickerPanel();
-
-        await sendStickerComment(stickerUrl);
-    } catch (err) {
-        showToast(err.message || "Failed to upload sticker");
-    }
-}
-
-function openCommentsDrawer(postId) {
-    const drawer = ensureCommentsDrawer();
-    activeCommentPostId = postId;
-    activeReplyParentId = null;
-    activeReplyTargetUser = null;
-    closeFriendMentionDropdown();
-    updateCommentComposerUserPfp();
-
-    const input = document.getElementById('comment-input');
-    if (input) {
-        input.placeholder = 'Add a comment...';
-        input.value = '';
-    }
-    syncComposerVisualState();
-
-    const panel = document.getElementById('comment-sticker-panel');
-    const toggleBtn = document.getElementById('comment-sticker-toggle-btn');
-    if (panel) panel.classList.remove('open');
-    if (toggleBtn) toggleBtn.classList.remove('active');
-
-    requestAnimationFrame(() => {
-        drawer.classList.add('open');
-    });
-    loadComments(postId);
-    ensureFriendsLoaded(false);
-    fetchStickerLibrary(false).then(() => renderStickerPanel());
-}
-
-function closeCommentsDrawer() {
-    const drawer = document.getElementById('comments-drawer');
-    if (drawer) drawer.classList.remove('open');
-    const panel = document.getElementById('comment-sticker-panel');
-    const toggleBtn = document.getElementById('comment-sticker-toggle-btn');
-    if (panel) panel.classList.remove('open');
-    if (toggleBtn) toggleBtn.classList.remove('active');
-    closeFriendMentionDropdown();
-    activeCommentPostId = null;
-    activeReplyParentId = null;
-    activeReplyTargetUser = null;
-}
-
-function setReplyTarget(commentId, displayName) {
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('reply to comments'); return; }
-    activeReplyParentId = commentId;
-    activeReplyTargetUser = displayName;
-    const input = document.getElementById('comment-input');
-    if (input) {
-        input.placeholder = `Replying to ${displayName}...`;
-        syncComposerVisualState();
-        input.focus();
-    }
-}
-
-async function loadComments(postId) {
-    const container = document.getElementById('comments-container');
-    if (!container) return;
-    container.innerHTML = '<p style="color:#666; text-align:center;">Loading comments...</p>';
-    const user = getSessionUser();
-    const viewerParam = user && user.email ? `&email=${encodeURIComponent(user.email)}` : '';
-    try {
-        const res = await fetch(`${WORKER_ORIGIN}/api/comments/get?postId=${encodeURIComponent(postId)}${viewerParam}`);
-        const data = await res.json();
-        const comments = data.comments || [];
-        if (comments.length === 0) {
-            container.innerHTML = '<p style="color:#666; text-align:center;">No comments yet. Be the first!</p>';
-            return;
-        }
-        const repliesMap = {};
-        const topLevel = [];
-        comments.forEach(c => {
-            if (c.parent_id) {
-                if (!repliesMap[c.parent_id]) repliesMap[c.parent_id] = [];
-                repliesMap[c.parent_id].push(c);
-            } else {
-                topLevel.push(c);
-            }
-        });
-        container.innerHTML = '';
-        topLevel.forEach(c => {
-            container.appendChild(createCommentElement(c, false, user));
-            if (repliesMap[c.id]) {
-                repliesMap[c.id].forEach(r => container.appendChild(createCommentElement(r, true, user)));
-            }
-        });
-        syncUniversalAvatars(container);
-    } catch (e) {
-        container.innerHTML = '<p style="color:#ef4444; text-align:center;">Failed to load comments.</p>';
-    }
-}
-
-function createCommentElement(c, isReply, currentUser) {
-    const div = document.createElement('div');
-    div.className = isReply ? 'comment-item reply' : 'comment-item';
-    const profileUrl = `profile.html?u=${encodeURIComponent(c.username || c.user_email)}`;
-    const likeActive = c.userReaction === 'like' ? 'active-like' : '';
-    const dislikeActive = c.userReaction === 'dislike' ? 'active-dislike' : '';
-    const authorLabel = getDisplayName(c, c.username || c.user_email);
-    const authorSeed = c.username || c.user_email || authorLabel;
-    const avatarSrc = getAvatarSrc(c.pfp_url, authorSeed);
-
-    const isOwnComment = !!(
-        currentUser &&
-        !currentUser.guest &&
-        currentUser.email &&
-        c.user_email &&
-        currentUser.email.toLowerCase() === c.user_email.toLowerCase()
-    );
-
-    let bodyHtml = '';
-    if (isStickerPayload(c.content)) {
-        const stickerVal = getStickerValue(c.content);
-        const isImg = isImageStickerUrl(stickerVal);
-        const isSaved = _stickerLibraryState.savedUrls.has(stickerVal);
-        const saveLabel = isSaved ? 'Saved ✓' : '+ Save sticker';
-        const encodedSticker = encodeURIComponent(stickerVal);
-        const mediaEl = isImg
-            ? `<img class="comment-sticker-img" src="${escapeHtml(getAvatarSrc(stickerVal, 'sticker'))}" alt="Sticker">`
-            : `<span class="comment-sticker-badge">${escapeHtml(stickerVal)}</span>`;
-
-        bodyHtml = `
-            <div class="comment-sticker-box">
-                ${mediaEl}
-                <span class="comment-sticker-save-toggle${isSaved ? ' saved' : ''}" onclick="toggleSaveStickerInCollection(decodeURIComponent('${encodedSticker}'), event)">${saveLabel}</span>
-            </div>
-        `;
-    } else if (isCommentImagePayload(c.content)) {
-        const imgUrl = getCommentImageUrl(c.content);
-        bodyHtml = `<img class="comment-media-img" src="${escapeHtml(getAvatarSrc(imgUrl, 'comment-img'))}" alt="Comment image">`;
-    } else {
-        bodyHtml = `<div class="comment-content">${formatCommentTextWithMentions(c.content)}</div>`;
-    }
-
-    div.innerHTML = `
-        <a href="${profileUrl}" onclick="goToProfile(this.href, event)" class="comment-avatar-link">
-            <img src="${avatarSrc}" data-avatar-seed="${escapeHtml(authorSeed)}" alt="${escapeHtml(authorLabel)}" class="comment-avatar">
-        </a>
-        <div class="comment-main-col">
-            <div class="comment-header-row">
-                <a href="${profileUrl}" onclick="goToProfile(this.href, event)" class="comment-author-link">${escapeHtml(authorLabel)}${renderVerifiedBadge(c.verified)}</a>
-            </div>
-            ${bodyHtml}
-            <div class="comment-actions">
-                <button class="comment-reaction-btn ${likeActive}" onclick="toggleCommentReaction('${c.id}', 'like', this)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
-                    <span class="c-like-count">${c.likes || 0}</span>
-                </button>
-                <button class="comment-reaction-btn ${dislikeActive}" onclick="toggleCommentReaction('${c.id}', 'dislike', this)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>
-                    <span class="c-dislike-count">${c.dislikes || 0}</span>
-                </button>
-                <span style="cursor:pointer; color:#666;" onclick="setReplyTarget('${c.id}', '${escapeHtml(authorLabel)}')">Reply</span>
-                ${isOwnComment ? `<span class="comment-delete-btn" onclick="deleteOwnComment('${c.id}')">Delete</span>` : ''}
-            </div>
-        </div>
-    `;
-
-    const cAvatarImg = div.querySelector('.comment-avatar');
-    if (cAvatarImg) {
-        cAvatarImg.addEventListener('error', () => applyAvatarFallback(cAvatarImg, authorSeed));
-    }
-    const cStickerImg = div.querySelector('.comment-sticker-img');
-    if (cStickerImg) {
-        cStickerImg.addEventListener('error', () => { cStickerImg.src = getFallbackSvgDataUri('sticker'); });
-    }
-    const cMediaImg = div.querySelector('.comment-media-img');
-    if (cMediaImg) {
-        cMediaImg.addEventListener('error', () => { cMediaImg.src = getFallbackSvgDataUri('comment-img'); });
-    }
-
-    return div;
-}
-
-async function deleteOwnComment(commentId) {
-    const user = requireAuth();
-    if (!user || !commentId || !activeCommentPostId) return;
-
-    showConfirmDialog(
-        'Delete Comment',
-        'Delete this comment?',
-        'Delete',
-        async () => {
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/comments/delete`, {
-                    method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ commentId })
-                });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    throw new Error(data.error || 'Failed to delete comment');
-                }
-                const removedCount = Math.max(1, Number(data.deletedCount) || 1);
-                const countEl = document.getElementById(`comment-count-${activeCommentPostId}`);
-                if (countEl) {
-                    const nextCount = Math.max(0, (parseInt(countEl.innerText, 10) || 0) - removedCount);
-                    countEl.innerText = nextCount;
-                }
-                showToast('Comment deleted');
-                loadComments(activeCommentPostId);
-            } catch (e) {
-                showToast(e.message || 'Could not delete comment');
-            }
-        }
-    );
-}
-
-window.deleteOwnComment = deleteOwnComment;
-
-async function postCommentPayload(contentPayload) {
-    const user = requireAuth();
-    if (!user || !activeCommentPostId) return;
-    const postId = activeCommentPostId;
-    const parentId = activeReplyParentId;
-
-    const res = await fetch(`${WORKER_ORIGIN}/api/comments/add`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ postId, content: contentPayload, parentId })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-        throw new Error(data.error || 'Failed to post comment.');
-    }
-
-    activeReplyParentId = null;
-    activeReplyTargetUser = null;
-    const input = document.getElementById('comment-input');
-    if (input) {
-        input.value = '';
-        input.placeholder = 'Add a comment...';
-    }
-    syncComposerVisualState();
-    const countEl = document.getElementById(`comment-count-${postId}`);
-    if (countEl) countEl.innerText = (parseInt(countEl.innerText, 10) || 0) + 1;
-    await loadComments(postId);
-}
-
-async function sendStickerComment(stickerValue) {
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('comment with stickers'); return; }
-    if (!activeCommentPostId) return;
-
-    const cleanVal = String(stickerValue || "").trim();
-    if (!cleanVal) return;
-
-    const panel = document.getElementById('comment-sticker-panel');
-    const toggleBtn = document.getElementById('comment-sticker-toggle-btn');
-    if (panel) panel.classList.remove('open');
-    if (toggleBtn) toggleBtn.classList.remove('active');
-    closeFriendMentionDropdown();
+    if (!user) return promptSignup('reply to stories');
+    const input = document.getElementById('nv-story-reply-input');
+    const text = input ? input.value.trim() : '';
+    if (!text || !_activeStoryOwnerEmail) return;
 
     try {
-        await postCommentPayload(`${STICKER_PREFIX}${cleanVal}`);
-        _stickerLibraryState.loaded = false;
-        await fetchStickerLibrary(true);
-        renderStickerPanel();
-    } catch (e) {
-        showToast(e.message || 'Failed to send sticker.');
-    }
-}
-
-async function submitComment(event) {
-    event.preventDefault();
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('comment on posts'); return; }
-    const input = document.getElementById('comment-input');
-    const content = input ? input.value.trim() : '';
-    if (!content || !activeCommentPostId) return;
-    const btn = document.getElementById('comment-post-btn');
-    if (btn) { btn.disabled = true; btn.innerText = 'Posting...'; }
-    closeFriendMentionDropdown();
-    try {
-        await postCommentPayload(content);
-    } catch (e) {
-        showToast(e.message || 'Network error posting comment.');
-    } finally {
-        if (btn) { btn.disabled = false; btn.innerText = 'Post'; }
-    }
-}
-
-async function toggleCommentReaction(commentId, reaction, btnEl) {
-    const user = getSessionUser();
-    if (!user || user.guest) { promptSignup('react to comments'); return; }
-    try {
-        const res = await fetch(`${WORKER_ORIGIN}/api/comments/react`, {
+        const res = await fetch(`${WORKER_ORIGIN}/api/stories/reply`, {
             method: 'POST',
             headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ commentId, reaction })
+            body: JSON.stringify({ ownerEmail: _activeStoryOwnerEmail, content: text })
         });
         const data = await res.json();
-        if (res.ok) {
-            const parentActions = btnEl.parentElement;
-            const likeBtn = parentActions.querySelectorAll('.comment-reaction-btn')[0];
-            const dislikeBtn = parentActions.querySelectorAll('.comment-reaction-btn')[1];
-            likeBtn.querySelector('.c-like-count').innerText = data.likes;
-            dislikeBtn.querySelector('.c-dislike-count').innerText = data.dislikes;
-            likeBtn.classList.toggle('active-like', data.userReaction === 'like');
-            dislikeBtn.classList.toggle('active-dislike', data.userReaction === 'dislike');
-        }
-    } catch (e) {}
+        if (!res.ok) throw new Error(data.error || 'Could not send reply');
+        input.value = '';
+        showToast("Reply sent");
+    } catch (err) {
+        showToast(err.message);
+    }
 }
 
-// ===== SHARED FOOTER NAVIGATION =====
-function renderFooter(activeTab) {
-    const footer = document.querySelector('footer');
-    if (!footer) return;
+async function viewUserStory(ownerEmail, fallbackCreatedAt = '', authorMeta = null) {
+    if (!ownerEmail) return;
+    const drawer = ensureStoryDrawer();
+    const stage = document.getElementById('nv-story-stage');
+    const nameEl = document.getElementById('nv-story-author-name');
+    const timeEl = document.getElementById('nv-story-time-ago');
+    const pfpEl = document.getElementById('nv-story-author-pfp');
+    const delBtn = document.getElementById('nv-story-delete-btn');
+    const replyBar = document.getElementById('nv-story-reply-bar');
+
+    const session = getSessionUser();
+    const isOwner = !!(session && session.email && session.email.toLowerCase() === ownerEmail.toLowerCase());
+    _activeStoryOwnerEmail = ownerEmail.toLowerCase();
+
+    const storySeed = (authorMeta && (authorMeta.username || authorMeta.email || authorMeta.display_name)) || ownerEmail;
+    nameEl.innerText = authorMeta ? getDisplayName(authorMeta, ownerEmail) : ownerEmail;
+    pfpEl.dataset.pfpFallbackStep = "0";
+    pfpEl.src = getAvatarSrc(authorMeta && authorMeta.pfp_url, storySeed);
+    pfpEl.onerror = () => applyAvatarFallback(pfpEl, storySeed);
+    timeEl.innerText = formatTimeAgo(fallbackCreatedAt);
+    delBtn.style.display = isOwner ? 'inline-flex' : 'none';
+    replyBar.style.display = isOwner ? 'none' : 'flex';
+    stage.innerHTML = '<div style="color:#aaa;font-size:13px;">Loading story...</div>';
+
+    requestAnimationFrame(() => drawer.classList.add('open'));
+
+    try {
+        const res = await fetch(`${WORKER_ORIGIN}/api/stories/get?email=${encodeURIComponent(ownerEmail.toLowerCase())}`);
+        const data = await res.json();
+        const story = data && data.story;
+        if (!res.ok || !story || !story.media_url) {
+            throw new Error(data.error || 'Story expired or not found');
+        }
+
+        timeEl.innerText = formatTimeAgo(story.created_at || fallbackCreatedAt);
+        if (isVideoMediaUrl(story.media_url)) {
+            stage.innerHTML = `<video class="nv-story-media-video" src="${escapeHtml(story.media_url)}" autoplay playsinline loop></video>`;
+            const vid = stage.querySelector('video');
+            if (vid) {
+                vid.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (vid.paused) {
+                        vid.play().catch(() => {});
+                    } else {
+                        vid.pause();
+                    }
+                });
+            }
+        } else {
+            stage.innerHTML = `<img class="nv-story-media-img" src="${escapeHtml(story.media_url)}" alt="Story">`;
+        }
+    } catch (err) {
+        showToast(err.message || 'Could not load story');
+        closeStoryDrawer();
+    }
+}
+
+async function uploadStoryFile(file) {
     const user = getSessionUser();
-    const isGuest = !user || user.guest;
-    const pfpSrc = getAvatarSrc(user && user.pfp_url, (user && (user.username || user.email)) || 'guest');
+    if (!user) return promptSignup('post stories');
+    if (!file) return;
 
-    const goFeed = () => { window.location.href = 'feed.html'; };
-    const goSearch = () => { window.location.href = 'search.html'; };
-    const goCreate = () => { isGuest ? promptSignup('create posts') : window.location.href = 'create.html'; };
-    const goInbox = () => { isGuest ? promptSignup('view messages and notifications') : window.location.href = 'inbox.html'; };
-    const goProfile = () => { isGuest ? promptSignup('view your profile') : window.location.href = 'profile.html'; };
+    const isVid = file.type.startsWith('video/');
+    const isImg = file.type.startsWith('image/');
+    if (!isVid && !isImg) {
+        showToast("Please choose a video or image for your story.");
+        return;
+    }
 
-    const navItems = [
-        { id: 'feed', label: 'Feed', onClick: goFeed, icon: `<svg class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>` },
-        { id: 'search', label: 'Search', onClick: goSearch, icon: `<svg class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>` },
-        { id: 'create', label: 'Create', onClick: goCreate, icon: `<svg class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>` },
-        { id: 'inbox', label: 'Inbox', onClick: goInbox, icon: `<svg class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>` },
-        { id: 'profile', label: 'Profile', onClick: goProfile, icon: `<img src="${escapeHtml(pfpSrc)}" data-avatar-seed="${escapeHtml((user && (user.username || user.email)) || 'guest')}" alt="Profile" class="footer-avatar">` }
-    ];
+    showToast("Uploading story...");
+    try {
+        const prepared = isImg ? await compressImage(file, 1080, 0.85) : await compressVideo(file);
+        const fd = new FormData();
+        fd.append('media', prepared);
 
-    footer.innerHTML = '';
-    navItems.forEach(item => {
-        const tab = document.createElement('div');
-        tab.className = `footer-tab ${activeTab === item.id ? 'active' : ''}`;
-        tab.innerHTML = `${item.icon}<span>${item.label}</span>`;
-        tab.addEventListener('click', item.onClick);
-        const fAvatar = tab.querySelector('.footer-avatar');
-        if (fAvatar) {
-            fAvatar.addEventListener('error', () => applyAvatarFallback(fAvatar, (user && (user.username || user.email)) || 'guest'));
+        const res = await fetch(`${WORKER_ORIGIN}/api/stories/create`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: fd
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to post story');
+
+        showToast("Story posted!");
+        if (typeof loadProfilePage === 'function') {
+            await loadProfilePage();
         }
-        footer.appendChild(tab);
-    });
+    } catch (err) {
+        showToast(err.message);
+    }
 }
+
+window.viewUserStory = viewUserStory;
+window.closeStoryDrawer = closeStoryDrawer;
+window.uploadStoryFile = uploadStoryFile;
+window.formatTimeAgo = formatTimeAgo;
