@@ -1,5 +1,12 @@
 const WORKER_ORIGIN = "https://icy-glitter-5cd3.socials-73a.workers.dev";
 
+function getFallbackSvgDataUri(seed = "nvaritia") {
+    const clean = String(seed || "nvaritia").trim();
+    const initial = (clean.replace(/^@/, "")[0] || "?").toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="#1f1f23"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="38" font-weight="700">${escapeHtml(initial)}</text></svg>`;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
 function getDefaultPfpUrl(seed = "") {
     const cleanSeed = String(seed || "nvaritia").trim();
     return `${WORKER_ORIGIN}/default-pfp.svg?h=${encodeURIComponent(cleanSeed)}`;
@@ -10,13 +17,29 @@ function getAvatarSrc(pfpUrl, seed = "") {
     if (pfpUrl === null || pfpUrl === undefined) return fallback;
     const s = String(pfpUrl).trim();
     if (!s || s.toLowerCase() === "null" || s.toLowerCase() === "undefined") return fallback;
-    if (/^https?:\/\//i.test(s)) return s;
+    if (/^https?:\/\//i.test(s) || /^data:image\//i.test(s)) return s;
     if (s.startsWith("/")) return `${WORKER_ORIGIN}${s}`;
     return `${WORKER_ORIGIN}/${s}`;
 }
 
+function applyAvatarFallback(imgEl, seed = "") {
+    if (!imgEl) return;
+    const step = Number(imgEl.dataset.pfpFallbackStep || "0");
+    if (step === 0) {
+        imgEl.dataset.pfpFallbackStep = "1";
+        imgEl.src = getDefaultPfpUrl(seed);
+    } else if (step === 1) {
+        imgEl.dataset.pfpFallbackStep = "2";
+        imgEl.src = getFallbackSvgDataUri(seed);
+    } else {
+        imgEl.onerror = null;
+    }
+}
+
 window.getDefaultPfpUrl = getDefaultPfpUrl;
 window.getAvatarSrc = getAvatarSrc;
+window.getFallbackSvgDataUri = getFallbackSvgDataUri;
+window.applyAvatarFallback = applyAvatarFallback;
 
 // Verified Badge SVG HTML helpers
 const VERIFIED_BADGE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-left:3px;color:#3b82f6;" title="Verified Account"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
@@ -973,7 +996,7 @@ function renderFriendsInShareModal(filterText = "") {
         row.className = 'share-friend-row';
         row.innerHTML = `
             <div class="share-friend-meta">
-                <img class="share-friend-avatar" src="${escapeHtml(friendAvatarSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(getDefaultPfpUrl(friendSeed))}';">
+                <img class="share-friend-avatar" src="${escapeHtml(friendAvatarSrc)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(friendSeed)}');">
                 <span class="share-friend-name">${escapeHtml(friendLabel)}${renderVerifiedBadge(friend.verified)}</span>
             </div>
             <button type="button" class="share-friend-send-btn">Send</button>
@@ -1337,7 +1360,7 @@ async function renderPosts(posts, container, options = {}) {
         const authorRowHtml = `
             <div class="post-header-line">
                 <div class="feed-avatar-container ${hasStoryClass}" ${avatarClickAttr} title="${hasStory ? 'View Story' : 'View Profile'}">
-                    <img class="post-avatar" src="${escapeHtml(authorPfp)}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(getDefaultPfpUrl(authorSeed))}';">
+                    <img class="post-avatar" src="${escapeHtml(authorPfp)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(authorSeed)}');">
                 </div>
                 <div style="flex-grow: 1;">
                     <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(authorDisplayName)}</a>${renderVerifiedBadge(authorVerified)}
@@ -1828,11 +1851,9 @@ function syncComposerUserAvatar() {
     if (!img) return;
     const user = getSessionUser();
     const seed = (user && (user.username || user.email || user.display_name)) || "nvaritia";
+    img.dataset.pfpFallbackStep = "0";
     img.src = getAvatarSrc(user && user.pfp_url, seed);
-    img.onerror = () => {
-        img.onerror = null;
-        img.src = getDefaultPfpUrl(seed);
-    };
+    img.onerror = () => applyAvatarFallback(img, seed);
 }
 
 function getFriendUsernamesSet() {
@@ -1903,7 +1924,7 @@ function renderFriendMentionDropdown() {
         const fAvatar = getAvatarSrc(f.pfp_url, fSeed);
         return `
             <div class="friend-mention-item ${idx === _mentionSelectedIdx ? 'active' : ''}" onmousedown="event.preventDefault()" onclick="selectFriendMention(${idx})">
-                <img class="friend-mention-avatar" src="${escapeHtml(fAvatar)}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(getDefaultPfpUrl(fSeed))}';">
+                <img class="friend-mention-avatar" src="${escapeHtml(fAvatar)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(fSeed)}');">
                 <span>${escapeHtml(getDisplayName(f, f.username))} <span style="opacity:0.65;font-size:11px;">@${escapeHtml(f.username)}</span>${renderVerifiedBadge(f.verified)}</span>
             </div>
         `;
@@ -2449,7 +2470,7 @@ async function loadComments() {
             return `
                 <div class="comment-item ${isReply ? 'reply' : ''}" id="comment-${c.id}">
                     <a href="${profileUrl}" class="comment-avatar-link" onclick="goToProfile('${profileUrl}', event)">
-                        <img class="comment-avatar" src="${escapeHtml(commentAvatarSrc)}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(getDefaultPfpUrl(commentSeed))}';">
+                        <img class="comment-avatar" src="${escapeHtml(commentAvatarSrc)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(commentSeed)}');">
                     </a>
                     <div class="comment-main-col">
                         <div class="comment-header-row">
@@ -2908,11 +2929,9 @@ async function viewUserStory(ownerEmail, fallbackCreatedAt = '', authorMeta = nu
 
     const storySeed = (authorMeta && (authorMeta.username || authorMeta.email || authorMeta.display_name)) || ownerEmail;
     nameEl.innerText = authorMeta ? getDisplayName(authorMeta, ownerEmail) : ownerEmail;
+    pfpEl.dataset.pfpFallbackStep = "0";
     pfpEl.src = getAvatarSrc(authorMeta && authorMeta.pfp_url, storySeed);
-    pfpEl.onerror = () => {
-        pfpEl.onerror = null;
-        pfpEl.src = getDefaultPfpUrl(storySeed);
-    };
+    pfpEl.onerror = () => applyAvatarFallback(pfpEl, storySeed);
     timeEl.innerText = formatTimeAgo(fallbackCreatedAt);
     delBtn.style.display = isOwner ? 'inline-flex' : 'none';
     replyBar.style.display = isOwner ? 'none' : 'flex';
