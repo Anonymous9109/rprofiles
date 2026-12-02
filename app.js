@@ -1,4 +1,4 @@
-const WORKER_ORIGIN = "[https://icy-glitter-5cd3.socials-73a.workers.dev](https://icy-glitter-5cd3.socials-73a.workers.dev)";
+const WORKER_ORIGIN = "https://icy-glitter-5cd3.socials-73a.workers.dev";
 const DEFAULT_PFP_PATH = "/default-pfp.svg";
 
 function computeHueFromSeed(seed = "nvaritia") {
