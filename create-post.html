@@ -914,7 +914,10 @@
                         if (attempt <= maxRetries) {
                             setTimeout(sendAttempt, 900 * attempt);
                         } else {
-                            reject(new Error('Failed to fetch: request blocked or connection reset by server/CORS. Check that /api/posts/create allows OPTIONS & POST with Authorization.'));
+                            reject(new Error(
+                                `Network/CORS error posting to ${url} (status: ${xhr.status || 0}). ` +
+                                `Check WORKER_ORIGIN, Bearer token, file size, and /api/posts/create OPTIONS/POST CORS headers.`
+                            ));
                         }
                     };
 
