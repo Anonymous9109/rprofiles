@@ -1,721 +1,517 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nvaritia - Profile</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-        body { background: #ffffff; color: #111; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; display: flex; flex-direction: column; min-height: 100vh; padding-top: 48px; padding-bottom: 54px; }
-        header, footer { background: #ffffff; border-color: #e5e5e5; position: fixed; left: 0; width: 100%; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
-        header { border-bottom: 1px solid #e5e5e5; height: 48px; top: 0; }
-        footer { border-top: 1px solid #e5e5e5; height: 50px; bottom: 0; justify-content: space-around; }
-        .brand { font-size: 18px; font-weight: bold; color: #111; text-decoration: none; }
-        .header-icon-btn { background: none; border: none; color: #111; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 4px; border-radius: 50%; text-decoration: none; transition: background 0.15s ease; }
-        .header-icon-btn:hover { background: #f4f4f5; }
-        .wrapper { width: 100%; max-width: 680px; margin: 0 auto; padding: 16px; flex-grow: 1; }
-        .footer-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; text-decoration: none; font-size: 10px; font-weight: 600; gap: 2px; background: none; border: none; cursor: pointer; }
-        .footer-tab.active { color: #000; }
-        .footer-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-        .footer-icon.icon-filled { fill: currentColor; stroke: none; }
-        .footer-tab.active .footer-icon { stroke: #000; }
-        .footer-tab.active .footer-icon.icon-filled { fill: #000; stroke: none; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nvaritia • Profile</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-        /* PFP on the right, big name + badge on the left, smaller @username below */
-        .profile-header-card {
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            background: #fff;
-            border: 1px solid #e5e5e5;
-            border-radius: 10px;
-            padding: 16px;
-            margin-bottom: 12px;
-        }
-        .profile-info-left {
-            flex: 1 1 auto;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-        }
-        .profile-name-row {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            max-width: 100%;
-        }
-        .profile-display-name {
-            font-size: 22px;
-            font-weight: 800;
-            line-height: 1.2;
-            color: #111;
-            word-break: break-word;
-        }
-        .profile-username-sub {
-            font-size: 13px;
-            font-weight: 500;
-            color: #666;
-            margin-top: 3px;
-            word-break: break-all;
-        }
-        .profile-bio-text {
-            font-size: 13px;
-            line-height: 1.45;
-            margin-top: 8px;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-        .profile-stats-row {
-            display: flex;
-            gap: 14px;
-            margin-top: 10px;
-            font-size: 12px;
-            font-weight: 600;
-            color: #444;
-        }
-        .stat-link {
-            cursor: pointer;
-            text-decoration: none;
-            color: inherit;
-        }
-        .stat-link:hover {
-            text-decoration: underline;
-        }
-        .profile-actions-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 12px;
-        }
+    :root {
+      --bg-primary: #000000;
+      --bg-surface: #0b0b0c;
+      --bg-elevated: #141416;
+      --border-subtle: #242428;
+      --text-primary: #ffffff;
+      --text-secondary: #a1a1aa;
+    }
 
-        .pfp-container { position: relative; width: 86px; height: 86px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-        .story-ring-wrapper { position: relative; width: 82px; height: 82px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-        .story-ring-wrapper.has-story { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af, #515bd4, #22c55e, #facc15, #f58529); background-size: 240% 240%; animation: nvRainbowSpin 5s ease infinite; padding: 3px; }
-        .profile-pfp-img { width: 100%; height: 100%; border-radius: 50%; border: 2px solid #e5e5e5; object-fit: cover; display: block; background: #262626; }
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
 
-        .section-title { font-size: 14px; font-weight: 700; padding: 10px 0; border-bottom: 1px solid #e5e5e5; margin-bottom: 8px; }
-        .post-box { border-top: 1px solid #e5e5e5; padding: 12px 0; }
-        .post-header-line { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-        .post-avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #262626; }
-        .post-meta { font-weight: 600; color: #111; text-decoration: none; }
-        .post-meta:hover { text-decoration: underline; }
-        .post-timestamp { color: #666; font-size: 10px; }
-        .post-text { font-size: 13px; margin: 6px 0 8px; white-space: pre-wrap; word-break: break-word; }
-        .post-media { max-width: 100%; max-height: 400px; border-radius: 6px; border: 1px solid #e5e5e5; margin-bottom: 6px; display: block; }
-        .nv-video-el { background: #000; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 58px;
+      background: rgba(0, 0, 0, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+    }
 
-        .post-actions { display: flex; justify-content: space-between; margin-top: 8px; align-items: center; font-size: 12px; }
-        .reaction-group { display: flex; gap: 10px; align-items: center; }
-        .reaction-btn { background: #ffffff; border: 1px solid #cccccc; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; color: #111111; user-select: none; }
-        .reaction-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-        .reaction-btn.active-like { background: #000000; color: #ffffff; border-color: #000000; }
-        .reaction-btn.active-like .reaction-icon { fill: #ffffff; stroke: #ffffff; }
-        .reaction-btn.active-dislike { background: #ef4444; color: #ffffff; border-color: #ef4444; }
-        .reaction-btn.active-dislike .reaction-icon { fill: #ffffff; stroke: #ffffff; }
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
 
-        .safety-actions { display: flex; gap: 8px; align-items: center; }
-        .safety-btn { background: none; border: none; color: #777; cursor: pointer; font-size: 11px; font-weight: 600; padding: 2px 4px; user-select: none; }
-        .safety-btn:hover { color: #ef4444; text-decoration: underline; }
-        .delete-btn { color: #ef4444; cursor: pointer; font-size: 11px; font-weight: 600; user-select: none; }
+    .ghost-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 9999px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
-        .btn-app { background: #000; border: 1px solid #000; border-radius: 6px; color: #fff; font-weight: 600; padding: 7px 14px; cursor: pointer; font-size: 12px; }
-        .btn-app-secondary { background: #fff; border: 1px solid #ccc; border-radius: 6px; color: #111; font-weight: 600; padding: 7px 14px; cursor: pointer; font-size: 12px; }
+    .profile-shell {
+      max-width: 600px;
+      margin: 0 auto;
+    }
 
-        #app-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-20px); background: #111; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.25s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-        #app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .profile-header {
+      padding: 20px 16px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
 
-        .modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 2500; padding: 16px; }
-        .modal-window { width: 100%; max-width: 420px; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
-        .modal-header { padding: 12px 14px; font-weight: 700; background: #f5f5f5; border-bottom: 1px solid #e5e5e5; display: flex; justify-content: space-between; align-items: center; }
-        .modal-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 75vh; overflow-y: auto; }
-        .modal-body label { font-size: 12px; font-weight: 600; color: #444; }
-        .modal-body input, .modal-body textarea { width: 100%; padding: 9px 11px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
-        .follow-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border-bottom: 1px solid #eee; }
-        .follow-list-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #262626; }
+    .profile-top-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
 
-        /* Friendship Status Bar */
-        .friendship-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
-        .friendship-bar-text { font-size: 13px; font-weight: 600; color: #111; }
-        .friendship-view-btn { background: #000; color: #fff; border: 1px solid #000; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; user-select: none; }
-        .friendship-view-btn:active { transform: scale(0.97); }
+    .profile-avatar {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #18181b;
+      border: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
 
-        /* Friendship Slide-In Drawer from Right */
-        .friendship-drawer { position: fixed; top: 0; right: -100%; width: 100%; height: 100vh; height: 100dvh; background: #fff; z-index: 2600; transition: right 0.3s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; overflow-y: auto; }
-        .friendship-drawer.open { right: 0; }
-        .friendship-drawer-header { height: 52px; padding: 0 16px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 16px; flex-shrink: 0; background: #fff; position: sticky; top: 0; z-index: 5; }
-        .friendship-back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; color: inherit; border-radius: 50%; }
-        .friendship-drawer-body { width: 100%; max-width: 520px; margin: 0 auto; padding: 28px 20px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; flex-grow: 1; }
+    .profile-stats {
+      display: flex;
+      gap: 24px;
+    }
 
-        /* Diagonal Overlapping PFPs meeting at '&' */
-        .friendship-pfp-duo { position: relative; width: 224px; height: 204px; margin: 4px auto 18px; }
-        .friendship-pfp-large { position: absolute; width: 122px; height: 122px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.14); background: #262626; }
-        .friendship-pfp-left { top: 0; left: 4px; z-index: 1; }
-        .friendship-pfp-right { bottom: 0; right: 4px; z-index: 2; }
-        .friendship-amp-badge { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: #000; color: #fff; border: 3px solid #fff; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 3; box-shadow: 0 4px 14px rgba(0,0,0,0.22); user-select: none; }
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+    }
 
-        .friendship-since-heading { font-size: 15px; font-weight: 700; color: #111; margin-bottom: 22px; }
-        .friendship-stats-stack { width: 100%; display: flex; flex-direction: column; gap: 12px; }
-        .friendship-stat-card { width: 100%; border: 1px solid #e5e5e5; background: #fafafa; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0; transform: translateY(10px); transition: opacity 0.35s ease, transform 0.35s ease; }
-        .friendship-stat-card.visible { opacity: 1; transform: translateY(0); }
-        .friendship-stat-number { font-size: 26px; font-weight: 800; color: #111; line-height: 1.15; letter-spacing: -0.02em; }
-        .friendship-stat-label { font-size: 12px; font-weight: 600; color: #666; }
+    .stat-num {
+      font-size: 16px;
+      font-weight: 700;
+    }
 
-        html.dark .profile-header-card { background: #181818; border-color: #2a2a2a; }
-        html.dark .profile-display-name { color: #fff; }
-        html.dark .profile-username-sub { color: #9ca3af; }
-        html.dark .profile-stats-row { color: #ccc; }
-        html.dark .header-icon-btn { color: #fff; }
-        html.dark .header-icon-btn:hover { background: #262626; }
-        html.dark .friendship-bar { background: #1c1c1c; border-color: #2a2a2a; }
-        html.dark .friendship-bar-text { color: #eee; }
-        html.dark .friendship-view-btn { background: #fff; color: #000; border-color: #fff; }
-        html.dark .friendship-drawer, html.dark .friendship-drawer-header { background: #121212; border-color: #2a2a2a; color: #eee; }
-        html.dark .friendship-pfp-large { border-color: #121212; background: #1c1c1c; }
-        html.dark .friendship-amp-badge { background: #fff; color: #000; border-color: #121212; }
-        html.dark .friendship-since-heading { color: #eee; }
-        html.dark .friendship-stat-card { background: #1c1c1c; border-color: #2a2a2a; }
-        html.dark .friendship-stat-number { color: #fff; }
-        html.dark .friendship-stat-label { color: #a1a1aa; }
-    </style>
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .profile-name {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .profile-handle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .profile-bio {
+      font-size: 13.5px;
+      color: #e4e4e7;
+      line-height: 1.45;
+      margin-top: 8px;
+      white-space: pre-wrap;
+    }
+
+    .profile-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: #ffffff;
+      color: #000000;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .posts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      padding-top: 2px;
+    }
+
+    .grid-tile {
+      aspect-ratio: 1 / 1;
+      background: var(--bg-surface);
+      overflow: hidden;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .grid-tile img,
+    .grid-tile video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .grid-text-tile {
+      width: 100%;
+      height: 100%;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 12px;
+      color: #e4e4e7;
+      background: var(--bg-elevated);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .field-group {
+      margin-top: 12px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .field-input,
+    .field-textarea {
+      width: 100%;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 62px;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      z-index: 50;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10px;
+      cursor: pointer;
+      padding: 6px 14px;
+    }
+
+    .nav-btn.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+  </style>
 </head>
 <body>
-    <div id="app-toast"></div>
+  <header class="topbar">
+    <span class="topbar-title" id="topUsername">Profile</span>
+    <button class="ghost-btn" id="logoutBtn" style="display: none;">Sign out</button>
+  </header>
 
-    <header>
-        <a href="feed.html" class="brand">Nvaritia</a>
-        <div id="header-right-actions"></div>
-    </header>
-
-    <div class="wrapper">
-        <div id="profile-card" class="profile-header-card">
-            <div class="profile-info-left">
-                <div class="profile-name-row">
-                    <span id="profile-display-name" class="profile-display-name">Loading...</span>
-                    <span id="profile-verified-badge"></span>
-                </div>
-                <div id="profile-username-sub" class="profile-username-sub"></div>
-                <div id="profile-bio" class="profile-bio-text"></div>
-                <div id="profile-stats" class="profile-stats-row"></div>
-                <div id="profile-actions" class="profile-actions-row"></div>
-            </div>
-            <div class="pfp-container">
-                <div id="story-ring" class="story-ring-wrapper">
-                    <img id="profile-pfp" class="profile-pfp-img" src="" alt="Profile picture">
-                </div>
-                <input type="file" id="story-file-input" accept="video/*,image/*" style="display:none;" onchange="handleStoryFileChosen(this)">
-                <button type="button" id="story-plus-btn" class="story-plus-btn" title="Post Story" aria-label="Post Story" style="display:none;" onclick="event.stopPropagation(); triggerStoryPicker()">+</button>
-            </div>
+  <main class="profile-shell">
+    <section class="profile-header">
+      <div class="profile-top-row">
+        <img id="profileAvatar" class="profile-avatar" alt="Profile picture" />
+        <div class="profile-stats">
+          <div class="stat-box">
+            <span class="stat-num" id="postsCountStat">0</span>
+            <span class="stat-label">Posts</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num" id="friendsCountStat">0</span>
+            <span class="stat-label">Friends</span>
+          </div>
         </div>
+      </div>
 
-        <div id="friendship-bar" class="friendship-bar"></div>
+      <div class="profile-name" id="profileFullName"></div>
+      <div class="profile-handle" id="profileHandle"></div>
+      <div class="profile-bio" id="profileBio"></div>
 
-        <div class="section-title">Posts</div>
-        <div id="profile-posts"><p style="color:#666;padding:12px;">Loading posts...</p></div>
-    </div>
+      <div class="profile-actions" id="profileActions"></div>
+    </section>
 
-    <!-- Friendship Slide-In Drawer -->
-    <div id="friendship-drawer" class="friendship-drawer">
-        <div class="friendship-drawer-header">
-            <button type="button" class="friendship-back-btn" onclick="closeFriendshipDrawer()" aria-label="Back">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-            </button>
-            <span>Friendship</span>
+    <section class="posts-grid" id="userPostsGrid"></section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn" onclick="window.location.href='feed.html'">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+      </svg>
+      <span>Feed</span>
+    </button>
+    <button class="nav-btn" onclick="window.location.href='create-post.html'">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+        <line x1="12" y1="8" x2="12" y2="16"></line>
+        <line x1="8" y1="12" x2="16" y2="12"></line>
+      </svg>
+      <span>Post</span>
+    </button>
+    <button class="nav-btn" onclick="window.location.href='messages.html'">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+      </svg>
+      <span>Chats</span>
+    </button>
+    <button class="nav-btn active" onclick="window.location.href='profile.html'">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+      <span>Profile</span>
+    </button>
+  </nav>
+
+  <!-- Edit Profile Modal -->
+  <div class="modal-backdrop" id="editProfileModal">
+    <div class="modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <strong style="font-size: 15px;">Edit Profile</strong>
+        <button class="ghost-btn" id="closeEditModalBtn">Close</button>
+      </div>
+      <form id="editProfileForm">
+        <div class="field-group">
+          <label class="field-label">Profile Photo</label>
+          <input type="file" id="pfpFileInput" accept="image/*" class="field-input" />
         </div>
-        <div class="friendship-drawer-body" id="friendship-drawer-body"></div>
+        <div class="field-group">
+          <label class="field-label">Display Name</label>
+          <input type="text" id="editFullNameInput" class="field-input" maxlength="80" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Bio</label>
+          <textarea id="editBioInput" class="field-textarea" rows="3" maxlength="240"></textarea>
+        </div>
+        <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="submit" class="btn-primary" id="saveProfileBtn">Save Changes</button>
+        </div>
+      </form>
     </div>
+  </div>
 
-    <!-- Edit Profile Modal -->
-    <div id="edit-profile-modal" class="modal">
-        <div class="modal-window">
-            <div class="modal-header">
-                <span>Edit Profile</span>
-                <span style="cursor:pointer;" onclick="closeEditModal()">✕</span>
+  <script src="app.js"></script>
+  <script>
+    let currentUser = null;
+    let viewedUser = null;
+
+    function resolvePfp(url, seed = "") {
+      return getAvatarSrc(url, seed);
+    }
+
+    function applyPfpFallback(imgEl, seed = "") {
+      if (!imgEl) return;
+      imgEl.onerror = () => applyAvatarFallback(imgEl, seed);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function loadProfilePage() {
+      currentUser = await requireAuth("index.html");
+      const params = new URLSearchParams(window.location.search);
+      const requestedUser = params.get("u");
+
+      if (requestedUser && requestedUser !== currentUser.username && String(requestedUser) !== String(currentUser.id)) {
+        viewedUser = (await getUserProfile(requestedUser)) || { username: requestedUser, full_name: requestedUser };
+      } else {
+        viewedUser = (await getUserProfile(currentUser.id)) || currentUser;
+      }
+
+      const isSelf = String(viewedUser.id || viewedUser.username) === String(currentUser.id || currentUser.username) ||
+        (viewedUser.username && currentUser.username && viewedUser.username.toLowerCase() === currentUser.username.toLowerCase());
+
+      const seed = viewedUser.username || viewedUser.email || viewedUser.id || "user";
+      const avatarEl = document.getElementById("profileAvatar");
+      avatarEl.dataset.avatarSeed = seed;
+      avatarEl.src = resolvePfp(viewedUser.pfp_url, seed);
+      applyPfpFallback(avatarEl, seed);
+
+      document.getElementById("topUsername").textContent = viewedUser.username || "Profile";
+      document.getElementById("profileFullName").textContent = viewedUser.full_name || viewedUser.username || "User";
+      document.getElementById("profileHandle").textContent = viewedUser.username ? `@${viewedUser.username}` : "";
+      document.getElementById("profileBio").textContent = viewedUser.bio || "";
+
+      const logoutBtn = document.getElementById("logoutBtn");
+      const actionsEl = document.getElementById("profileActions");
+
+      if (isSelf) {
+        logoutBtn.style.display = "inline-block";
+        actionsEl.innerHTML = `<button class="btn-secondary" id="openEditProfileBtn">Edit Profile</button>`;
+        document.getElementById("openEditProfileBtn").addEventListener("click", () => {
+          document.getElementById("editFullNameInput").value = viewedUser.full_name || "";
+          document.getElementById("editBioInput").value = viewedUser.bio || "";
+          document.getElementById("editProfileModal").classList.add("open");
+        });
+      } else {
+        logoutBtn.style.display = "none";
+        actionsEl.innerHTML = `
+          <button class="btn-primary" id="messageUserBtn">Message</button>
+          <button class="btn-secondary" id="addFriendProfileBtn">Add Friend</button>
+        `;
+        document.getElementById("messageUserBtn").addEventListener("click", () => {
+          const target = viewedUser.username || viewedUser.id;
+          window.location.href = `messages.html?u=${encodeURIComponent(target)}`;
+        });
+        document.getElementById("addFriendProfileBtn").addEventListener("click", async (e) => {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          try {
+            await sendFriendRequest(viewedUser.id || viewedUser.username);
+            btn.textContent = "Requested";
+          } catch (_) {
+            btn.disabled = false;
+          }
+        });
+      }
+
+      const [posts, friendData] = await Promise.all([
+        fetchUserPosts(viewedUser.id || viewedUser.username),
+        isSelf ? fetchFriendsAndRequests() : Promise.resolve({ friends: [] })
+      ]);
+
+      document.getElementById("postsCountStat").textContent = String(posts.length);
+      document.getElementById("friendsCountStat").textContent = String(
+        typeof viewedUser.friends_count === "number" ? viewedUser.friends_count : (friendData.friends || []).length
+      );
+
+      const grid = document.getElementById("userPostsGrid");
+      if (!posts.length) {
+        grid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 48px 16px; color: var(--text-secondary); font-size: 13.5px;">No posts yet.</div>`;
+        return;
+      }
+
+      grid.innerHTML = posts.map(p => {
+        const isVideo = p.media_type === "video" || /\.(mp4|webm|mov)(\?|$)/i.test(p.media_url || "");
+        if (p.media_url) {
+          return `
+            <div class="grid-tile">
+              ${isVideo
+                ? `<video src="${escapeHtml(p.media_url)}" muted playsinline preload="metadata"></video>`
+                : `<img src="${escapeHtml(p.media_url)}" alt="Post" loading="lazy" />`
+              }
             </div>
-            <form id="edit-profile-form" class="modal-body" onsubmit="saveProfileEdit(event)">
-                <div>
-                    <label for="edit-display-name">Name</label>
-                    <input type="text" id="edit-display-name" maxlength="50" required>
-                </div>
-                <div>
-                    <label for="edit-username">Username</label>
-                    <input type="text" id="edit-username" autocapitalize="none" required>
-                </div>
-                <div>
-                    <label for="edit-bio">Bio</label>
-                    <textarea id="edit-bio" rows="3" maxlength="250"></textarea>
-                </div>
-                <div>
-                    <label for="edit-pfp-file">Profile Picture</label>
-                    <input type="file" id="edit-pfp-file" accept="image/*">
-                </div>
-                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
-                    <button type="button" class="btn-app-secondary" onclick="closeEditModal()">Cancel</button>
-                    <button type="submit" class="btn-app" id="save-profile-btn">Save</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Followers / Following Modal -->
-    <div id="follow-list-modal" class="modal">
-        <div class="modal-window">
-            <div class="modal-header">
-                <span id="follow-list-title">Users</span>
-                <span style="cursor:pointer;" onclick="closeFollowListModal()">✕</span>
-            </div>
-            <div id="follow-list-body" class="modal-body"></div>
-        </div>
-    </div>
-
-    <footer>
-        <a href="feed.html" class="footer-tab">
-            <svg class="footer-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-            Home
-        </a>
-        <a href="feed.html" class="footer-tab">
-            <svg class="footer-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            Search
-        </a>
-        <a href="create-post.html" class="footer-tab">
-            <svg class="footer-icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            Post
-        </a>
-        <a href="messages.html" class="footer-tab">
-            <svg class="footer-icon icon-filled" viewBox="0 0 122.56 122.88"><path d="M112.27,10.31l-99,38.07,30,14.37L89.21,33.18,60.44,80.53l14,29.06,37.81-99.28ZM2.42,44.49,117.16.37a3.73,3.73,0,0,1,3-.12,3.78,3.78,0,0,1,2.19,4.87L78.4,120.45a3.78,3.78,0,0,1-6.92.3l-22.67-47L2.14,51.39a3.76,3.76,0,0,1,.28-6.9Z"/></svg>
-            Messages
-        </a>
-        <a href="profile.html" class="footer-tab active">
-            <svg class="footer-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            Profile
-        </a>
-    </footer>
-
-    <script src="app.js?v=6"></script>
-    <script src="video-player.js?v=3"></script>
-    <script>
-        const sessionUser = requireAuth(true);
-        const DEFAULT_PFP = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-            `<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86" viewBox="0 0 86 86"><rect width="86" height="86" fill="#262626"/><circle cx="43" cy="33" r="14" fill="#737373"/><path d="M18 74c0-13.8 11.2-25 25-25s25 11.2 25 25" fill="#737373"/></svg>`
-        );
-        let profileData = null;
-        let activeFriendsSince = null;
-
-        function resolvePfp(url) {
-            const s = String(url || "").trim();
-            return s ? s : DEFAULT_PFP;
+          `;
         }
+        return `<div class="grid-tile"><div class="grid-text-tile">${escapeHtml(p.caption || "")}</div></div>`;
+      }).join("");
+    }
 
-        function applyPfpFallback(imgEl, fallbackSrc = DEFAULT_PFP) {
-            if (!imgEl) return;
-            imgEl.onerror = () => {
-                imgEl.onerror = null;
-                imgEl.src = fallbackSrc;
-            };
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("logoutBtn").addEventListener("click", logoutUser);
+      document.getElementById("closeEditModalBtn").addEventListener("click", () => {
+        document.getElementById("editProfileModal").classList.remove("open");
+      });
+
+      document.getElementById("editProfileForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const saveBtn = document.getElementById("saveProfileBtn");
+        saveBtn.disabled = true;
+
+        try {
+          const updates = {
+            full_name: document.getElementById("editFullNameInput").value.trim(),
+            bio: document.getElementById("editBioInput").value.trim()
+          };
+
+          const fileInput = document.getElementById("pfpFileInput");
+          const file = fileInput.files && fileInput.files[0];
+          if (file) {
+            showToast("Uploading profile picture...");
+            updates.pfp_url = await uploadMediaToR2(file, "avatars");
+          }
+
+          await updateUserProfile(updates);
+          document.getElementById("editProfileModal").classList.remove("open");
+          fileInput.value = "";
+          showToast("Profile updated.");
+          await loadProfilePage();
+        } finally {
+          saveBtn.disabled = false;
         }
+      });
 
-        function getTargetIdentifier() {
-            const params = new URLSearchParams(window.location.search);
-            const paramUser = params.get('user');
-            if (paramUser) return paramUser.trim();
-            if (sessionUser && sessionUser.email) return sessionUser.email;
-            return '';
-        }
-
-        function triggerStoryPicker() {
-            if (!sessionUser || !sessionUser.email) return promptSignup('post stories');
-            const inp = document.getElementById('story-file-input');
-            if (inp) inp.click();
-        }
-
-        async function handleStoryFileChosen(input) {
-            const file = input && input.files && input.files[0];
-            if (input) input.value = '';
-            if (!file) return;
-            await uploadStoryFile(file);
-        }
-
-        function formatFriendshipDate(isoStr) {
-            if (!isoStr) return 'Recently';
-            let s = String(isoStr).trim();
-            if (!/[zZ]$|[+-]\d\d:?\d\d$/.test(s)) s = s.replace(' ', 'T') + 'Z';
-            const d = new Date(s);
-            if (isNaN(d.getTime())) return 'Recently';
-            return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-        }
-
-        function formatFriendshipDuration(isoStr) {
-            if (!isoStr) return '0 days';
-            let s = String(isoStr).trim();
-            if (!/[zZ]$|[+-]\d\d:?\d\d$/.test(s)) s = s.replace(' ', 'T') + 'Z';
-            const start = Date.parse(s);
-            if (isNaN(start)) return '0 days';
-            const diffMs = Math.max(0, Date.now() - start);
-            const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-            if (totalDays < 1) {
-                const hours = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60)));
-                return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-            }
-            const years = Math.floor(totalDays / 365);
-            const remAfterYears = totalDays % 365;
-            const months = Math.floor(remAfterYears / 30);
-            const days = remAfterYears % 30;
-            const parts = [];
-            if (years) parts.push(`${years} ${years === 1 ? 'year' : 'years'}`);
-            if (months) parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
-            if (days || !parts.length) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
-            return parts.slice(0, 2).join(', ');
-        }
-
-        function animateCountUp(el, target, duration = 900) {
-            if (!el) return;
-            const endVal = Math.max(0, Number(target) || 0);
-            if (endVal === 0) {
-                el.innerText = '0';
-                return;
-            }
-            const startTime = performance.now();
-            function tick(now) {
-                const progress = Math.min(1, (now - startTime) / duration);
-                const eased = 1 - Math.pow(1 - progress, 3);
-                el.innerText = Math.round(eased * endVal).toLocaleString();
-                if (progress < 1) requestAnimationFrame(tick);
-            }
-            requestAnimationFrame(tick);
-        }
-
-        function renderFriendshipBar(status, friendsSince = null) {
-            const fBar = document.getElementById('friendship-bar');
-            if (!fBar) return;
-            if (status === 'friends') {
-                activeFriendsSince = friendsSince || new Date().toISOString();
-                fBar.innerHTML = `
-                    <span class="friendship-bar-text">Friends since ${escapeHtml(formatFriendshipDate(activeFriendsSince))}</span>
-                    <button type="button" class="friendship-view-btn" onclick="openFriendshipDrawer()">
-                        <span>View</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                    </button>
-                `;
-                fBar.style.display = 'flex';
-            } else {
-                activeFriendsSince = null;
-                fBar.style.display = 'none';
-                fBar.innerHTML = '';
-            }
-        }
-
-        async function openFriendshipDrawer() {
-            const targetUser = profileData && profileData.user;
-            if (!targetUser || !sessionUser || !sessionUser.email) return;
-
-            const drawer = document.getElementById('friendship-drawer');
-            const body = document.getElementById('friendship-drawer-body');
-            if (!drawer || !body) return;
-
-            const myPfp = resolvePfp(sessionUser.pfp_url);
-            const friendPfp = resolvePfp(targetUser.pfp_url);
-            const initialDateLabel = formatFriendshipDate(activeFriendsSince);
-
-            body.innerHTML = `
-                <div class="friendship-pfp-duo">
-                    <img class="friendship-pfp-large friendship-pfp-left" src="${escapeHtml(myPfp)}" alt="Your profile picture">
-                    <div class="friendship-amp-badge">&amp;</div>
-                    <img class="friendship-pfp-large friendship-pfp-right" src="${escapeHtml(friendPfp)}" alt="Friend profile picture">
-                </div>
-                <div class="friendship-since-heading" id="fs-since-label">Friends since ${escapeHtml(initialDateLabel)}</div>
-                <div class="friendship-stats-stack">
-                    <div class="friendship-stat-card" id="fs-card-messages">
-                        <div class="friendship-stat-number" id="fs-messages-count">0</div>
-                        <div class="friendship-stat-label">Messages exchanged</div>
-                    </div>
-                    <div class="friendship-stat-card" id="fs-card-posts">
-                        <div class="friendship-stat-number" id="fs-posts-count">0</div>
-                        <div class="friendship-stat-label">Posts shared in chat</div>
-                    </div>
-                    <div class="friendship-stat-card" id="fs-card-duration">
-                        <div class="friendship-stat-number" id="fs-duration-text" style="font-size: 20px;">${escapeHtml(formatFriendshipDuration(activeFriendsSince))}</div>
-                        <div class="friendship-stat-label">Friendship duration</div>
-                    </div>
-                </div>
-            `;
-
-            body.querySelectorAll('img.friendship-pfp-large').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
-
-            requestAnimationFrame(() => drawer.classList.add('open'));
-
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/friends/friendship-details?target=${encodeURIComponent(targetUser.email)}`, {
-                    headers: authHeaders()
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to load friendship details');
-
-                const sinceIso = data.friendsSince || activeFriendsSince;
-                activeFriendsSince = sinceIso;
-
-                const sinceEl = document.getElementById('fs-since-label');
-                const durEl = document.getElementById('fs-duration-text');
-                if (sinceEl) sinceEl.innerText = `Friends since ${formatFriendshipDate(sinceIso)}`;
-                if (durEl) durEl.innerText = formatFriendshipDuration(sinceIso);
-
-                const c1 = document.getElementById('fs-card-messages');
-                const c2 = document.getElementById('fs-card-posts');
-                const c3 = document.getElementById('fs-card-duration');
-
-                setTimeout(() => {
-                    if (c1) c1.classList.add('visible');
-                    animateCountUp(document.getElementById('fs-messages-count'), data.messagesCount || 0, 900);
-                }, 80);
-
-                setTimeout(() => {
-                    if (c2) c2.classList.add('visible');
-                    animateCountUp(document.getElementById('fs-posts-count'), data.sharedPostsCount || 0, 900);
-                }, 220);
-
-                setTimeout(() => {
-                    if (c3) c3.classList.add('visible');
-                }, 360);
-            } catch (err) {
-                ['fs-card-messages', 'fs-card-posts', 'fs-card-duration'].forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) el.classList.add('visible');
-                });
-                showToast(err.message);
-            }
-        }
-
-        function closeFriendshipDrawer() {
-            const drawer = document.getElementById('friendship-drawer');
-            if (drawer) drawer.classList.remove('open');
-        }
-
-        function openEditModal() {
-            if (!profileData || !profileData.user) return;
-            document.getElementById('edit-display-name').value = getDisplayName(profileData.user, profileData.user.username);
-            document.getElementById('edit-username').value = profileData.user.username || '';
-            document.getElementById('edit-bio').value = profileData.user.bio || '';
-            document.getElementById('edit-pfp-file').value = '';
-            document.getElementById('edit-profile-modal').style.display = 'flex';
-        }
-
-        function closeEditModal() {
-            document.getElementById('edit-profile-modal').style.display = 'none';
-        }
-
-        async function saveProfileEdit(e) {
-            e.preventDefault();
-            const btn = document.getElementById('save-profile-btn');
-            btn.disabled = true;
-            btn.innerText = 'Saving...';
-
-            try {
-                const fd = new FormData();
-                fd.append('displayName', document.getElementById('edit-display-name').value.trim());
-                fd.append('username', document.getElementById('edit-username').value.trim());
-                fd.append('bio', document.getElementById('edit-bio').value.trim());
-                const pfpInput = document.getElementById('edit-pfp-file');
-                if (pfpInput && pfpInput.files && pfpInput.files[0]) {
-                    const compressed = await compressImage(pfpInput.files[0], 512, 0.85);
-                    fd.append('pfp', compressed);
-                }
-
-                const res = await fetch(`${WORKER_ORIGIN}/api/profile/update`, {
-                    method: 'POST',
-                    headers: authHeaders(),
-                    body: fd
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to update profile');
-
-                if (data.user) {
-                    setSessionUser({ ...(sessionUser || {}), ...data.user }, data.token);
-                }
-                closeEditModal();
-                showToast('Profile updated');
-                await loadProfilePage();
-            } catch (err) {
-                showToast(err.message);
-            } finally {
-                btn.disabled = false;
-                btn.innerText = 'Save';
-            }
-        }
-
-        async function toggleFollowUser(targetEmail, currentlyFollowing) {
-            if (!sessionUser || !sessionUser.email) return promptSignup('follow users');
-            const endpoint = currentlyFollowing ? '/api/users/unfollow' : '/api/users/follow';
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}${endpoint}`, {
-                    method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ targetEmail })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to update follow status');
-                await loadProfilePage();
-            } catch (err) {
-                showToast(err.message);
-            }
-        }
-
-        async function sendFriendReq(addresseeEmail) {
-            if (!sessionUser || !sessionUser.email) return promptSignup('add friends');
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/friends/request`, {
-                    method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ addresseeEmail })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to send request');
-                showToast(data.status === 'friends' ? 'You are now friends' : 'Friend request sent');
-                await loadProfilePage();
-            } catch (err) {
-                showToast(err.message);
-            }
-        }
-
-        async function openFollowListModal(title, emailList) {
-            const modal = document.getElementById('follow-list-modal');
-            const body = document.getElementById('follow-list-body');
-            document.getElementById('follow-list-title').innerText = title;
-            body.innerHTML = '<div style="text-align:center;padding:12px;color:#666;">Loading...</div>';
-            modal.style.display = 'flex';
-
-            if (!Array.isArray(emailList) || !emailList.length) {
-                body.innerHTML = `<p style="text-align:center;color:#666;padding:12px;">No ${title.toLowerCase()} yet.</p>`;
-                return;
-            }
-
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/users/list?emails=${encodeURIComponent(emailList.join(','))}`);
-                const data = await res.json();
-                const users = data.users || [];
-                body.innerHTML = users.map(u => {
-                    const name = getDisplayName(u, u.username);
-                    const url = `profile.html?user=${encodeURIComponent(u.username)}`;
-                    return `
-                        <div class="follow-list-row" style="cursor:pointer;" onclick="window.location.href='${url}'">
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <img class="follow-list-avatar" src="${escapeHtml(resolvePfp(u.pfp_url))}" alt="">
-                                <div>
-                                    <div style="font-weight:700;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div>
-                                    <div style="color:#666;font-size:11px;">@${escapeHtml(u.username)}</div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }).join('') || `<p style="text-align:center;color:#666;padding:12px;">No ${title.toLowerCase()} yet.</p>`;
-                body.querySelectorAll('img.follow-list-avatar').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
-            } catch (err) {
-                body.innerHTML = `<p style="text-align:center;color:#ef4444;padding:12px;">Failed to load list.</p>`;
-            }
-        }
-
-        function closeFollowListModal() {
-            document.getElementById('follow-list-modal').style.display = 'none';
-        }
-
-        async function loadProfilePage() {
-            renderFriendshipBar('none');
-            const targetId = getTargetIdentifier();
-            const pfpEl = document.getElementById('profile-pfp');
-            applyPfpFallback(pfpEl, DEFAULT_PFP);
-
-            if (!targetId) {
-                document.getElementById('profile-display-name').innerText = 'Guest';
-                pfpEl.src = DEFAULT_PFP;
-                document.getElementById('profile-posts').innerHTML = '<p style="color:#666;padding:12px;">Sign in to view your profile.</p>';
-                return;
-            }
-
-            const viewerParam = sessionUser && sessionUser.email ? `?viewer=${encodeURIComponent(sessionUser.email)}` : '';
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(targetId)}${viewerParam}`);
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'User not found');
-
-                profileData = data;
-                const u = data.user;
-                const displayName = getDisplayName(u, u.username);
-                const isOwn = !!(sessionUser && sessionUser.email && u.email.toLowerCase() === sessionUser.email.toLowerCase());
-
-                document.getElementById('profile-display-name').innerText = displayName;
-                document.getElementById('profile-verified-badge').innerHTML = renderVerifiedBadge(u.verified);
-                document.getElementById('profile-username-sub').innerText = `@${u.username}`;
-                document.getElementById('profile-bio').innerText = u.bio || '';
-                applyPfpFallback(pfpEl, DEFAULT_PFP);
-                pfpEl.src = resolvePfp(u.pfp_url);
-
-                const ring = document.getElementById('story-ring');
-                ring.classList.toggle('has-story', !!data.story);
-
-                const plusBtn = document.getElementById('story-plus-btn');
-                plusBtn.style.display = isOwn ? 'inline-flex' : 'none';
-
-                ring.onclick = () => {
-                    if (data.story) {
-                        viewUserStory(u.email, data.story.created_at, u);
-                    } else if (isOwn) {
-                        triggerStoryPicker();
-                    }
-                };
-
-                const followersArr = data.followers || [];
-                const followingArr = data.following || [];
-                document.getElementById('profile-stats').innerHTML = `
-                    <span class="stat-link" onclick='openFollowListModal("Followers", ${JSON.stringify(followersArr)})'><strong>${data.followers_count || 0}</strong> Followers</span>
-                    <span class="stat-link" onclick='openFollowListModal("Following", ${JSON.stringify(followingArr)})'><strong>${data.following_count || 0}</strong> Following</span>
-                `;
-
-                const actionsEl = document.getElementById('profile-actions');
-                const headerActionsEl = document.getElementById('header-right-actions');
-
-                if (isOwn) {
-                    actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="openEditModal()">Edit Profile</button>`;
-                    headerActionsEl.innerHTML = `
-                        <a href="settings.html" class="header-icon-btn" aria-label="Settings" title="Settings">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                        </a>
-                    `;
-                } else {
-                    headerActionsEl.innerHTML = '';
-                    let friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="sendFriendReq('${escapeHtml(u.email)}')">Add Friend</button>`;
-                    if (sessionUser && sessionUser.email) {
-                        try {
-                            const fRes = await fetch(`${WORKER_ORIGIN}/api/friends/status?viewer=${encodeURIComponent(sessionUser.email)}&target=${encodeURIComponent(u.email)}`);
-                            if (fRes.ok) {
-                                const fData = await fRes.json();
-                                if (fData.status === 'friends') {
-                                    friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="window.location.href='messages.html?peer=${encodeURIComponent(u.email)}'">Message</button>`;
-                                    renderFriendshipBar('friends', fData.friendsSince || null);
-                                } else if (fData.status === 'sent') {
-                                    friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Request Sent</button>`;
-                                }
-                            }
-                        } catch (e) {}
-                    }
-                    actionsEl.innerHTML = `
-                        <button type="button" class="btn-app" onclick="toggleFollowUser('${escapeHtml(u.email)}', ${!!data.is_following})">${data.is_following ? 'Following' : 'Follow'}</button>
-                        ${friendBtnHtml}
-                    `;
-                }
-
-                const postsContainer = document.getElementById('profile-posts');
-                const authorWithStory = { ...u, pfp_url: resolvePfp(u.pfp_url), has_story: !!data.story };
-                await renderPosts(data.posts || [], postsContainer, { fallbackAuthor: authorWithStory });
-                postsContainer.querySelectorAll('img.post-avatar').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
-                if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(postsContainer);
-            } catch (err) {
-                document.getElementById('profile-display-name').innerText = 'Not Found';
-                pfpEl.src = DEFAULT_PFP;
-                document.getElementById('profile-posts').innerHTML = `<p style="color:#ef4444;padding:12px;">${escapeHtml(err.message)}</p>`;
-            }
-        }
-
-        loadProfilePage();
-    </script>
+      loadProfilePage();
+    });
+  </script>
 </body>
 </html>
