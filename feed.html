@@ -106,6 +106,12 @@
         .btn-app { background: #000; border: 1px solid #000; border-radius: 4px; color: #fff; font-weight: 600; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
         .loading-spinner { text-align: center; padding: 20px; color: #666; font-weight: 600; }
 
+        .feed-load-more { display: none; justify-content: center; align-items: center; padding: 18px 0; }
+        .feed-load-more.visible { display: flex; }
+        .feed-loading-ring { width: 26px; height: 26px; border: 3px solid #e5e5e5; border-top-color: #111; border-radius: 50%; animation: nvFeedSpin 0.75s linear infinite; }
+        html.dark .feed-loading-ring { border-color: #333; border-top-color: #fff; }
+        @keyframes nvFeedSpin { to { transform: rotate(360deg); } }
+
         #app-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-20px); background: #111; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.25s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
         #app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     </style>
@@ -132,6 +138,9 @@
             <a href="feed.html" class="single-post-back" onclick="openFullFeed(event)">← Back to Feed</a>
         </div>
         <div id="feed-container"><div class="loading-spinner">Loading posts...</div></div>
+        <div id="feed-load-more" class="feed-load-more" aria-hidden="true">
+            <div class="feed-loading-ring"></div>
+        </div>
     </div>
 
     <!-- Sliding Activity & Notifications Page -->
@@ -197,6 +206,12 @@
         let cachedNotifications = [];
         let cachedFriendRequests = [];
 
+        const FEED_PAGE_SIZE = 15;
+        let feedOffset = 0;
+        let isLoadingMore = false;
+        let hasMorePosts = true;
+        const loadedFeedPostIds = new Set();
+
         const SEEN_ACTIVITY_KEY = `nvaritia_seen_activity_${((currentUser && currentUser.email) || '').toLowerCase()}`;
         const AVATAR_PLACEHOLDER = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
             `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" fill="#262626"/><circle cx="32" cy="24" r="11" fill="#737373"/><path d="M13 55c0-10.5 8.5-19 19-19s19 8.5 19 19" fill="#737373"/></svg>`
@@ -223,6 +238,11 @@
                     img.src = AVATAR_PLACEHOLDER;
                 };
             });
+        }
+
+        function setLoadMoreRingVisible(visible) {
+            const el = document.getElementById('feed-load-more');
+            if (el) el.classList.toggle('visible', visible);
         }
 
         function getSinglePostIdFromUrl() {
@@ -546,7 +566,14 @@
             const params = new URLSearchParams(window.location.search);
             const highlightPostId = params.get('highlight') || '';
 
+            feedOffset = 0;
+            hasMorePosts = true;
+            isLoadingMore = false;
+            loadedFeedPostIds.clear();
+            setLoadMoreRingVisible(false);
+
             if (singlePostId) {
+                hasMorePosts = false;
                 if (singleBar) singleBar.style.display = 'flex';
                 container.innerHTML = '<div class="loading-spinner">Loading shared post...</div>';
                 await loadSinglePost(singlePostId, container);
@@ -557,26 +584,88 @@
             container.innerHTML = '<div class="loading-spinner">Loading posts...</div>';
 
             try {
-                const feedUrl = currentUser && currentUser.email
-                    ? `${WORKER_ORIGIN}/api/posts/feed?email=${encodeURIComponent(currentUser.email)}`
-                    : `${WORKER_ORIGIN}/api/posts/feed`;
+                const emailParam = currentUser && currentUser.email
+                    ? `email=${encodeURIComponent(currentUser.email)}&`
+                    : '';
+                const feedUrl = `${WORKER_ORIGIN}/api/posts/feed?${emailParam}limit=${FEED_PAGE_SIZE}&offset=0`;
 
                 const res = await fetch(feedUrl);
                 const data = await res.json();
-                try { localStorage.setItem('rprofiles_cached_feed', JSON.stringify(data.posts)); } catch (e) {}
-                await renderPosts(data.posts, container, { highlightPostId, observer: postObserver });
+                const posts = Array.isArray(data.posts) ? data.posts : [];
+
+                posts.forEach(p => loadedFeedPostIds.add(p.id));
+                feedOffset = posts.length;
+                if (posts.length < FEED_PAGE_SIZE || data.hasMore === false) {
+                    hasMorePosts = false;
+                }
+
+                try { localStorage.setItem('rprofiles_cached_feed', JSON.stringify(posts)); } catch (e) {}
+                await renderPosts(posts, container, { clear: true, highlightPostId, observer: postObserver });
                 attachAvatarFallbacks(container);
                 if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
             } catch (e) {
+                hasMorePosts = false;
                 const cached = localStorage.getItem('rprofiles_cached_feed');
                 if (cached) {
-                    await renderPosts(JSON.parse(cached), container, { highlightPostId, observer: postObserver });
+                    await renderPosts(JSON.parse(cached), container, { clear: true, highlightPostId, observer: postObserver });
                     attachAvatarFallbacks(container);
                     if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
                 } else {
                     container.innerHTML = '<p style="color: #666; padding: 16px; text-align: center;">You are currently offline. Connect to the internet to load new articles and posts.</p>';
                 }
             }
+        }
+
+        async function loadMorePosts() {
+            if (isLoadingMore || !hasMorePosts || getSinglePostIdFromUrl() || !navigator.onLine) return;
+
+            isLoadingMore = true;
+            setLoadMoreRingVisible(true);
+
+            try {
+                const emailParam = currentUser && currentUser.email
+                    ? `email=${encodeURIComponent(currentUser.email)}&`
+                    : '';
+                const feedUrl = `${WORKER_ORIGIN}/api/posts/feed?${emailParam}limit=${FEED_PAGE_SIZE}&offset=${feedOffset}`;
+
+                const res = await fetch(feedUrl);
+                if (!res.ok) throw new Error('Failed to load more posts');
+                const data = await res.json();
+                const incoming = Array.isArray(data.posts) ? data.posts : [];
+                const newPosts = incoming.filter(p => !loadedFeedPostIds.has(p.id));
+
+                if (!newPosts.length) {
+                    hasMorePosts = false;
+                    return;
+                }
+
+                newPosts.forEach(p => loadedFeedPostIds.add(p.id));
+                feedOffset += incoming.length;
+                if (incoming.length < FEED_PAGE_SIZE || data.hasMore === false) {
+                    hasMorePosts = false;
+                }
+
+                const container = document.getElementById('feed-container');
+                await renderPosts(newPosts, container, { clear: false, observer: postObserver });
+                attachAvatarFallbacks(container);
+                if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
+            } catch (e) {
+                // Keep hasMorePosts true so the user can retry by scrolling again
+            } finally {
+                isLoadingMore = false;
+                setLoadMoreRingVisible(false);
+            }
+        }
+
+        const feedScrollObserver = new IntersectionObserver((entries) => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                loadMorePosts();
+            }
+        }, { rootMargin: '200px 0px' });
+
+        const loadMoreSentinel = document.getElementById('feed-load-more');
+        if (loadMoreSentinel) {
+            feedScrollObserver.observe(loadMoreSentinel);
         }
 
         async function handleSearch(query) {
