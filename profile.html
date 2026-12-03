@@ -94,12 +94,12 @@
         .pfp-container { position: relative; width: 86px; height: 86px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
         .story-ring-wrapper { position: relative; width: 82px; height: 82px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .story-ring-wrapper.has-story { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af, #515bd4, #22c55e, #facc15, #f58529); background-size: 240% 240%; animation: nvRainbowSpin 5s ease infinite; padding: 3px; }
-        .profile-pfp-img { width: 100%; height: 100%; border-radius: 50%; border: 2px solid #e5e5e5; object-fit: cover; display: block; background: #f0f0f0; }
+        .profile-pfp-img { width: 100%; height: 100%; border-radius: 50%; border: 2px solid #e5e5e5; object-fit: cover; display: block; background: #262626; }
 
         .section-title { font-size: 14px; font-weight: 700; padding: 10px 0; border-bottom: 1px solid #e5e5e5; margin-bottom: 8px; }
         .post-box { border-top: 1px solid #e5e5e5; padding: 12px 0; }
         .post-header-line { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-        .post-avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #f0f0f0; }
+        .post-avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #262626; }
         .post-meta { font-weight: 600; color: #111; text-decoration: none; }
         .post-meta:hover { text-decoration: underline; }
         .post-timestamp { color: #666; font-size: 10px; }
@@ -134,7 +134,7 @@
         .modal-body label { font-size: 12px; font-weight: 600; color: #444; }
         .modal-body input, .modal-body textarea { width: 100%; padding: 9px 11px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
         .follow-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border-bottom: 1px solid #eee; }
-        .follow-list-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #f0f0f0; }
+        .follow-list-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #262626; }
 
         /* Friendship Status Bar */
         .friendship-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
@@ -151,7 +151,7 @@
 
         /* Diagonal Overlapping PFPs meeting at '&' */
         .friendship-pfp-duo { position: relative; width: 224px; height: 204px; margin: 4px auto 18px; }
-        .friendship-pfp-large { position: absolute; width: 122px; height: 122px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.14); background: #f0f0f0; }
+        .friendship-pfp-large { position: absolute; width: 122px; height: 122px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.14); background: #262626; }
         .friendship-pfp-left { top: 0; left: 4px; z-index: 1; }
         .friendship-pfp-right { bottom: 0; right: 4px; z-index: 2; }
         .friendship-amp-badge { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: #000; color: #fff; border: 3px solid #fff; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 3; box-shadow: 0 4px 14px rgba(0,0,0,0.22); user-select: none; }
@@ -297,9 +297,24 @@
     <script src="video-player.js?v=3"></script>
     <script>
         const sessionUser = requireAuth(true);
-        const DEFAULT_PFP = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='86' height='86'><rect width='100%' height='100%' fill='%23f0f0f0'/></svg>";
+        const DEFAULT_PFP = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86" viewBox="0 0 86 86"><rect width="86" height="86" fill="#262626"/><circle cx="43" cy="33" r="14" fill="#737373"/><path d="M18 74c0-13.8 11.2-25 25-25s25 11.2 25 25" fill="#737373"/></svg>`
+        );
         let profileData = null;
         let activeFriendsSince = null;
+
+        function resolvePfp(url) {
+            const s = String(url || "").trim();
+            return s ? s : DEFAULT_PFP;
+        }
+
+        function applyPfpFallback(imgEl, fallbackSrc = DEFAULT_PFP) {
+            if (!imgEl) return;
+            imgEl.onerror = () => {
+                imgEl.onerror = null;
+                imgEl.src = fallbackSrc;
+            };
+        }
 
         function getTargetIdentifier() {
             const params = new URLSearchParams(window.location.search);
@@ -399,15 +414,15 @@
             const body = document.getElementById('friendship-drawer-body');
             if (!drawer || !body) return;
 
-            const myPfp = sessionUser.pfp_url || DEFAULT_PFP;
-            const friendPfp = targetUser.pfp_url || DEFAULT_PFP;
+            const myPfp = resolvePfp(sessionUser.pfp_url);
+            const friendPfp = resolvePfp(targetUser.pfp_url);
             const initialDateLabel = formatFriendshipDate(activeFriendsSince);
 
             body.innerHTML = `
                 <div class="friendship-pfp-duo">
-                    <img class="friendship-pfp-large friendship-pfp-left" src="${myPfp}" alt="Your profile picture">
+                    <img class="friendship-pfp-large friendship-pfp-left" src="${escapeHtml(myPfp)}" alt="Your profile picture">
                     <div class="friendship-amp-badge">&amp;</div>
-                    <img class="friendship-pfp-large friendship-pfp-right" src="${friendPfp}" alt="Friend profile picture">
+                    <img class="friendship-pfp-large friendship-pfp-right" src="${escapeHtml(friendPfp)}" alt="Friend profile picture">
                 </div>
                 <div class="friendship-since-heading" id="fs-since-label">Friends since ${escapeHtml(initialDateLabel)}</div>
                 <div class="friendship-stats-stack">
@@ -425,6 +440,8 @@
                     </div>
                 </div>
             `;
+
+            body.querySelectorAll('img.friendship-pfp-large').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
 
             requestAnimationFrame(() => drawer.classList.add('open'));
 
@@ -582,7 +599,7 @@
                     return `
                         <div class="follow-list-row" style="cursor:pointer;" onclick="window.location.href='${url}'">
                             <div style="display:flex;align-items:center;gap:10px;">
-                                <img class="follow-list-avatar" src="${u.pfp_url || DEFAULT_PFP}" alt="">
+                                <img class="follow-list-avatar" src="${escapeHtml(resolvePfp(u.pfp_url))}" alt="">
                                 <div>
                                     <div style="font-weight:700;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div>
                                     <div style="color:#666;font-size:11px;">@${escapeHtml(u.username)}</div>
@@ -591,6 +608,7 @@
                         </div>
                     `;
                 }).join('') || `<p style="text-align:center;color:#666;padding:12px;">No ${title.toLowerCase()} yet.</p>`;
+                body.querySelectorAll('img.follow-list-avatar').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
             } catch (err) {
                 body.innerHTML = `<p style="text-align:center;color:#ef4444;padding:12px;">Failed to load list.</p>`;
             }
@@ -603,8 +621,12 @@
         async function loadProfilePage() {
             renderFriendshipBar('none');
             const targetId = getTargetIdentifier();
+            const pfpEl = document.getElementById('profile-pfp');
+            applyPfpFallback(pfpEl, DEFAULT_PFP);
+
             if (!targetId) {
                 document.getElementById('profile-display-name').innerText = 'Guest';
+                pfpEl.src = DEFAULT_PFP;
                 document.getElementById('profile-posts').innerHTML = '<p style="color:#666;padding:12px;">Sign in to view your profile.</p>';
                 return;
             }
@@ -624,7 +646,8 @@
                 document.getElementById('profile-verified-badge').innerHTML = renderVerifiedBadge(u.verified);
                 document.getElementById('profile-username-sub').innerText = `@${u.username}`;
                 document.getElementById('profile-bio').innerText = u.bio || '';
-                document.getElementById('profile-pfp').src = u.pfp_url || DEFAULT_PFP;
+                applyPfpFallback(pfpEl, DEFAULT_PFP);
+                pfpEl.src = resolvePfp(u.pfp_url);
 
                 const ring = document.getElementById('story-ring');
                 ring.classList.toggle('has-story', !!data.story);
@@ -681,11 +704,13 @@
                 }
 
                 const postsContainer = document.getElementById('profile-posts');
-                const authorWithStory = { ...u, has_story: !!data.story };
+                const authorWithStory = { ...u, pfp_url: resolvePfp(u.pfp_url), has_story: !!data.story };
                 await renderPosts(data.posts || [], postsContainer, { fallbackAuthor: authorWithStory });
+                postsContainer.querySelectorAll('img.post-avatar').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
                 if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(postsContainer);
             } catch (err) {
                 document.getElementById('profile-display-name').innerText = 'Not Found';
+                pfpEl.src = DEFAULT_PFP;
                 document.getElementById('profile-posts').innerHTML = `<p style="color:#ef4444;padding:12px;">${escapeHtml(err.message)}</p>`;
             }
         }
