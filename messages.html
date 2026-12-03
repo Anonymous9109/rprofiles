@@ -1179,16 +1179,21 @@
             }, 5000);
 
             const urlParams = new URLSearchParams(window.location.search);
-            const targetUser = urlParams.get('user');
-            if (targetUser) {
+            const targetPeer = (urlParams.get('peer') || urlParams.get('user') || '').trim();
+            if (targetPeer) {
                 try {
-                    const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(targetUser)}`);
+                    const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(targetPeer)}`);
                     const data = await res.json();
                     if (res.ok && data.user) {
-                        openDrawer(data.user);
+                        await openDrawer(data.user);
+                    } else if (typeof showToast === "function") {
+                        showToast(data.error || "Could not open chat with this user");
                     }
                 } catch (e) {
                     console.error("Could not open direct chat target", e);
+                    if (typeof showToast === "function") {
+                        showToast("Could not open chat with this user");
+                    }
                 }
             }
         }
