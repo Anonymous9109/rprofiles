@@ -37,7 +37,7 @@
         .story-ring-wrapper { position: relative; width: clamp(50px, 14.5vw, 64px); height: clamp(50px, 14.5vw, 64px); flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
         .story-ring-wrapper.has-story { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); padding: 2.5px; cursor: pointer; }
         .story-ring-wrapper.has-story.watched { background: #b5b5b5; }
-        .avatar { width: 100%; height: 100%; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #f0f0f0; display: block; }
+        .avatar { width: 100%; height: 100%; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #262626; display: block; }
         .story-ring-wrapper.has-story .avatar { border: 2px solid #fff; }
 
         .info { flex-grow: 1; min-width: 0; }
@@ -163,7 +163,7 @@
         html.dark .inbox-item, html.dark .activity-item { border-bottom-color: #1f1f1f; }
         html.dark .inbox-item:hover, html.dark .activity-item:hover { background: #111111; }
         html.dark .activity-icon-circle { background: #ffffff; color: #000000; }
-        html.dark .avatar { border-color: #2a2a2a; background: #1a1a1a; }
+        html.dark .avatar { border-color: #2a2a2a; background: #262626; }
         html.dark .story-ring-wrapper.has-story .avatar { border-color: #000000; }
         html.dark .story-ring-wrapper.has-story.watched { background: #555555; }
         html.dark .preview, html.dark .loading-spinner { color: #a1a1aa; }
@@ -308,6 +308,24 @@
         const postSharePrefix = (typeof SHARED_POST_PREFIX === "string" && SHARED_POST_PREFIX)
             ? SHARED_POST_PREFIX
             : "__NVARITIA_POST__:";
+
+        const AVATAR_PLACEHOLDER = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" fill="#262626"/><circle cx="32" cy="24" r="11" fill="#737373"/><path d="M13 55c0-10.5 8.5-19 19-19s19 8.5 19 19" fill="#737373"/></svg>`
+        );
+
+        function resolvePfp(url) {
+            const s = String(url || "").trim();
+            return s ? s : AVATAR_PLACEHOLDER;
+        }
+
+        function attachAvatarFallbacks(rootEl = document) {
+            rootEl.querySelectorAll('img.avatar').forEach(img => {
+                img.onerror = () => {
+                    img.onerror = null;
+                    img.src = AVATAR_PLACEHOLDER;
+                };
+            });
+        }
 
         function getUserDisplayName(userObj, fallback = "") {
             if (typeof getDisplayName === "function") {
@@ -535,8 +553,6 @@
             hydrateStoryRings(document);
         }
 
-        const AVATAR_PLACEHOLDER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect width='100%' height='100%' fill='%23f0f0f0'/></svg>";
-
         function openStoryItem(s, onDeletedCb) {
             if (!s || !s.user_email) return;
             markStoryWatched(s.id);
@@ -544,7 +560,7 @@
                 viewUserStory(s.user_email, s.created_at || "", {
                     username: s.username || "",
                     display_name: getUserDisplayName(s, s.username),
-                    pfp_url: s.pfp_url || AVATAR_PLACEHOLDER
+                    pfp_url: resolvePfp(s.pfp_url)
                 });
             }
             if (typeof onDeletedCb === "function") {
@@ -608,7 +624,7 @@
                 item.className = `story-tray-item${isWatched ? ' watched' : ''}`;
                 item.innerHTML = `
                     <div class="story-ring-wrapper has-story${isWatched ? ' watched' : ''}">
-                        <img class="avatar" src="${s.pfp_url || AVATAR_PLACEHOLDER}" alt="">
+                        <img class="avatar" src="${escapeHtml(resolvePfp(s.pfp_url))}" alt="">
                     </div>
                     <div class="story-tray-name">${escapeHtml(labelName)}</div>
                 `;
@@ -622,6 +638,7 @@
                 });
                 tray.appendChild(item);
             }
+            attachAvatarFallbacks(tray);
         }
 
         async function hydrateStoryRings(rootEl = document) {
@@ -848,7 +865,7 @@
                 const reqName = getUserDisplayName(r, r.username);
                 el.innerHTML = `
                     <div class="story-ring-wrapper" data-story-user="${escapeHtml(storyKey)}">
-                        <img class="avatar" src="${r.pfp_url || AVATAR_PLACEHOLDER}">
+                        <img class="avatar" src="${escapeHtml(resolvePfp(r.pfp_url))}" alt="">
                     </div>
                     <div class="info">
                         <div class="name">${escapeHtml(reqName)}${renderVerifiedBadge(r.verified)}</div>
@@ -883,7 +900,7 @@
 
                 el.innerHTML = `
                     <div class="story-ring-wrapper" data-story-user="${escapeHtml(storyKey)}">
-                        <img class="avatar" src="${n.actor_pfp || AVATAR_PLACEHOLDER}">
+                        <img class="avatar" src="${escapeHtml(resolvePfp(n.actor_pfp))}" alt="">
                     </div>
                     <div class="info">
                         <div class="name">${escapeHtml(actorName)}${renderVerifiedBadge(n.actor_verified)}</div>
@@ -902,6 +919,7 @@
                 container.appendChild(el);
             }
 
+            attachAvatarFallbacks(container);
             hydrateStoryRings(container);
         }
 
@@ -942,7 +960,7 @@
                     el.className = 'inbox-item';
                     el.innerHTML = `
                         <div class="story-ring-wrapper" data-story-user="${escapeHtml(peer.email)}">
-                            <img class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}">
+                            <img class="avatar" src="${escapeHtml(resolvePfp(peer.pfp_url))}" alt="">
                         </div>
                         <div class="info">
                             <div class="name">${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}</div>
@@ -953,6 +971,7 @@
                     container.appendChild(el);
                 }
                 inboxLoadedOnce = true;
+                attachAvatarFallbacks(container);
                 hydrateStoryRings(container);
             } catch (err) {
                 container.innerHTML = `<p style="color: #ef4444; padding: 12px 6px; font-size: 12px;">Failed to load inbox: ${escapeHtml(err.message)}</p>`;
@@ -970,7 +989,7 @@
             avatarContainer.className = 'story-ring-wrapper';
             avatarContainer.setAttribute('data-story-user', peer.email || '');
             avatarContainer.onclick = null;
-            avatarContainer.innerHTML = `<img id="drawer-avatar" class="avatar" src="${peer.pfp_url || AVATAR_PLACEHOLDER}" alt="">`;
+            avatarContainer.innerHTML = `<img id="drawer-avatar" class="avatar" src="${escapeHtml(resolvePfp(peer.pfp_url))}" alt="">`;
 
             document.getElementById('drawer-title').innerHTML = `${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}`;
             document.getElementById('block-peer-btn').style.display = 'inline';
@@ -978,7 +997,9 @@
             document.getElementById('chat-messages').innerHTML = 'Loading...';
             document.getElementById('chat-drawer').classList.add('open');
 
-            hydrateStoryRings(document.querySelector('.drawer-header'));
+            const drawerHeader = document.querySelector('.drawer-header');
+            attachAvatarFallbacks(drawerHeader);
+            hydrateStoryRings(drawerHeader);
             await loadThread(true);
             clearInterval(threadTimer);
             threadTimer = setInterval(loadThread, 5000);
