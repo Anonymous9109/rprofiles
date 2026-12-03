@@ -60,7 +60,7 @@
         .activity-drawer-body { flex-grow: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; background: #fafafa; }
         .drawer-activity-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid #eee; border-radius: 12px; cursor: pointer; }
         .drawer-activity-item:hover { background: #f5f5f5; }
-        .activity-avatar { width: 42px; height: 42px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #f0f0f0; flex-shrink: 0; }
+        .activity-avatar { width: 42px; height: 42px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #262626; flex-shrink: 0; }
         .activity-info { flex-grow: 1; min-width: 0; }
         .activity-name { font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 4px; color: #111; }
         .activity-preview { color: #666; font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -79,7 +79,7 @@
 
         .feed-avatar-container { position: relative; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
         .feed-avatar-container.has-story { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); padding: 2px; }
-        .post-avatar { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; display: block; background: #f0f0f0; }
+        .post-avatar { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; display: block; background: #262626; }
 
         .post-meta { font-weight: 600; color: #111; text-decoration: none; display: inline-block; padding: 2px 0; }
         .post-meta:hover { text-decoration: underline; }
@@ -198,7 +198,32 @@
         let cachedFriendRequests = [];
 
         const SEEN_ACTIVITY_KEY = `nvaritia_seen_activity_${((currentUser && currentUser.email) || '').toLowerCase()}`;
-        const AVATAR_PLACEHOLDER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect width='100%' height='100%' fill='%23f0f0f0'/></svg>";
+        const AVATAR_PLACEHOLDER = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" fill="#262626"/><circle cx="32" cy="24" r="11" fill="#737373"/><path d="M13 55c0-10.5 8.5-19 19-19s19 8.5 19 19" fill="#737373"/></svg>`
+        );
+
+        function resolvePfp(url) {
+            const s = String(url || "").trim();
+            return s ? s : AVATAR_PLACEHOLDER;
+        }
+
+        function resolveUserLabel(userObj, fallback = "") {
+            if (typeof getDisplayName === "function") {
+                return getDisplayName(userObj, fallback);
+            }
+            const dn = (userObj && (userObj.display_name || userObj.displayName)) || "";
+            const un = (userObj && userObj.username) || "";
+            return String(dn || un || fallback || "").trim();
+        }
+
+        function attachAvatarFallbacks(rootEl = document) {
+            rootEl.querySelectorAll('img.post-avatar, img.activity-avatar').forEach(img => {
+                img.onerror = () => {
+                    img.onerror = null;
+                    img.src = AVATAR_PLACEHOLDER;
+                };
+            });
+        }
 
         function getSinglePostIdFromUrl() {
             const params = new URLSearchParams(window.location.search);
@@ -350,9 +375,9 @@
             for (const r of cachedFriendRequests) {
                 const el = document.createElement('div');
                 el.className = 'drawer-activity-item';
-                const reqName = getDisplayName(r, r.username);
+                const reqName = resolveUserLabel(r, r.username);
                 el.innerHTML = `
-                    <img class="activity-avatar" src="${r.pfp_url || AVATAR_PLACEHOLDER}" alt="">
+                    <img class="activity-avatar" src="${escapeHtml(resolvePfp(r.pfp_url))}" alt="">
                     <div class="activity-info">
                         <div class="activity-name">${escapeHtml(reqName)}${renderVerifiedBadge(r.verified)}</div>
                         <div class="activity-preview">sent you a friend request</div>
@@ -379,12 +404,12 @@
             for (const n of cachedNotifications) {
                 const el = document.createElement('div');
                 el.className = 'drawer-activity-item';
-                const actorName = getDisplayName({ display_name: n.actor_display_name, username: n.actor_username }, n.actor_username);
+                const actorName = resolveUserLabel({ display_name: n.actor_display_name, username: n.actor_username }, n.actor_username);
                 const actionText = formatNotificationText(n);
                 const timeStr = new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
                 el.innerHTML = `
-                    <img class="activity-avatar" src="${n.actor_pfp || AVATAR_PLACEHOLDER}" alt="">
+                    <img class="activity-avatar" src="${escapeHtml(resolvePfp(n.actor_pfp))}" alt="">
                     <div class="activity-info">
                         <div class="activity-name">${escapeHtml(actorName)}${renderVerifiedBadge(n.actor_verified)}</div>
                         <div class="activity-preview">${escapeHtml(actionText)} • ${timeStr}</div>
@@ -401,6 +426,8 @@
                 });
                 container.appendChild(el);
             }
+
+            attachAvatarFallbacks(container);
         }
 
         function openActivityDrawer() {
@@ -492,6 +519,7 @@
                 const data = await res.json();
                 if (res.ok && data.post) {
                     await renderPosts([data.post], container, { clear: true, highlightPostId: postId, observer: postObserver });
+                    attachAvatarFallbacks(container);
                     if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
                     return;
                 }
@@ -502,6 +530,7 @@
                 const found = Array.isArray(cached) ? cached.find(p => String(p.id) === String(postId)) : null;
                 if (found) {
                     await renderPosts([found], container, { clear: true, highlightPostId: postId, observer: postObserver });
+                    attachAvatarFallbacks(container);
                     if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
                     return;
                 }
@@ -536,11 +565,13 @@
                 const data = await res.json();
                 try { localStorage.setItem('rprofiles_cached_feed', JSON.stringify(data.posts)); } catch (e) {}
                 await renderPosts(data.posts, container, { highlightPostId, observer: postObserver });
+                attachAvatarFallbacks(container);
                 if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
             } catch (e) {
                 const cached = localStorage.getItem('rprofiles_cached_feed');
                 if (cached) {
                     await renderPosts(JSON.parse(cached), container, { highlightPostId, observer: postObserver });
+                    attachAvatarFallbacks(container);
                     if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
                 } else {
                     container.innerHTML = '<p style="color: #666; padding: 16px; text-align: center;">You are currently offline. Connect to the internet to load new articles and posts.</p>';
@@ -557,7 +588,8 @@
             }
             container.innerHTML = '<div class="loading-spinner">Searching...</div>';
             try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/search?q=${encodeURIComponent(query)}&email=${encodeURIComponent(currentUser.email)}`);
+                const viewerEmail = currentUser && currentUser.email ? encodeURIComponent(currentUser.email) : '';
+                const res = await fetch(`${WORKER_ORIGIN}/api/search?q=${encodeURIComponent(query)}&email=${viewerEmail}`);
                 const data = await res.json();
 
                 container.innerHTML = '';
@@ -568,10 +600,11 @@
                         return;
                     }
                     for (const u of data.users) {
-                        const profileUrl = `profile.html?user=${encodeURIComponent(u.username)}`;
-                        const userDisplayName = getDisplayName(u, u.username);
+                        const profileUrl = `profile.html?user=${encodeURIComponent(u.username || '')}`;
+                        const userDisplayName = resolveUserLabel(u, u.username);
+                        const safePfp = resolvePfp(u.pfp_url);
                         const avatarClickAttr = u.has_story
-                            ? `onclick="event.stopPropagation(); window.viewUserStory('${escapeHtml(u.email)}', '${escapeHtml(u.story_created_at || '')}', { username: '${escapeHtml(u.username || '')}', display_name: '${escapeHtml(userDisplayName)}', pfp_url: '${escapeHtml(u.pfp_url || '')}' })"`
+                            ? `onclick="event.stopPropagation(); window.viewUserStory('${escapeHtml(u.email || '')}', '${escapeHtml(u.story_created_at || '')}', { username: '${escapeHtml(u.username || '')}', display_name: '${escapeHtml(userDisplayName)}', pfp_url: '${escapeHtml(safePfp)}' })"`
                             : `onclick="goToProfile('${profileUrl}', event)"`;
 
                         const uEl = document.createElement('div');
@@ -579,22 +612,24 @@
                         uEl.innerHTML = `
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <div class="feed-avatar-container ${u.has_story ? 'has-story' : ''}" ${avatarClickAttr} title="${u.has_story ? 'View Story' : 'View Profile'}">
-                                    <img class="post-avatar" src="${u.pfp_url || AVATAR_PLACEHOLDER}">
+                                    <img class="post-avatar" src="${escapeHtml(safePfp)}" alt="">
                                 </div>
                                 <div>
                                     <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(userDisplayName)}</a>${renderVerifiedBadge(u.verified)}
-                                    <div style="color:#666;font-size:11px;">@${escapeHtml(u.username)}</div>
+                                    <div style="color:#666;font-size:11px;">@${escapeHtml(u.username || '')}</div>
                                 </div>
                             </div>
                         `;
                         container.appendChild(uEl);
                     }
+                    attachAvatarFallbacks(container);
                 } else {
                     if (!data.posts || !data.posts.length) {
                         container.innerHTML = '<p style="color: #666; padding: 12px; text-align: center;">No posts found.</p>';
                         return;
                     }
                     await renderPosts(data.posts, container, { clear: true, observer: null });
+                    attachAvatarFallbacks(container);
                     if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
                 }
             } catch (e) {
