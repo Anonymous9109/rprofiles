@@ -8,12 +8,12 @@
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body { background: #ffffff; color: #111; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; display: flex; flex-direction: column; min-height: 100vh; padding-top: 48px; padding-bottom: 54px; }
         header, footer { background: #ffffff; border-color: #e5e5e5; position: fixed; left: 0; width: 100%; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
-        header { border-bottom: 1px solid #e5e5e5; height: 48px; top: 0; }
+        header { border-bottom: none; height: 48px; top: 0; }
         footer { border-top: 1px solid #e5e5e5; height: 50px; bottom: 0; justify-content: space-around; }
-        .brand { font-size: 18px; font-weight: bold; color: #111; text-decoration: none; }
-        .header-icon-btn { background: none; border: none; color: #111; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 4px; border-radius: 50%; text-decoration: none; transition: background 0.15s ease; }
+        .header-left-actions, .header-right-actions { display: inline-flex; align-items: center; gap: 6px; min-width: 32px; }
+        .header-icon-btn { background: none; border: none; color: #111; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border-radius: 50%; text-decoration: none; transition: background 0.15s ease; }
         .header-icon-btn:hover { background: #f4f4f5; }
-        .wrapper { width: 100%; max-width: 680px; margin: 0 auto; padding: 16px; flex-grow: 1; }
+        .wrapper { width: 100%; max-width: 680px; margin: 0 auto; padding: 8px 16px 16px; flex-grow: 1; }
         .footer-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; text-decoration: none; font-size: 10px; font-weight: 600; gap: 2px; background: none; border: none; cursor: pointer; }
         .footer-tab.active { color: #000; }
         .footer-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -21,18 +21,15 @@
         .footer-tab.active .footer-icon { stroke: #000; }
         .footer-tab.active .footer-icon.icon-filled { fill: #000; stroke: none; }
 
-        /* PFP on the right, big name + badge on the left, smaller @username below */
-        .profile-header-card {
+        /* Frameless profile section: PFP on the right, name + @username + stats + bio below */
+        .profile-header-section {
             display: flex;
             flex-direction: row;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             gap: 16px;
-            background: #fff;
-            border: 1px solid #e5e5e5;
-            border-radius: 10px;
-            padding: 16px;
-            margin-bottom: 12px;
+            padding: 4px 0 14px;
+            margin-bottom: 8px;
         }
         .profile-info-left {
             flex: 1 1 auto;
@@ -61,13 +58,6 @@
             margin-top: 3px;
             word-break: break-all;
         }
-        .profile-bio-text {
-            font-size: 13px;
-            line-height: 1.45;
-            margin-top: 8px;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
         .profile-stats-row {
             display: flex;
             gap: 14px;
@@ -75,6 +65,13 @@
             font-size: 12px;
             font-weight: 600;
             color: #444;
+        }
+        .profile-bio-text {
+            font-size: 13px;
+            line-height: 1.45;
+            margin-top: 8px;
+            white-space: pre-wrap;
+            word-break: break-word;
         }
         .stat-link {
             cursor: pointer;
@@ -89,6 +86,9 @@
             flex-wrap: wrap;
             gap: 8px;
             margin-top: 12px;
+        }
+        .profile-actions-row:empty {
+            display: none;
         }
 
         .pfp-container { position: relative; width: 86px; height: 86px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
@@ -133,8 +133,21 @@
         .modal-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 75vh; overflow-y: auto; }
         .modal-body label { font-size: 12px; font-weight: 600; color: #444; }
         .modal-body input, .modal-body textarea { width: 100%; padding: 9px 11px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
-        .follow-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border-bottom: 1px solid #eee; }
-        .follow-list-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #262626; }
+
+        /* Slide-In Drawers from Right (Followers/Following & Friendship) */
+        .slide-drawer { position: fixed; top: 0; right: -100%; width: 100%; height: 100vh; height: 100dvh; background: #fff; z-index: 2600; transition: right 0.3s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; overflow-y: auto; }
+        .slide-drawer.open { right: 0; }
+        .slide-drawer-header { height: 52px; padding: 0 16px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 16px; flex-shrink: 0; background: #fff; position: sticky; top: 0; z-index: 5; }
+        .drawer-back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; color: inherit; border-radius: 50%; }
+        .drawer-back-btn:hover { background: #f4f4f5; }
+
+        .follow-drawer-body { width: 100%; max-width: 680px; margin: 0 auto; padding: 8px 16px 32px; display: flex; flex-direction: column; flex-grow: 1; }
+        .follow-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #eee; }
+        .follow-user-link { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
+        .follow-list-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #262626; flex-shrink: 0; }
+        .follow-toggle-btn { border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+        .follow-toggle-btn.is-following { background: #fff; color: #111; border: 1px solid #ccc; }
+        .follow-toggle-btn.not-following { background: #000; color: #fff; border: 1px solid #000; }
 
         /* Friendship Status Bar */
         .friendship-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
@@ -142,11 +155,6 @@
         .friendship-view-btn { background: #000; color: #fff; border: 1px solid #000; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; user-select: none; }
         .friendship-view-btn:active { transform: scale(0.97); }
 
-        /* Friendship Slide-In Drawer from Right */
-        .friendship-drawer { position: fixed; top: 0; right: -100%; width: 100%; height: 100vh; height: 100dvh; background: #fff; z-index: 2600; transition: right 0.3s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; overflow-y: auto; }
-        .friendship-drawer.open { right: 0; }
-        .friendship-drawer-header { height: 52px; padding: 0 16px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 16px; flex-shrink: 0; background: #fff; position: sticky; top: 0; z-index: 5; }
-        .friendship-back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; color: inherit; border-radius: 50%; }
         .friendship-drawer-body { width: 100%; max-width: 520px; margin: 0 auto; padding: 28px 20px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; flex-grow: 1; }
 
         /* Diagonal Overlapping PFPs meeting at '&' */
@@ -163,16 +171,18 @@
         .friendship-stat-number { font-size: 26px; font-weight: 800; color: #111; line-height: 1.15; letter-spacing: -0.02em; }
         .friendship-stat-label { font-size: 12px; font-weight: 600; color: #666; }
 
-        html.dark .profile-header-card { background: #181818; border-color: #2a2a2a; }
         html.dark .profile-display-name { color: #fff; }
         html.dark .profile-username-sub { color: #9ca3af; }
         html.dark .profile-stats-row { color: #ccc; }
-        html.dark .header-icon-btn { color: #fff; }
-        html.dark .header-icon-btn:hover { background: #262626; }
+        html.dark .header-icon-btn, html.dark .drawer-back-btn { color: #fff; }
+        html.dark .header-icon-btn:hover, html.dark .drawer-back-btn:hover { background: #262626; }
+        html.dark .follow-list-row { border-bottom-color: #262626; }
+        html.dark .follow-toggle-btn.is-following { background: #181818; color: #fff; border-color: #3a3a3a; }
+        html.dark .follow-toggle-btn.not-following { background: #fff; color: #000; border-color: #fff; }
         html.dark .friendship-bar { background: #1c1c1c; border-color: #2a2a2a; }
         html.dark .friendship-bar-text { color: #eee; }
         html.dark .friendship-view-btn { background: #fff; color: #000; border-color: #fff; }
-        html.dark .friendship-drawer, html.dark .friendship-drawer-header { background: #121212; border-color: #2a2a2a; color: #eee; }
+        html.dark .slide-drawer, html.dark .slide-drawer-header { background: #121212; border-color: #2a2a2a; color: #eee; }
         html.dark .friendship-pfp-large { border-color: #121212; background: #1c1c1c; }
         html.dark .friendship-amp-badge { background: #fff; color: #000; border-color: #121212; }
         html.dark .friendship-since-heading { color: #eee; }
@@ -185,20 +195,20 @@
     <div id="app-toast"></div>
 
     <header>
-        <a href="feed.html" class="brand">Nvaritia</a>
-        <div id="header-right-actions"></div>
+        <div id="header-left-actions" class="header-left-actions"></div>
+        <div id="header-right-actions" class="header-right-actions"></div>
     </header>
 
     <div class="wrapper">
-        <div id="profile-card" class="profile-header-card">
+        <div id="profile-section" class="profile-header-section">
             <div class="profile-info-left">
                 <div class="profile-name-row">
                     <span id="profile-display-name" class="profile-display-name">Loading...</span>
                     <span id="profile-verified-badge"></span>
                 </div>
                 <div id="profile-username-sub" class="profile-username-sub"></div>
-                <div id="profile-bio" class="profile-bio-text"></div>
                 <div id="profile-stats" class="profile-stats-row"></div>
+                <div id="profile-bio" class="profile-bio-text"></div>
                 <div id="profile-actions" class="profile-actions-row"></div>
             </div>
             <div class="pfp-container">
@@ -216,10 +226,21 @@
         <div id="profile-posts"><p style="color:#666;padding:12px;">Loading posts...</p></div>
     </div>
 
+    <!-- Followers / Following Slide-In Drawer from Right -->
+    <div id="follow-drawer" class="slide-drawer" aria-hidden="true">
+        <div class="slide-drawer-header">
+            <button type="button" class="drawer-back-btn" onclick="closeFollowDrawer()" aria-label="Back">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <span id="follow-drawer-title">Users</span>
+        </div>
+        <div id="follow-drawer-body" class="follow-drawer-body"></div>
+    </div>
+
     <!-- Friendship Slide-In Drawer -->
-    <div id="friendship-drawer" class="friendship-drawer">
-        <div class="friendship-drawer-header">
-            <button type="button" class="friendship-back-btn" onclick="closeFriendshipDrawer()" aria-label="Back">
+    <div id="friendship-drawer" class="slide-drawer" aria-hidden="true">
+        <div class="slide-drawer-header">
+            <button type="button" class="drawer-back-btn" onclick="closeFriendshipDrawer()" aria-label="Back">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
             </button>
             <span>Friendship</span>
@@ -259,17 +280,6 @@
         </div>
     </div>
 
-    <!-- Followers / Following Modal -->
-    <div id="follow-list-modal" class="modal">
-        <div class="modal-window">
-            <div class="modal-header">
-                <span id="follow-list-title">Users</span>
-                <span style="cursor:pointer;" onclick="closeFollowListModal()">✕</span>
-            </div>
-            <div id="follow-list-body" class="modal-body"></div>
-        </div>
-    </div>
-
     <footer>
         <a href="feed.html" class="footer-tab">
             <svg class="footer-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -302,6 +312,7 @@
         );
         let profileData = null;
         let activeFriendsSince = null;
+        let viewerFollowingSet = new Set();
 
         function resolvePfp(url) {
             const s = String(url || "").trim();
@@ -443,6 +454,7 @@
 
             body.querySelectorAll('img.friendship-pfp-large').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
 
+            drawer.setAttribute('aria-hidden', 'false');
             requestAnimationFrame(() => drawer.classList.add('open'));
 
             try {
@@ -488,7 +500,10 @@
 
         function closeFriendshipDrawer() {
             const drawer = document.getElementById('friendship-drawer');
-            if (drawer) drawer.classList.remove('open');
+            if (drawer) {
+                drawer.classList.remove('open');
+                drawer.setAttribute('aria-hidden', 'true');
+            }
         }
 
         function openEditModal() {
@@ -543,7 +558,7 @@
             }
         }
 
-        async function toggleFollowUser(targetEmail, currentlyFollowing) {
+        async function toggleFollowUser(targetEmail, currentlyFollowing, options = {}) {
             if (!sessionUser || !sessionUser.email) return promptSignup('follow users');
             const endpoint = currentlyFollowing ? '/api/users/unfollow' : '/api/users/follow';
             try {
@@ -554,7 +569,39 @@
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Failed to update follow status');
-                await loadProfilePage();
+
+                const normTarget = String(targetEmail || '').toLowerCase();
+                if (currentlyFollowing) {
+                    viewerFollowingSet.delete(normTarget);
+                } else {
+                    viewerFollowingSet.add(normTarget);
+                }
+
+                if (options.btnEl) {
+                    const nowFollowing = !currentlyFollowing;
+                    options.btnEl.className = `follow-toggle-btn ${nowFollowing ? 'is-following' : 'not-following'}`;
+                    options.btnEl.textContent = nowFollowing ? 'Following' : 'Follow';
+                    options.btnEl.onclick = (ev) => {
+                        ev.stopPropagation();
+                        toggleFollowUser(targetEmail, nowFollowing, { btnEl: options.btnEl });
+                    };
+                }
+
+                if (!options.skipReload) {
+                    await loadProfilePage();
+                } else if (profileData && profileData.user) {
+                    const isViewingOwn = profileData.user.email.toLowerCase() === sessionUser.email.toLowerCase();
+                    const isViewingTarget = profileData.user.email.toLowerCase() === normTarget;
+                    if (isViewingOwn) {
+                        profileData.following = Array.from(viewerFollowingSet);
+                        profileData.following_count = profileData.following.length;
+                    }
+                    if (isViewingTarget) {
+                        profileData.is_following = !currentlyFollowing;
+                        profileData.followers_count = Math.max(0, (profileData.followers_count || 0) + (currentlyFollowing ? -1 : 1));
+                    }
+                    renderProfileStats(profileData);
+                }
             } catch (err) {
                 showToast(err.message);
             }
@@ -577,15 +624,46 @@
             }
         }
 
-        async function openFollowListModal(title, emailList) {
-            const modal = document.getElementById('follow-list-modal');
-            const body = document.getElementById('follow-list-body');
-            document.getElementById('follow-list-title').innerText = title;
-            body.innerHTML = '<div style="text-align:center;padding:12px;color:#666;">Loading...</div>';
-            modal.style.display = 'flex';
+        async function syncViewerFollowingSet(profileJson) {
+            viewerFollowingSet = new Set();
+            if (!sessionUser || !sessionUser.email) return;
+            const viewerEmail = sessionUser.email.toLowerCase();
+            if (profileJson && profileJson.user && profileJson.user.email.toLowerCase() === viewerEmail) {
+                (profileJson.following || []).forEach(e => viewerFollowingSet.add(String(e).toLowerCase()));
+                return;
+            }
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(sessionUser.email)}`);
+                if (res.ok) {
+                    const meData = await res.json();
+                    (meData.following || []).forEach(e => viewerFollowingSet.add(String(e).toLowerCase()));
+                }
+            } catch (e) {}
+        }
+
+        function renderProfileStats(data) {
+            const followersArr = data.followers || [];
+            const followingArr = data.following || [];
+            const statsEl = document.getElementById('profile-stats');
+            statsEl.innerHTML = `
+                <span class="stat-link" id="followers-stat-link"><strong>${data.followers_count || 0}</strong> Followers</span>
+                <span class="stat-link" id="following-stat-link"><strong>${data.following_count || 0}</strong> Following</span>
+            `;
+            document.getElementById('followers-stat-link').onclick = () => openFollowDrawer('Followers', followersArr);
+            document.getElementById('following-stat-link').onclick = () => openFollowDrawer('Following', followingArr);
+        }
+
+        async function openFollowDrawer(title, emailList) {
+            const drawer = document.getElementById('follow-drawer');
+            const body = document.getElementById('follow-drawer-body');
+            document.getElementById('follow-drawer-title').innerText = title;
+            body.innerHTML = '<div style="text-align:center;padding:16px;color:#666;">Loading...</div>';
+
+            drawer.setAttribute('aria-hidden', 'false');
+            requestAnimationFrame(() => drawer.classList.add('open'));
 
             if (!Array.isArray(emailList) || !emailList.length) {
-                body.innerHTML = `<p style="text-align:center;color:#666;padding:12px;">No ${title.toLowerCase()} yet.</p>`;
+                body.innerHTML = `<p style="text-align:center;color:#666;padding:16px;">No ${title.toLowerCase()} yet.</p>`;
                 return;
             }
 
@@ -593,29 +671,69 @@
                 const res = await fetch(`${WORKER_ORIGIN}/api/users/list?emails=${encodeURIComponent(emailList.join(','))}`);
                 const data = await res.json();
                 const users = data.users || [];
-                body.innerHTML = users.map(u => {
+                if (!users.length) {
+                    body.innerHTML = `<p style="text-align:center;color:#666;padding:16px;">No ${title.toLowerCase()} yet.</p>`;
+                    return;
+                }
+
+                body.innerHTML = '';
+                const myEmail = sessionUser && sessionUser.email ? sessionUser.email.toLowerCase() : '';
+
+                users.forEach(u => {
                     const name = getDisplayName(u, u.username);
                     const url = `profile.html?user=${encodeURIComponent(u.username)}`;
-                    return `
-                        <div class="follow-list-row" style="cursor:pointer;" onclick="window.location.href='${url}'">
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <img class="follow-list-avatar" src="${escapeHtml(resolvePfp(u.pfp_url))}" alt="">
-                                <div>
-                                    <div style="font-weight:700;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div>
-                                    <div style="color:#666;font-size:11px;">@${escapeHtml(u.username)}</div>
-                                </div>
-                            </div>
-                        </div>
+                    const uEmail = String(u.email || '').toLowerCase();
+                    const isSelf = myEmail && uEmail === myEmail;
+                    const isFollowing = viewerFollowingSet.has(uEmail);
+
+                    const row = document.createElement('div');
+                    row.className = 'follow-list-row';
+
+                    const infoLink = document.createElement('div');
+                    infoLink.className = 'follow-user-link';
+                    infoLink.onclick = () => { window.location.href = url; };
+
+                    const avatar = document.createElement('img');
+                    avatar.className = 'follow-list-avatar';
+                    avatar.src = resolvePfp(u.pfp_url);
+                    avatar.alt = '';
+                    applyPfpFallback(avatar, DEFAULT_PFP);
+
+                    const textWrap = document.createElement('div');
+                    textWrap.innerHTML = `
+                        <div style="font-weight:700;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div>
+                        <div style="color:#666;font-size:11px;">@${escapeHtml(u.username)}</div>
                     `;
-                }).join('') || `<p style="text-align:center;color:#666;padding:12px;">No ${title.toLowerCase()} yet.</p>`;
-                body.querySelectorAll('img.follow-list-avatar').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
+
+                    infoLink.appendChild(avatar);
+                    infoLink.appendChild(textWrap);
+                    row.appendChild(infoLink);
+
+                    if (!isSelf && u.email) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `follow-toggle-btn ${isFollowing ? 'is-following' : 'not-following'}`;
+                        btn.textContent = isFollowing ? 'Following' : 'Follow';
+                        btn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            toggleFollowUser(u.email, viewerFollowingSet.has(uEmail), { btnEl: btn, skipReload: true });
+                        };
+                        row.appendChild(btn);
+                    }
+
+                    body.appendChild(row);
+                });
             } catch (err) {
-                body.innerHTML = `<p style="text-align:center;color:#ef4444;padding:12px;">Failed to load list.</p>`;
+                body.innerHTML = `<p style="text-align:center;color:#ef4444;padding:16px;">Failed to load list.</p>`;
             }
         }
 
-        function closeFollowListModal() {
-            document.getElementById('follow-list-modal').style.display = 'none';
+        function closeFollowDrawer() {
+            const drawer = document.getElementById('follow-drawer');
+            if (drawer) {
+                drawer.classList.remove('open');
+                drawer.setAttribute('aria-hidden', 'true');
+            }
         }
 
         async function loadProfilePage() {
@@ -638,6 +756,8 @@
                 if (!res.ok) throw new Error(data.error || 'User not found');
 
                 profileData = data;
+                await syncViewerFollowingSet(data);
+
                 const u = data.user;
                 const displayName = getDisplayName(u, u.username);
                 const isOwn = !!(sessionUser && sessionUser.email && u.email.toLowerCase() === sessionUser.email.toLowerCase());
@@ -663,25 +783,29 @@
                     }
                 };
 
-                const followersArr = data.followers || [];
-                const followingArr = data.following || [];
-                document.getElementById('profile-stats').innerHTML = `
-                    <span class="stat-link" onclick='openFollowListModal("Followers", ${JSON.stringify(followersArr)})'><strong>${data.followers_count || 0}</strong> Followers</span>
-                    <span class="stat-link" onclick='openFollowListModal("Following", ${JSON.stringify(followingArr)})'><strong>${data.following_count || 0}</strong> Following</span>
-                `;
+                renderProfileStats(data);
 
                 const actionsEl = document.getElementById('profile-actions');
-                const headerActionsEl = document.getElementById('header-right-actions');
+                const headerLeftEl = document.getElementById('header-left-actions');
+                const headerRightEl = document.getElementById('header-right-actions');
+
+                const settingsBtnHtml = `
+                    <a href="settings.html" class="header-icon-btn" aria-label="Settings" title="Settings">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    </a>
+                `;
 
                 if (isOwn) {
-                    actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="openEditModal()">Edit Profile</button>`;
-                    headerActionsEl.innerHTML = `
-                        <a href="settings.html" class="header-icon-btn" aria-label="Settings" title="Settings">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                        </a>
+                    actionsEl.innerHTML = '';
+                    headerLeftEl.innerHTML = `
+                        <button type="button" class="header-icon-btn" aria-label="Edit Profile" title="Edit Profile" onclick="openEditModal()">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                        </button>
                     `;
+                    headerRightEl.innerHTML = settingsBtnHtml;
                 } else {
-                    headerActionsEl.innerHTML = '';
+                    headerLeftEl.innerHTML = '';
+                    headerRightEl.innerHTML = settingsBtnHtml;
                     let friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="sendFriendReq('${escapeHtml(u.email)}')">Add Friend</button>`;
                     if (sessionUser && sessionUser.email) {
                         try {
