@@ -1,8 +1,4 @@
 const WORKER_ORIGIN = "https://icy-glitter-5cd3.socials-73a.workers.dev";
-const ADSENSE_CLIENT = "ca-pub-6464494645056877";
-const ADSENSE_FEED_SLOT = "1720038988";
-const ADSENSE_FEED_LAYOUT_KEY = "-gw-3+1f-3d+2z";
-const ADSENSE_FEED_INTERVAL = 5;
 
 function getFallbackSvgDataUri(seed = "nvaritia") {
     const clean = String(seed || "nvaritia").trim();
@@ -114,11 +110,6 @@ html.dark .reaction-btn.active-like { color: #fff !important; font-weight: 700; 
 html.dark .reaction-btn.active-like .reaction-icon { stroke: #fff; fill: #fff; }
 .reaction-btn.active-dislike { color: #ef4444 !important; font-weight: 700; }
 .reaction-btn.active-dislike .reaction-icon { stroke: #ef4444; fill: #ef4444; }
-
-.nv-ad-slot {
-    min-height: 90px;
-    overflow: hidden;
-}
 
 /* Custom Post Video Player */
 .nv-video-wrap {
@@ -1216,24 +1207,6 @@ function bindCustomVideoPlayers(rootEl = document) {
 
 window.bindCustomVideoPlayers = bindCustomVideoPlayers;
 
-function appendInFeedAdSlot(container) {
-    if (!container || !navigator.onLine) return;
-    const adWrap = document.createElement('div');
-    adWrap.className = 'post-box nv-ad-slot';
-    adWrap.innerHTML = `
-        <ins class="adsbygoogle"
-             style="display:block"
-             data-ad-format="fluid"
-             data-ad-layout-key="${escapeHtml(ADSENSE_FEED_LAYOUT_KEY)}"
-             data-ad-client="${escapeHtml(ADSENSE_CLIENT)}"
-             data-ad-slot="${escapeHtml(ADSENSE_FEED_SLOT)}"></ins>
-    `;
-    container.appendChild(adWrap);
-    try {
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-    } catch (e) {}
-}
-
 function updatePostCommentCount(postId, count) {
     const safeCount = Math.max(0, Number(count) || 0);
     document.querySelectorAll(`.post-box[data-post-id="${postId}"] .comments-count`).forEach(el => {
@@ -1423,10 +1396,6 @@ async function renderPosts(posts, container, options = {}) {
         container.appendChild(postEl);
         if (observer) {
             observer.observe(postEl);
-            const postCount = container.querySelectorAll('.post-box[data-post-id]').length;
-            if (postCount > 0 && postCount % ADSENSE_FEED_INTERVAL === 0) {
-                appendInFeedAdSlot(container);
-            }
         }
     }
 
