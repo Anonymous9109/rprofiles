@@ -69,7 +69,6 @@
         button, input, textarea { font: inherit; color: inherit; }
         :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-        /* Top Studio Bar */
         header {
             position: fixed; top: 0; left: 0; width: 100%; z-index: 100;
             height: calc(56px + env(safe-area-inset-top, 0px));
@@ -106,7 +105,6 @@
         .header-post-btn:active { transform: scale(0.96); }
         .header-post-btn:disabled { opacity: 0.45; cursor: default; }
 
-        /* Main Studio Layout */
         .wrapper { width: 100%; max-width: 600px; margin: 0 auto; padding: 16px; }
 
         .toast-banner {
@@ -118,38 +116,6 @@
         }
         .toast-banner.show { display: flex; }
 
-        /* Post Type Switcher */
-        .mode-switcher {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            background: var(--surface);
-            border: 1px solid var(--line);
-            border-radius: 14px;
-            padding: 5px;
-            margin-bottom: 14px;
-        }
-        .mode-tab {
-            border: none;
-            background: transparent;
-            color: var(--text-secondary);
-            padding: 9px 12px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            transition: background 0.15s ease, color 0.15s ease;
-        }
-        .mode-tab.active {
-            background: var(--accent);
-            color: var(--accent-text);
-        }
-
-        /* Media Upload / Preview Stage */
         .media-stage {
             background: var(--surface);
             border: 1px solid var(--line);
@@ -173,7 +139,7 @@
         }
         .upload-orb svg { width: 24px; height: 24px; stroke: var(--text); fill: none; stroke-width: 2; }
         .drop-title { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 4px; }
-        .drop-sub { font-size: 12.5px; color: var(--text-secondary); max-width: 310px; margin-bottom: 14px; }
+        .drop-sub { font-size: 12.5px; color: var(--text-secondary); max-width: 330px; margin-bottom: 14px; }
         .select-file-pill {
             background: var(--accent); color: var(--accent-text);
             padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
@@ -186,7 +152,6 @@
         }
         input[type="file"] { display: none; }
 
-        /* Active Preview Stage (replaces dropzone in place) */
         .preview-stage { display: none; flex-direction: column; background: #000000; }
         .preview-stage.active { display: flex; }
 
@@ -207,81 +172,106 @@
             display: block; width: 100%; max-height: 440px; object-fit: contain; background: #000000;
         }
 
-        /* Comic Pages Strip & Controls */
-        .comic-pages-wrap {
+        /* Multi-Photo Swipe Preview */
+        .multi-photo-stage {
             display: none;
             flex-direction: column;
-            gap: 10px;
-            padding: 12px;
-            background: var(--surface);
-        }
-        .comic-pages-wrap.active { display: flex; }
-        .comic-pages-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-            gap: 10px;
-        }
-        .comic-page-tile {
+            background: #000;
             position: relative;
-            background: var(--surface-2);
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
         }
-        .comic-page-thumb {
+        .multi-photo-stage.active { display: flex; }
+        .multi-swipe-viewport {
+            position: relative;
             width: 100%;
-            height: 150px;
-            object-fit: cover;
-            display: block;
-            background: #111;
+            overflow: hidden;
+            background: #000;
         }
-        .comic-page-num {
+        .multi-swipe-track {
+            display: flex;
+            width: 100%;
+            touch-action: pan-y;
+            will-change: transform;
+        }
+        .multi-swipe-slide {
+            flex: 0 0 100%;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+        }
+        .multi-swipe-slide img {
+            width: 100%;
+            max-height: 440px;
+            object-fit: contain;
+            display: block;
+            user-select: none;
+        }
+        .multi-count-badge {
             position: absolute;
-            top: 6px;
-            left: 6px;
-            background: rgba(0, 0, 0, 0.75);
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.72);
             color: #fff;
             font-size: 11px;
-            font-weight: 800;
-            padding: 2px 7px;
+            font-weight: 700;
+            padding: 3px 9px;
             border-radius: 999px;
+            z-index: 3;
         }
-        .comic-page-bar {
+        .multi-nav-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 5px 6px;
-            gap: 4px;
-            background: var(--surface-2);
+            gap: 8px;
+            padding: 8px 12px;
+            background: #141417;
             border-top: 1px solid var(--line);
         }
-        .comic-page-btn {
-            border: 1px solid var(--line);
-            background: var(--surface);
-            color: var(--text);
-            border-radius: 6px;
-            padding: 3px 7px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .comic-page-btn:disabled { opacity: 0.35; cursor: default; }
-        .comic-page-btn.del { color: var(--danger); }
-        .comic-add-more-btn {
-            border: 1px dashed var(--line);
+        .multi-nav-btn {
             background: var(--surface-2);
             color: var(--text);
-            border-radius: 10px;
-            padding: 9px 12px;
-            font-size: 12.5px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            padding: 4px 10px;
+            font-size: 12px;
             font-weight: 700;
             cursor: pointer;
-            width: 100%;
+        }
+        .multi-nav-btn:disabled { opacity: 0.35; cursor: default; }
+        .multi-dots {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            overflow-x: auto;
+            max-width: 65%;
+        }
+        .multi-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            border: none;
+            padding: 0;
+            background: rgba(255, 255, 255, 0.3);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .multi-dot.active {
+            width: 16px;
+            border-radius: 999px;
+            background: #fff;
+        }
+        .multi-strip-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 12px;
+            background: var(--surface);
+            border-top: 1px solid var(--line);
+            font-size: 12px;
         }
 
-        /* Simple Custom Video Player */
         .simple-player {
             position: relative;
             width: 100%;
@@ -379,7 +369,6 @@
         }
         .mini-btn.danger { color: var(--danger); }
 
-        /* Details Card */
         .details-card {
             background: var(--surface);
             border: 1px solid var(--line);
@@ -423,7 +412,6 @@
         }
         .tag-chip:active { transform: scale(0.96); }
 
-        /* Upload Progress HUD */
         .progress-card {
             display: none; background: var(--surface); border: 1px solid var(--line);
             border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px;
@@ -434,7 +422,6 @@
         .progress-track { width: 100%; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
         .progress-fill { width: 0%; height: 100%; background: var(--accent); transition: width 0.2s ease; }
 
-        /* Primary Submit CTA */
         .btn-publish {
             width: 100%; background: var(--accent); color: var(--accent-text);
             border: none; border-radius: 14px; padding: 15px;
@@ -444,7 +431,6 @@
         .btn-publish:active { transform: scale(0.99); }
         .btn-publish:disabled { opacity: 0.45; cursor: default; }
 
-        /* Bottom Navigation */
         footer {
             position: fixed; bottom: 0; left: 0; width: 100%; z-index: 100;
             height: calc(60px + env(safe-area-inset-bottom, 0px));
@@ -483,21 +469,9 @@
     <div class="wrapper">
         <div id="post-error" class="toast-banner" role="alert"></div>
 
-        <!-- Standard vs Comic Series Switcher -->
-        <div class="mode-switcher" role="tablist" aria-label="Post type">
-            <button type="button" class="mode-tab active" id="mode-standard-btn" role="tab" aria-selected="true" onclick="setCreateMode('standard')">
-                Post (Photo / Video)
-            </button>
-            <button type="button" class="mode-tab" id="mode-comic-btn" role="tab" aria-selected="false" onclick="setCreateMode('comic')">
-                Comic Series
-            </button>
-        </div>
-
-        <input type="file" id="post-media" accept="image/*,video/*" onchange="previewFile(this)">
-        <input type="file" id="comic-pages-input" accept="image/*,.png,.jpg,.jpeg,.webp,.gif" multiple onchange="handleComicPagesSelected(this)">
+        <input type="file" id="post-media" accept="image/*,video/*" multiple onchange="previewFile(this)">
 
         <form id="post-form" onsubmit="submitPost(event)">
-            <!-- Media Upload / Preview Stage -->
             <div class="media-stage">
                 <div class="dropzone" id="upload-dropzone" role="button" tabindex="0" aria-label="Select media files">
                     <div class="upload-orb">
@@ -507,12 +481,12 @@
                             <line x1="12" y1="3" x2="12" y2="15"></line>
                         </svg>
                     </div>
-                    <div class="drop-title" id="drop-title">Upload video or photo</div>
-                    <div class="drop-sub" id="drop-sub">Vertical shorts, widescreen clips, or high-res photos</div>
-                    <span class="select-file-pill" id="select-file-pill">Select from device</span>
-                    <div class="spec-row" id="spec-row">
+                    <div class="drop-title">Upload photos or video</div>
+                    <div class="drop-sub">Select multiple pictures to swipe left/right, or upload a single photo or video</div>
+                    <span class="select-file-pill">Select from device</span>
+                    <div class="spec-row">
+                        <span class="spec-badge">Multiple Photos</span>
                         <span class="spec-badge">MP4 / WebM</span>
-                        <span class="spec-badge">Up to 2:00</span>
                         <span class="spec-badge">Max 60 MB</span>
                     </div>
                 </div>
@@ -521,17 +495,28 @@
                     <div class="selected-banner">
                         <span class="selected-status">
                             <span class="selected-dot"></span>
-                            <span id="selected-label">Video ready to post</span>
+                            <span id="selected-label">Media ready to post</span>
                         </span>
                         <span id="file-meta-size" class="file-meta-size"></span>
                     </div>
 
                     <img id="img-preview" class="preview-img" alt="Selected preview" style="display: none;">
 
-                    <!-- Comic Multi-Page Preview -->
-                    <div class="comic-pages-wrap" id="comic-pages-wrap">
-                        <div class="comic-pages-grid" id="comic-pages-grid"></div>
-                        <button type="button" class="comic-add-more-btn" onclick="triggerComicPagePicker()">+ Add More Comic Pages</button>
+                    <!-- Multi-Picture Swipe Carousel Preview -->
+                    <div class="multi-photo-stage" id="multi-photo-stage">
+                        <div class="multi-swipe-viewport" id="multi-swipe-viewport">
+                            <div class="multi-swipe-track" id="multi-swipe-track"></div>
+                            <span class="multi-count-badge" id="multi-count-badge">1 / 1</span>
+                        </div>
+                        <div class="multi-nav-row">
+                            <button type="button" class="multi-nav-btn" id="multi-prev-btn" onclick="stepMultiPhoto(-1)">← Prev</button>
+                            <div class="multi-dots" id="multi-dots"></div>
+                            <button type="button" class="multi-nav-btn" id="multi-next-btn" onclick="stepMultiPhoto(1)">Next →</button>
+                        </div>
+                        <div class="multi-strip-bar">
+                            <button type="button" class="mini-btn" onclick="addMorePhotos()">+ Add Photos</button>
+                            <button type="button" class="mini-btn danger" onclick="removeCurrentMultiPhoto()">Remove Current</button>
+                        </div>
                     </div>
 
                     <!-- Simple Custom Video Player -->
@@ -561,24 +546,23 @@
 
                     <div class="preview-toolbar">
                         <div class="file-info">
-                            <span class="media-type-tag" id="media-type-badge">VIDEO</span>
+                            <span class="media-type-tag" id="media-type-badge">PHOTO</span>
                             <span class="file-meta-name" id="file-name"></span>
                         </div>
                         <div class="preview-actions">
-                            <button type="button" class="mini-btn" id="change-media-btn" onclick="handleChangeMediaClick()">Change</button>
+                            <button type="button" class="mini-btn" onclick="triggerMediaPicker()">Change</button>
                             <button type="button" class="mini-btn danger" onclick="removeMedia()">Remove</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Caption & Tags Card -->
             <div class="details-card">
                 <div class="field-header">
                     <span class="field-label">Description &amp; Caption</span>
                     <span class="char-count" id="tag-counter">0 / 6 tags</span>
                 </div>
-                <textarea id="post-text" aria-label="Post caption" placeholder="Describe your comic series, episode, or post... Use @username to mention and #hashtags for discovery." oninput="updateTagCount()"></textarea>
+                <textarea id="post-text" aria-label="Post caption" placeholder="What's on your mind? Use @username to mention and #hashtags for discovery." oninput="updateTagCount()"></textarea>
 
                 <div class="divider"></div>
 
@@ -586,11 +570,11 @@
                     <span class="field-label">Topics &amp; Hashtags</span>
                 </div>
                 <div class="tag-input-row">
-                    <input type="text" id="hashtag-input" class="tag-input" placeholder="Add topic tag (e.g. comic)" aria-label="Add a hashtag" onkeydown="if(event.key==='Enter'){event.preventDefault();addHashtag();}">
+                    <input type="text" id="hashtag-input" class="tag-input" placeholder="Add topic tag (e.g. photography)" aria-label="Add a hashtag" onkeydown="if(event.key==='Enter'){event.preventDefault();addHashtag();}">
                     <button type="button" class="tag-add-btn" onclick="addHashtag()">+ Add</button>
                 </div>
                 <div class="tag-bar" id="quick-tags">
-                    <button type="button" class="tag-chip" onclick="insertTag('comic')">#comic</button>
+                    <button type="button" class="tag-chip" onclick="insertTag('photography')">#photography</button>
                     <button type="button" class="tag-chip" onclick="insertTag('trending')">#trending</button>
                     <button type="button" class="tag-chip" onclick="insertTag('shorts')">#shorts</button>
                     <button type="button" class="tag-chip" onclick="insertTag('gaming')">#gaming</button>
@@ -599,7 +583,6 @@
                 </div>
             </div>
 
-            <!-- Live Upload Progress -->
             <div class="progress-card" id="publish-progress">
                 <div class="progress-top">
                     <span class="progress-label" id="publish-status-text">Preparing media...</span>
@@ -633,16 +616,17 @@
         </a>
     </footer>
 
-    <script src="app.js?v=6"></script>
+    <script src="app.js?v=7"></script>
     <script>
         const currentUser = requireAuth();
         const MAX_HASHTAGS = 6;
         const MAX_VIDEO_SECONDS = 120;
         const MAX_MEDIA_BYTES = 60 * 1024 * 1024;
-        const MAX_COMIC_PAGES = 25;
+        const MAX_PHOTOS_PER_POST = 15;
 
-        let _createMode = 'standard'; // 'standard' | 'comic'
-        let _comicPages = []; // [{ file: File, url: string }]
+        let _photoItems = []; // [{ file: File, url: string }]
+        let _multiIndex = 0;
+        let _appendPhotosMode = false;
         let _previewBlobUrl = null;
         let _selectedDuration = null;
 
@@ -663,70 +647,23 @@
         }
 
         function triggerMediaPicker() {
-            if (_createMode === 'comic') {
-                triggerComicPagePicker();
-            } else {
-                const input = document.getElementById('post-media');
-                if (input) {
-                    input.value = '';
-                    input.click();
-                }
-            }
-        }
-
-        function triggerComicPagePicker() {
-            const input = document.getElementById('comic-pages-input');
+            _appendPhotosMode = false;
+            const input = document.getElementById('post-media');
             if (input) {
                 input.value = '';
                 input.click();
             }
         }
 
-        function handleChangeMediaClick() {
-            triggerMediaPicker();
-        }
-
-        function setCreateMode(mode) {
-            if (mode === _createMode) return;
-            hideError();
-            removeMedia();
-            _createMode = mode === 'comic' ? 'comic' : 'standard';
-
-            const stdBtn = document.getElementById('mode-standard-btn');
-            const comicBtn = document.getElementById('mode-comic-btn');
-            const dropTitle = document.getElementById('drop-title');
-            const dropSub = document.getElementById('drop-sub');
-            const specRow = document.getElementById('spec-row');
-
-            const isComic = _createMode === 'comic';
-            stdBtn.classList.toggle('active', !isComic);
-            stdBtn.setAttribute('aria-selected', String(!isComic));
-            comicBtn.classList.toggle('active', isComic);
-            comicBtn.setAttribute('aria-selected', String(isComic));
-
-            if (isComic) {
-                dropTitle.innerText = 'Upload comic series pages';
-                dropSub.innerText = `Select multiple comic page images in reading order (up to ${MAX_COMIC_PAGES} pages)`;
-                specRow.innerHTML = `
-                    <span class="spec-badge">Multiple Images</span>
-                    <span class="spec-badge">Labeled: Comic</span>
-                    <span class="spec-badge">Up to ${MAX_COMIC_PAGES} Pages</span>
-                `;
-                if (!extractTags(document.getElementById('post-text').value).includes('#comic')) {
-                    insertTag('comic');
-                }
-            } else {
-                dropTitle.innerText = 'Upload video or photo';
-                dropSub.innerText = 'Vertical shorts, widescreen clips, or high-res photos';
-                specRow.innerHTML = `
-                    <span class="spec-badge">MP4 / WebM</span>
-                    <span class="spec-badge">Up to 2:00</span>
-                    <span class="spec-badge">Max 60 MB</span>
-                `;
+        function addMorePhotos() {
+            _appendPhotosMode = true;
+            const input = document.getElementById('post-media');
+            if (input) {
+                input.value = '';
+                input.click();
             }
         }
 
-        // --- Simple Custom Video Player Logic ---
         const vidEl = document.getElementById('video-preview');
         const playerBox = document.getElementById('simple-player');
 
@@ -793,7 +730,6 @@
         });
         vidEl.addEventListener('click', togglePlayVideo);
 
-        // --- Dropzone & File Selection ---
         const dropzone = document.getElementById('upload-dropzone');
         dropzone.addEventListener('click', (e) => {
             e.preventDefault();
@@ -821,13 +757,9 @@
         dropzone.addEventListener('drop', e => {
             const files = e.dataTransfer?.files;
             if (!files || !files.length) return;
-            if (_createMode === 'comic') {
-                addComicFiles(Array.from(files));
-            } else {
-                const input = document.getElementById('post-media');
-                input.files = files;
-                previewFile(input);
-            }
+            const input = document.getElementById('post-media');
+            input.files = files;
+            previewFile(input);
         });
 
         function formatBytes(bytes) {
@@ -904,92 +836,114 @@
             return /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(file.name || '');
         }
 
-        function renderComicPagesPreview() {
-            const grid = document.getElementById('comic-pages-grid');
-            const wrapEl = document.getElementById('preview-wrap');
-            const comicWrap = document.getElementById('comic-pages-wrap');
-            const imgEl = document.getElementById('img-preview');
-            const typeBadge = document.getElementById('media-type-badge');
-            const selectedLabel = document.getElementById('selected-label');
+        function updateMultiPhotoPosition(targetIdx, animate = true) {
+            const track = document.getElementById('multi-swipe-track');
+            const total = _photoItems.length;
+            if (!track || !total) return;
 
-            if (!_comicPages.length) {
-                comicWrap.classList.remove('active');
-                wrapEl.classList.remove('active');
-                dropzone.classList.remove('hidden');
-                document.getElementById('file-name').innerText = '';
-                document.getElementById('file-meta-size').innerText = '';
+            _multiIndex = Math.max(0, Math.min(total - 1, targetIdx));
+            track.style.transition = animate ? 'transform 0.22s ease' : 'none';
+            track.style.transform = `translateX(${-_multiIndex * 100}%)`;
+
+            document.getElementById('multi-count-badge').innerText = `${_multiIndex + 1} / ${total}`;
+            document.getElementById('multi-prev-btn').disabled = _multiIndex === 0;
+            document.getElementById('multi-next-btn').disabled = _multiIndex === total - 1;
+            document.getElementById('file-name').innerText = _photoItems[_multiIndex]?.file?.name || `Photo ${_multiIndex + 1}`;
+
+            const dots = document.querySelectorAll('#multi-dots .multi-dot');
+            dots.forEach((d, idx) => d.classList.toggle('active', idx === _multiIndex));
+        }
+
+        function stepMultiPhoto(delta) {
+            updateMultiPhotoPosition(_multiIndex + delta, true);
+        }
+
+        function removeCurrentMultiPhoto() {
+            if (!_photoItems.length) return;
+            const [removed] = _photoItems.splice(_multiIndex, 1);
+            if (removed && removed.url) {
+                try { URL.revokeObjectURL(removed.url); } catch (_) {}
+            }
+            if (!_photoItems.length) {
+                removeMedia();
                 return;
             }
+            _multiIndex = Math.min(_multiIndex, _photoItems.length - 1);
+            renderMultiPhotoStage();
+        }
+
+        function bindMultiPhotoSwipe() {
+            const viewport = document.getElementById('multi-swipe-viewport');
+            const track = document.getElementById('multi-swipe-track');
+            if (!viewport || !track || viewport.dataset.swipeBound === '1') return;
+            viewport.dataset.swipeBound = '1';
+
+            let startX = 0;
+            let currentX = 0;
+            let dragging = false;
+
+            viewport.addEventListener('touchstart', (e) => {
+                if (!_photoItems.length || !e.touches.length) return;
+                startX = e.touches[0].clientX;
+                currentX = startX;
+                dragging = true;
+                track.style.transition = 'none';
+            }, { passive: true });
+
+            viewport.addEventListener('touchmove', (e) => {
+                if (!dragging || !e.touches.length) return;
+                currentX = e.touches[0].clientX;
+                const dx = currentX - startX;
+                const width = viewport.clientWidth || 1;
+                track.style.transform = `translateX(${(-_multiIndex * 100) + (dx / width) * 100}%)`;
+            }, { passive: true });
+
+            viewport.addEventListener('touchend', () => {
+                if (!dragging) return;
+                dragging = false;
+                const dx = currentX - startX;
+                const threshold = (viewport.clientWidth || 300) * 0.2;
+                if (dx < -threshold && _multiIndex < _photoItems.length - 1) {
+                    updateMultiPhotoPosition(_multiIndex + 1, true);
+                } else if (dx > threshold && _multiIndex > 0) {
+                    updateMultiPhotoPosition(_multiIndex - 1, true);
+                } else {
+                    updateMultiPhotoPosition(_multiIndex, true);
+                }
+            });
+        }
+
+        function renderMultiPhotoStage() {
+            const wrapEl = document.getElementById('preview-wrap');
+            const multiStage = document.getElementById('multi-photo-stage');
+            const track = document.getElementById('multi-swipe-track');
+            const dotsEl = document.getElementById('multi-dots');
+            const imgEl = document.getElementById('img-preview');
 
             imgEl.style.display = 'none';
             playerBox.style.display = 'none';
             dropzone.classList.add('hidden');
             wrapEl.classList.add('active');
-            comicWrap.classList.add('active');
+            multiStage.classList.add('active');
 
-            typeBadge.innerText = 'COMIC';
-            selectedLabel.innerText = `${_comicPages.length} comic ${_comicPages.length === 1 ? 'page' : 'pages'} ready`;
-            document.getElementById('file-name').innerText = `Comic Series (${_comicPages.length} pages)`;
+            document.getElementById('media-type-badge').innerText = 'PHOTOS';
+            document.getElementById('selected-label').innerText = `${_photoItems.length} photos (swipe left/right)`;
 
-            const totalBytes = _comicPages.reduce((sum, item) => sum + (item.file.size || 0), 0);
+            const totalBytes = _photoItems.reduce((acc, p) => acc + (p.file.size || 0), 0);
             document.getElementById('file-meta-size').innerText = formatBytes(totalBytes);
 
-            grid.innerHTML = _comicPages.map((page, idx) => `
-                <div class="comic-page-tile">
-                    <span class="comic-page-num">P.${idx + 1}</span>
-                    <img class="comic-page-thumb" src="${escapeHtml(page.url)}" alt="Comic page ${idx + 1}">
-                    <div class="comic-page-bar">
-                        <button type="button" class="comic-page-btn" ${idx === 0 ? 'disabled' : ''} onclick="moveComicPage(${idx}, -1)" title="Move page earlier">←</button>
-                        <button type="button" class="comic-page-btn" ${idx === _comicPages.length - 1 ? 'disabled' : ''} onclick="moveComicPage(${idx}, 1)" title="Move page later">→</button>
-                        <button type="button" class="comic-page-btn del" onclick="removeComicPage(${idx})" title="Remove page">✕</button>
-                    </div>
+            track.innerHTML = _photoItems.map((item, i) => `
+                <div class="multi-swipe-slide">
+                    <img src="${escapeHtml(item.url)}" draggable="false" alt="Photo ${i + 1}">
                 </div>
             `).join('');
-        }
 
-        function addComicFiles(files) {
-            hideError();
-            for (const file of files) {
-                if (!isLikelyImageFile(file)) {
-                    showError('Comic pages must be image files (JPG, PNG, WebP, GIF).');
-                    continue;
-                }
-                if (file.size > MAX_MEDIA_BYTES) {
-                    showError(`"${file.name}" exceeds the 60MB limit.`);
-                    continue;
-                }
-                if (_comicPages.length >= MAX_COMIC_PAGES) {
-                    showError(`Maximum of ${MAX_COMIC_PAGES} comic pages allowed.`);
-                    break;
-                }
-                _comicPages.push({
-                    file,
-                    url: URL.createObjectURL(file)
-                });
-            }
-            renderComicPagesPreview();
-        }
+            dotsEl.innerHTML = _photoItems.map((_, i) => `
+                <button type="button" class="multi-dot ${i === _multiIndex ? 'active' : ''}" onclick="updateMultiPhotoPosition(${i}, true)" aria-label="Photo ${i + 1}"></button>
+            `).join('');
 
-        function handleComicPagesSelected(input) {
-            const files = input && input.files ? Array.from(input.files) : [];
-            input.value = '';
-            if (files.length) addComicFiles(files);
-        }
-
-        function moveComicPage(index, delta) {
-            const target = index + delta;
-            if (target < 0 || target >= _comicPages.length) return;
-            const [item] = _comicPages.splice(index, 1);
-            _comicPages.splice(target, 0, item);
-            renderComicPagesPreview();
-        }
-
-        function removeComicPage(index) {
-            const [removed] = _comicPages.splice(index, 1);
-            if (removed && removed.url) {
-                try { URL.revokeObjectURL(removed.url); } catch (_) {}
-            }
-            renderComicPagesPreview();
+            bindMultiPhotoSwipe();
+            updateMultiPhotoPosition(Math.min(_multiIndex, _photoItems.length - 1), false);
         }
 
         function getVideoDurationSeconds(file) {
@@ -1015,41 +969,77 @@
                 };
 
                 const timer = setTimeout(() => finish(null), 5000);
-
                 probe.preload = 'metadata';
                 probe.muted = true;
                 probe.playsInline = true;
-
                 probe.onloadedmetadata = () => {
                     const dur = probe.duration;
                     finish(isFinite(dur) && dur > 0 ? dur : null);
                 };
-
                 probe.onerror = () => finish(null);
-
                 probe.src = url;
             });
         }
 
         async function previewFile(input) {
             const files = input && input.files ? Array.from(input.files) : [];
+            const append = _appendPhotosMode;
+            _appendPhotosMode = false;
             if (!files.length) return;
 
-            if (_createMode === 'comic') {
-                input.value = '';
-                addComicFiles(files);
+            hideError();
+            _selectedDuration = null;
+
+            const imageFiles = files.filter(isLikelyImageFile);
+            const videoFiles = files.filter(isLikelyVideoFile);
+
+            if (append && imageFiles.length > 0) {
+                for (const f of imageFiles) {
+                    if (f.size > MAX_MEDIA_BYTES) {
+                        showError(`"${f.name}" exceeds the 60MB limit.`);
+                        continue;
+                    }
+                    if (_photoItems.length >= MAX_PHOTOS_PER_POST) {
+                        showError(`Maximum of ${MAX_PHOTOS_PER_POST} photos per post.`);
+                        break;
+                    }
+                    _photoItems.push({ file: f, url: URL.createObjectURL(f) });
+                }
+                renderMultiPhotoStage();
+                return;
+            }
+
+            if (imageFiles.length > 1 && videoFiles.length === 0) {
+                removeMedia();
+                for (const f of imageFiles) {
+                    if (f.size > MAX_MEDIA_BYTES) {
+                        showError(`"${f.name}" exceeds the 60MB limit.`);
+                        continue;
+                    }
+                    if (_photoItems.length >= MAX_PHOTOS_PER_POST) {
+                        showError(`Maximum of ${MAX_PHOTOS_PER_POST} photos per post.`);
+                        break;
+                    }
+                    _photoItems.push({ file: f, url: URL.createObjectURL(f) });
+                }
+                _multiIndex = 0;
+                renderMultiPhotoStage();
                 return;
             }
 
             const file = files[0];
-            hideError();
-            _selectedDuration = null;
-
             if (file.size > MAX_MEDIA_BYTES) {
                 removeMedia();
                 showError('File exceeds the 60MB limit.');
                 return;
             }
+
+            // Reset multi-photo carousel if switching to single item
+            for (const p of _photoItems) {
+                if (p.url) { try { URL.revokeObjectURL(p.url); } catch (_) {} }
+            }
+            _photoItems = [];
+            document.getElementById('multi-photo-stage').classList.remove('active');
 
             const imgEl = document.getElementById('img-preview');
             const wrapEl = document.getElementById('preview-wrap');
@@ -1105,27 +1095,25 @@
                 return;
             }
 
-            document.getElementById('file-name').innerText = file.name || 'video.mp4';
+            document.getElementById('file-name').innerText = file.name || 'media';
             document.getElementById('file-meta-size').innerText = formatBytes(file.size);
         }
 
         function removeMedia() {
             const input = document.getElementById('post-media');
-            const comicInput = document.getElementById('comic-pages-input');
             const imgEl = document.getElementById('img-preview');
 
             if (input) input.value = '';
-            if (comicInput) comicInput.value = '';
             _selectedDuration = null;
+            _multiIndex = 0;
 
-            for (const p of _comicPages) {
-                if (p && p.url) {
-                    try { URL.revokeObjectURL(p.url); } catch (_) {}
-                }
+            for (const p of _photoItems) {
+                if (p && p.url) { try { URL.revokeObjectURL(p.url); } catch (_) {} }
             }
-            _comicPages = [];
-            document.getElementById('comic-pages-grid').innerHTML = '';
-            document.getElementById('comic-pages-wrap').classList.remove('active');
+            _photoItems = [];
+            document.getElementById('multi-swipe-track').innerHTML = '';
+            document.getElementById('multi-dots').innerHTML = '';
+            document.getElementById('multi-photo-stage').classList.remove('active');
 
             imgEl.removeAttribute('src');
             imgEl.style.display = 'none';
@@ -1160,9 +1148,7 @@
                         if (compressed && compressed.size > 0 && compressed.size <= MAX_MEDIA_BYTES) {
                             return compressed;
                         }
-                    } catch (e) {
-                        console.warn('Video compression skipped, uploading original file:', e);
-                    }
+                    } catch (e) {}
                 }
                 return file;
             } else {
@@ -1170,9 +1156,7 @@
                     try {
                         const compressed = await compressImage(file, 1440, 0.85);
                         if (compressed && compressed.size > 0) return compressed;
-                    } catch (e) {
-                        console.warn('Image compression skipped, uploading original file:', e);
-                    }
+                    } catch (e) {}
                 }
                 return file;
             }
@@ -1228,8 +1212,7 @@
                             setTimeout(sendAttempt, 900 * attempt);
                         } else {
                             reject(new Error(
-                                `Network/CORS error posting to ${url} (status: ${xhr.status || 0}). ` +
-                                `Check WORKER_ORIGIN, Bearer token, file size, and /api/posts/create OPTIONS/POST CORS headers.`
+                                `Network/CORS error posting to ${url} (status: ${xhr.status || 0}).`
                             ));
                         }
                     };
@@ -1238,7 +1221,7 @@
                         if (attempt <= maxRetries) {
                             setTimeout(sendAttempt, 900 * attempt);
                         } else {
-                            reject(new Error('Upload timed out after 2 minutes. Try a smaller video clip.'));
+                            reject(new Error('Upload timed out after 2 minutes. Try a smaller file.'));
                         }
                     };
 
@@ -1264,20 +1247,11 @@
             e.preventDefault();
             hideError();
 
-            let text = document.getElementById('post-text').value.trim();
-            const isComicMode = _createMode === 'comic';
-            const media = isComicMode ? null : document.getElementById('post-media').files[0];
+            const text = document.getElementById('post-text').value.trim();
+            const singleMedia = document.getElementById('post-media').files[0];
 
-            if (isComicMode) {
-                if (!_comicPages.length) {
-                    showError('Select at least one comic page image to publish a comic series.');
-                    return;
-                }
-                if (!extractTags(text).includes('#comic')) {
-                    text = text ? `${text} #comic` : '#comic';
-                }
-            } else if (!text && !media) {
-                showError('Add a caption, photo, or video before publishing.');
+            if (!text && !_photoItems.length && !singleMedia) {
+                showError('Add a caption, photos, or video before publishing.');
                 return;
             }
 
@@ -1293,41 +1267,28 @@
                 const formData = new FormData();
                 formData.append('content', text);
 
-                if (isComicMode) {
-                    formData.append('postType', 'comic');
-                    formData.append('post_type', 'comic');
-                    formData.append('isComic', 'true');
-                    formData.append('is_comic', '1');
-                    formData.append('pageCount', String(_comicPages.length));
-
-                    const preparedPages = [];
-                    for (let i = 0; i < _comicPages.length; i++) {
-                        setPublishStep(`Optimizing page ${i + 1} of ${_comicPages.length}...`, 10 + (i / _comicPages.length) * 15);
-                        const pageFile = _comicPages[i].file;
-                        if (pageFile.size > MAX_MEDIA_BYTES) {
-                            throw new Error(`Page ${i + 1} exceeds the 60MB limit.`);
+                if (_photoItems.length > 0) {
+                    for (let i = 0; i < _photoItems.length; i++) {
+                        setPublishStep(`Optimizing photo ${i + 1} of ${_photoItems.length}...`, 10 + (i / _photoItems.length) * 15);
+                        const pFile = _photoItems[i].file;
+                        if (pFile.size > MAX_MEDIA_BYTES) {
+                            throw new Error(`Photo ${i + 1} exceeds the 60MB limit.`);
                         }
-                        const prepared = await prepareMediaForUpload(pageFile);
+                        const prepared = await prepareMediaForUpload(pFile);
                         const uploadFile = prepared instanceof File && prepared.type
                             ? prepared
-                            : new File([prepared], prepared.name || pageFile.name || `comic-page-${i + 1}.jpg`, { type: prepared.type || pageFile.type || 'image/jpeg' });
-                        preparedPages.push(uploadFile);
+                            : new File([prepared], prepared.name || pFile.name || `photo-${i + 1}.jpg`, { type: prepared.type || pFile.type || 'image/jpeg' });
+                        formData.append('media', uploadFile, uploadFile.name);
                     }
-
-                    preparedPages.forEach((pf, idx) => {
-                        formData.append('media', pf, pf.name);
-                        formData.append('comicPages', pf, pf.name);
-                        formData.append(`page_${idx}`, pf, pf.name);
-                    });
-                } else if (media) {
-                    if (media.size > MAX_MEDIA_BYTES) {
+                } else if (singleMedia) {
+                    if (singleMedia.size > MAX_MEDIA_BYTES) {
                         throw new Error('File exceeds the 60MB limit.');
                     }
 
                     if (!vidEl.paused) vidEl.pause();
 
-                    if (isLikelyVideoFile(media)) {
-                        const dur = _selectedDuration !== null ? _selectedDuration : await getVideoDurationSeconds(media);
+                    if (isLikelyVideoFile(singleMedia)) {
+                        const dur = _selectedDuration !== null ? _selectedDuration : await getVideoDurationSeconds(singleMedia);
                         if (dur !== null && dur > MAX_VIDEO_SECONDS) {
                             throw new Error('Videos cannot exceed 2 minutes (2:00).');
                         }
@@ -1336,21 +1297,20 @@
                         setPublishStep('Optimizing photo...', 15);
                     }
 
-                    const toUpload = await prepareMediaForUpload(media);
-
+                    const toUpload = await prepareMediaForUpload(singleMedia);
                     if (!toUpload || toUpload.size === 0) {
                         throw new Error('Selected media file could not be read. Please re-select it.');
                     }
 
-                    const fallbackType = isLikelyVideoFile(media) ? 'video/mp4' : (media.type || 'application/octet-stream');
+                    const fallbackType = isLikelyVideoFile(singleMedia) ? 'video/mp4' : (singleMedia.type || 'application/octet-stream');
                     const uploadFile = toUpload instanceof File && toUpload.type
                         ? toUpload
-                        : new File([toUpload], toUpload.name || media.name || 'upload.mp4', { type: toUpload.type || fallbackType });
+                        : new File([toUpload], toUpload.name || singleMedia.name || 'upload.mp4', { type: toUpload.type || fallbackType });
                     formData.append('media', uploadFile, uploadFile.name);
                 }
 
                 setButtonsDisabled(true, 'Uploading...');
-                setPublishStep(isComicMode ? `Uploading ${_comicPages.length} comic pages...` : 'Uploading to Nvaritia...', 25);
+                setPublishStep('Uploading to Nvaritia...', 25);
 
                 await uploadFormDataWithRetry(
                     `${WORKER_ORIGIN}/api/posts/create`,
