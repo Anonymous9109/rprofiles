@@ -218,6 +218,114 @@ html.dark .nv-video-wrap { border-color: #262626; }
     pointer-events: none;
 }
 
+/* Comic Series Label & Multi-Page Viewer */
+.nv-comic-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: #111111;
+    color: #ffffff;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+html.dark .nv-comic-badge {
+    background: #ffffff;
+    color: #000000;
+}
+.nv-comic-viewer {
+    position: relative;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #e5e5e5;
+    background: #09090b;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+html.dark .nv-comic-viewer {
+    border-color: #262626;
+}
+.nv-comic-stage {
+    position: relative;
+    width: 100%;
+    min-height: 220px;
+    max-height: 520px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+}
+.nv-comic-page-img {
+    width: 100%;
+    max-height: 520px;
+    object-fit: contain;
+    display: block;
+    user-select: none;
+}
+.nv-comic-counter {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    pointer-events: none;
+}
+.nv-comic-nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    background: #141417;
+    border-top: 1px solid #262626;
+}
+.nv-comic-nav-btn {
+    background: #27272a;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nv-comic-nav-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.nv-comic-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    max-width: 60%;
+    padding: 2px 0;
+}
+.nv-comic-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.nv-comic-dot.active {
+    width: 16px;
+    border-radius: 999px;
+    background: #fff;
+}
+
 /* Comments Slide-In Page from Right */
 .comments-drawer { position: fixed; top: 0; right: -100%; width: 100%; height: 100vh; height: 100dvh; max-height: 100%; background: #fff; z-index: 2100; transition: right 0.28s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; overflow: hidden; will-change: right; pointer-events: auto; }
 .comments-drawer.open { right: 0; pointer-events: auto; }
@@ -1089,7 +1197,78 @@ function formatVideoTime(sec) {
     return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function renderPostMediaHtml(mediaUrl) {
+function extractComicPages(post) {
+    if (!post || typeof post !== "object") return [];
+    const rawList = post.comic_pages || post.comicPages || post.media_urls || post.mediaUrls || post.pages || post.images || [];
+    let pages = [];
+
+    if (Array.isArray(rawList)) {
+        pages = rawList.map(item => {
+            if (typeof item === "string") return item.trim();
+            if (item && typeof item === "object") return String(item.url || item.media_url || item.src || "").trim();
+            return "";
+        }).filter(Boolean);
+    } else if (typeof rawList === "string" && rawList.trim()) {
+        try {
+            const parsed = JSON.parse(rawList);
+            if (Array.isArray(parsed)) {
+                pages = parsed.map(x => typeof x === "string" ? x.trim() : String(x?.url || x?.media_url || "").trim()).filter(Boolean);
+            }
+        } catch (_) {
+            pages = rawList.split(",").map(s => s.trim()).filter(Boolean);
+        }
+    }
+
+    if (!pages.length && post.media_url) {
+        pages = [String(post.media_url).trim()];
+    }
+    return pages;
+}
+
+function isComicPost(post) {
+    if (!post || typeof post !== "object") return false;
+    const typeVal = String(post.post_type || post.postType || post.type || "").toLowerCase();
+    if (typeVal === "comic" || typeVal === "comic_series") return true;
+    if (post.is_comic === true || post.is_comic === 1 || post.is_comic === "1" || post.isComic === true) return true;
+    const pages = extractComicPages(post);
+    if (pages.length > 1) return true;
+    return /(?:^|\s)#comic(?=$|\s|[.,!?])/i.test(String(post.content || ""));
+}
+
+function renderComicLabelHtml(post) {
+    if (!isComicPost(post)) return "";
+    const pages = extractComicPages(post);
+    const pageSuffix = pages.length > 1 ? ` · ${pages.length}p` : "";
+    return `<span class="nv-comic-badge" title="Comic Series">Comic${pageSuffix}</span>`;
+}
+
+function renderPostMediaHtml(mediaUrl, post = null) {
+    const pages = extractComicPages(post || { media_url: mediaUrl });
+    const comic = isComicPost(post || { media_url: mediaUrl });
+
+    if (comic && pages.length) {
+        const dotsHtml = pages.map((_, idx) =>
+            `<button type="button" class="nv-comic-dot ${idx === 0 ? 'active' : ''}" data-comic-dot="${idx}" aria-label="Go to page ${idx + 1}"></button>`
+        ).join("");
+        const encodedPages = encodeURIComponent(JSON.stringify(pages));
+
+        return `
+            <div class="nv-comic-viewer" data-comic-pages="${encodedPages}" data-comic-index="0" onclick="event.stopPropagation()">
+                <div class="nv-comic-stage">
+                    <img class="nv-comic-page-img" src="${escapeHtml(pages[0])}" loading="lazy" alt="Comic page 1">
+                    <span class="nv-comic-counter">1 / ${pages.length}</span>
+                </div>
+                ${pages.length > 1 ? `
+                    <div class="nv-comic-nav-bar">
+                        <button type="button" class="nv-comic-nav-btn nv-comic-prev" disabled>← Prev</button>
+                        <div class="nv-comic-dots">${dotsHtml}</div>
+                        <button type="button" class="nv-comic-nav-btn nv-comic-next">Next →</button>
+                    </div>
+                ` : ""}
+            </div>
+        `;
+    }
+
     if (!mediaUrl) return "";
     if (isVideoMediaUrl(mediaUrl)) {
         return `
@@ -1110,6 +1289,55 @@ function renderPostMediaHtml(mediaUrl) {
         `;
     }
     return `<img class="post-media" src="${escapeHtml(mediaUrl)}" loading="lazy" alt="Post media">`;
+}
+
+function bindComicViewers(rootEl = document) {
+    rootEl.querySelectorAll(".nv-comic-viewer").forEach(viewer => {
+        if (viewer.dataset.comicBound === "1") return;
+        viewer.dataset.comicBound = "1";
+
+        let pages = [];
+        try {
+            pages = JSON.parse(decodeURIComponent(viewer.dataset.comicPages || "[]"));
+        } catch (_) {}
+        if (!Array.isArray(pages) || !pages.length) return;
+
+        let idx = Number(viewer.dataset.comicIndex || "0") || 0;
+        const imgEl = viewer.querySelector(".nv-comic-page-img");
+        const counterEl = viewer.querySelector(".nv-comic-counter");
+        const prevBtn = viewer.querySelector(".nv-comic-prev");
+        const nextBtn = viewer.querySelector(".nv-comic-next");
+        const dots = [...viewer.querySelectorAll(".nv-comic-dot")];
+
+        const goToPage = (nextIdx) => {
+            idx = Math.max(0, Math.min(pages.length - 1, nextIdx));
+            viewer.dataset.comicIndex = String(idx);
+            if (imgEl) {
+                imgEl.src = pages[idx];
+                imgEl.alt = `Comic page ${idx + 1}`;
+            }
+            if (counterEl) counterEl.textContent = `${idx + 1} / ${pages.length}`;
+            if (prevBtn) prevBtn.disabled = idx === 0;
+            if (nextBtn) nextBtn.disabled = idx === pages.length - 1;
+            dots.forEach((d, dIdx) => d.classList.toggle("active", dIdx === idx));
+        };
+
+        if (prevBtn) prevBtn.addEventListener("click", (e) => { e.stopPropagation(); goToPage(idx - 1); });
+        if (nextBtn) nextBtn.addEventListener("click", (e) => { e.stopPropagation(); goToPage(idx + 1); });
+        dots.forEach((d, dIdx) => d.addEventListener("click", (e) => { e.stopPropagation(); goToPage(dIdx); }));
+
+        let startX = null;
+        viewer.addEventListener("pointerdown", (e) => { startX = e.clientX; });
+        viewer.addEventListener("pointerup", (e) => {
+            if (startX === null) return;
+            const dx = e.clientX - startX;
+            startX = null;
+            if (Math.abs(dx) > 40) {
+                if (dx < 0 && idx < pages.length - 1) goToPage(idx + 1);
+                if (dx > 0 && idx > 0) goToPage(idx - 1);
+            }
+        });
+    });
 }
 
 function bindCustomVideoPlayers(rootEl = document) {
@@ -1205,6 +1433,11 @@ function bindCustomVideoPlayers(rootEl = document) {
     });
 }
 
+window.extractComicPages = extractComicPages;
+window.isComicPost = isComicPost;
+window.renderComicLabelHtml = renderComicLabelHtml;
+window.renderPostMediaHtml = renderPostMediaHtml;
+window.bindComicViewers = bindComicViewers;
 window.bindCustomVideoPlayers = bindCustomVideoPlayers;
 
 function updatePostCommentCount(postId, count) {
@@ -1313,6 +1546,7 @@ async function renderPosts(posts, container, options = {}) {
         const authorPfp = getAvatarSrc(rawAuthorPfp, authorSeed);
         const authorVerified = post.verified !== undefined ? post.verified : (fallbackAuthor && fallbackAuthor.verified);
         const initialCommentsCount = post.comments_count ?? post.comment_count ?? post.commentsCount ?? 0;
+        const comicPages = extractComicPages(post);
 
         _sharedPostCache.set(post.id, {
             id: post.id,
@@ -1320,7 +1554,7 @@ async function renderPosts(posts, container, options = {}) {
             username: authorUsername,
             display_name: authorDisplayName,
             content: post.content || "",
-            media_url: post.media_url || ""
+            media_url: post.media_url || comicPages[0] || ""
         });
 
         const isOwner = !!(viewer && viewer.email && authorEmail && viewer.email.toLowerCase() === authorEmail.toLowerCase());
@@ -1363,14 +1597,14 @@ async function renderPosts(posts, container, options = {}) {
                     <img class="post-avatar" src="${escapeHtml(authorPfp)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(authorSeed)}');">
                 </div>
                 <div style="flex-grow: 1;">
-                    <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(authorDisplayName)}</a>${renderVerifiedBadge(authorVerified)}
+                    <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(authorDisplayName)}</a>${renderVerifiedBadge(authorVerified)}${renderComicLabelHtml(post)}
                     <br><span class="post-timestamp">${new Date(post.created_at).toLocaleString()}</span>
                 </div>
                 ${ownerOrSafetyControls}
             </div>
         `;
 
-        const mediaHtml = renderPostMediaHtml(post.media_url);
+        const mediaHtml = renderPostMediaHtml(post.media_url, post);
 
         postEl.innerHTML = `
             ${authorRowHtml}
@@ -1400,6 +1634,7 @@ async function renderPosts(posts, container, options = {}) {
     }
 
     bindCustomVideoPlayers(container);
+    bindComicViewers(container);
 
     if (highlightPostId && observer) {
         const target = container.querySelector(`.post-box[data-post-id="${highlightPostId}"]`);
