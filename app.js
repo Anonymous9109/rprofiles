@@ -1,3 +1,4 @@
+
 const WORKER_ORIGIN = "https://icy-glitter-5cd3.socials-73a.workers.dev";
 
 function getFallbackSvgDataUri(seed = "nvaritia") {
@@ -216,130 +217,6 @@ html.dark .nv-video-wrap { border-color: #262626; }
     width: 0%;
     background: #ffffff;
     pointer-events: none;
-}
-
-/* Comic Series Label & Multi-Page Viewer / Carousel */
-.nv-comic-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    background: #111111;
-    color: #ffffff;
-    margin-left: 6px;
-    vertical-align: middle;
-}
-html.dark .nv-comic-badge {
-    background: #ffffff;
-    color: #000000;
-}
-.nv-comic-viewer {
-    position: relative;
-    width: 100%;
-    border-radius: 8px;
-    border: 1px solid #e5e5e5;
-    background: #09090b;
-    overflow: hidden;
-    margin-bottom: 8px;
-}
-html.dark .nv-comic-viewer {
-    border-color: #262626;
-}
-.nv-comic-stage {
-    position: relative;
-    width: 100%;
-    min-height: 220px;
-    max-height: 520px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #000;
-    overflow: hidden;
-}
-.nv-carousel-track {
-    display: flex;
-    width: 100%;
-    touch-action: pan-y;
-    will-change: transform;
-}
-.nv-carousel-slide {
-    flex: 0 0 100%;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #000;
-}
-.nv-comic-page-img {
-    width: 100%;
-    max-height: 520px;
-    object-fit: contain;
-    display: block;
-    user-select: none;
-}
-.nv-comic-counter {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: rgba(0, 0, 0, 0.72);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    padding: 3px 9px;
-    border-radius: 999px;
-    pointer-events: none;
-    z-index: 2;
-}
-.nv-comic-nav-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px;
-    background: #141417;
-    border-top: 1px solid #262626;
-}
-.nv-comic-nav-btn {
-    background: #27272a;
-    color: #fff;
-    border: none;
-    border-radius: 6px;
-    padding: 5px 11px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-}
-.nv-comic-nav-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-.nv-comic-dots {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    overflow-x: auto;
-    max-width: 60%;
-    padding: 2px 0;
-}
-.nv-comic-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.3);
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-.nv-comic-dot.active {
-    width: 16px;
-    border-radius: 999px;
-    background: #fff;
 }
 
 /* Comments Slide-In Page from Right */
@@ -1213,110 +1090,7 @@ function formatVideoTime(sec) {
     return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function extractPostImages(post) {
-    if (!post || typeof post !== "object") return [];
-    const rawList = post.post_images || post.postImages || post.images || post.media_urls || post.mediaUrls || post.comic_pages || post.comicPages || post.pages || [];
-    let items = [];
-
-    if (Array.isArray(rawList)) {
-        items = rawList.map(item => {
-            if (typeof item === "string") return item.trim();
-            if (item && typeof item === "object") return String(item.url || item.media_url || item.src || "").trim();
-            return "";
-        }).filter(Boolean);
-    } else if (typeof rawList === "string" && rawList.trim()) {
-        try {
-            const parsed = JSON.parse(rawList);
-            if (Array.isArray(parsed)) {
-                items = parsed.map(x => typeof x === "string" ? x.trim() : String(x?.url || x?.media_url || "").trim()).filter(Boolean);
-            }
-        } catch (_) {
-            items = rawList.split(",").map(s => s.trim()).filter(Boolean);
-        }
-    }
-
-    if (!items.length && post.media_url && !isVideoMediaUrl(post.media_url)) {
-        items = [String(post.media_url).trim()];
-    }
-
-    return [...new Set(items)].filter(url => !isVideoMediaUrl(url));
-}
-
-function extractComicPages(post) {
-    if (!post || typeof post !== "object") return [];
-    const rawList = post.comic_pages || post.comicPages || post.media_urls || post.mediaUrls || post.pages || post.images || [];
-    let pages = [];
-
-    if (Array.isArray(rawList)) {
-        pages = rawList.map(item => {
-            if (typeof item === "string") return item.trim();
-            if (item && typeof item === "object") return String(item.url || item.media_url || item.src || "").trim();
-            return "";
-        }).filter(Boolean);
-    } else if (typeof rawList === "string" && rawList.trim()) {
-        try {
-            const parsed = JSON.parse(rawList);
-            if (Array.isArray(parsed)) {
-                pages = parsed.map(x => typeof x === "string" ? x.trim() : String(x?.url || x?.media_url || "").trim()).filter(Boolean);
-            }
-        } catch (_) {
-            pages = rawList.split(",").map(s => s.trim()).filter(Boolean);
-        }
-    }
-
-    if (!pages.length && post.media_url) {
-        pages = [String(post.media_url).trim()];
-    }
-    return pages;
-}
-
-function isComicPost(post) {
-    if (!post || typeof post !== "object") return false;
-    const typeVal = String(post.post_type || post.postType || post.type || "").toLowerCase();
-    if (typeVal === "comic" || typeVal === "comic_series") return true;
-    if (post.is_comic === true || post.is_comic === 1 || post.is_comic === "1" || post.isComic === true) return true;
-    const pages = extractComicPages(post);
-    if (pages.length > 1) return true;
-    return /(?:^|\s)#comic(?=$|\s|[.,!?])/i.test(String(post.content || ""));
-}
-
-function renderComicLabelHtml(post) {
-    if (!isComicPost(post)) return "";
-    const pages = extractComicPages(post);
-    const pageSuffix = pages.length > 1 ? ` · ${pages.length}p` : "";
-    return `<span class="nv-comic-badge" title="Comic Series">Comic${pageSuffix}</span>`;
-}
-
-function renderPostMediaHtml(mediaUrl, post = null) {
-    const pages = extractComicPages(post || { media_url: mediaUrl });
-    const comic = isComicPost(post || { media_url: mediaUrl });
-
-    if (comic && pages.length) {
-        const slidesHtml = pages.map((pageUrl, idx) =>
-            `<div class="nv-carousel-slide"><img class="nv-comic-page-img" src="${escapeHtml(pageUrl)}" loading="lazy" alt="Comic page ${idx + 1}"></div>`
-        ).join("");
-        const dotsHtml = pages.map((_, idx) =>
-            `<button type="button" class="nv-comic-dot ${idx === 0 ? 'active' : ''}" data-comic-dot="${idx}" aria-label="Go to page ${idx + 1}"></button>`
-        ).join("");
-        const encodedPages = encodeURIComponent(JSON.stringify(pages));
-
-        return `
-            <div class="nv-comic-viewer" data-comic-pages="${encodedPages}" data-comic-index="0" onclick="event.stopPropagation()">
-                <div class="nv-comic-stage">
-                    <div class="nv-carousel-track">${slidesHtml}</div>
-                    <span class="nv-comic-counter">1 / ${pages.length}</span>
-                </div>
-                ${pages.length > 1 ? `
-                    <div class="nv-comic-nav-bar">
-                        <button type="button" class="nv-comic-nav-btn nv-comic-prev" disabled>← Prev</button>
-                        <div class="nv-comic-dots">${dotsHtml}</div>
-                        <button type="button" class="nv-comic-nav-btn nv-comic-next">Next →</button>
-                    </div>
-                ` : ""}
-            </div>
-        `;
-    }
-
+function renderPostMediaHtml(mediaUrl) {
     if (!mediaUrl) return "";
     if (isVideoMediaUrl(mediaUrl)) {
         return `
@@ -1337,84 +1111,6 @@ function renderPostMediaHtml(mediaUrl, post = null) {
         `;
     }
     return `<img class="post-media" src="${escapeHtml(mediaUrl)}" loading="lazy" alt="Post media">`;
-}
-
-function bindImageCarousels(rootEl = document) {
-    if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
-    rootEl.querySelectorAll(".nv-comic-viewer").forEach(viewer => {
-        if (viewer.dataset.comicBound === "1") return;
-        viewer.dataset.comicBound = "1";
-
-        let pages = [];
-        try {
-            pages = JSON.parse(decodeURIComponent(viewer.dataset.comicPages || "[]"));
-        } catch (_) {}
-        if (!Array.isArray(pages) || !pages.length) return;
-
-        let idx = Number(viewer.dataset.comicIndex || "0") || 0;
-        const trackEl = viewer.querySelector(".nv-carousel-track");
-        const counterEl = viewer.querySelector(".nv-comic-counter");
-        const prevBtn = viewer.querySelector(".nv-comic-prev");
-        const nextBtn = viewer.querySelector(".nv-comic-next");
-        const dots = [...viewer.querySelectorAll(".nv-comic-dot")];
-
-        const applyTransform = (offsetPx = 0, animate = true) => {
-            if (!trackEl) return;
-            trackEl.style.transition = animate ? "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
-            trackEl.style.transform = `translate3d(calc(${-idx * 100}% + ${offsetPx}px), 0, 0)`;
-        };
-
-        const goToPage = (nextIdx, animate = true) => {
-            idx = Math.max(0, Math.min(pages.length - 1, nextIdx));
-            viewer.dataset.comicIndex = String(idx);
-            applyTransform(0, animate);
-            if (counterEl) counterEl.textContent = `${idx + 1} / ${pages.length}`;
-            if (prevBtn) prevBtn.disabled = idx === 0;
-            if (nextBtn) nextBtn.disabled = idx === pages.length - 1;
-            dots.forEach((d, dIdx) => d.classList.toggle("active", dIdx === idx));
-        };
-
-        goToPage(idx, false);
-
-        if (prevBtn) prevBtn.addEventListener("click", (e) => { e.stopPropagation(); goToPage(idx - 1); });
-        if (nextBtn) nextBtn.addEventListener("click", (e) => { e.stopPropagation(); goToPage(idx + 1); });
-        dots.forEach((d, dIdx) => d.addEventListener("click", (e) => { e.stopPropagation(); goToPage(dIdx); }));
-
-        let startX = null;
-        let dragging = false;
-        viewer.addEventListener("pointerdown", (e) => {
-            if (e.target.closest("button")) return;
-            startX = e.clientX;
-            dragging = true;
-            if (trackEl) trackEl.style.transition = "none";
-        });
-        viewer.addEventListener("pointermove", (e) => {
-            if (!dragging || startX === null) return;
-            const dx = e.clientX - startX;
-            if (Math.abs(dx) > 6) {
-                applyTransform(dx, false);
-            }
-        });
-        const finishDrag = (e) => {
-            if (!dragging || startX === null) return;
-            const dx = (typeof e.clientX === "number" ? e.clientX : startX) - startX;
-            startX = null;
-            dragging = false;
-            if (Math.abs(dx) > 40) {
-                if (dx < 0 && idx < pages.length - 1) {
-                    goToPage(idx + 1);
-                    return;
-                }
-                if (dx > 0 && idx > 0) {
-                    goToPage(idx - 1);
-                    return;
-                }
-            }
-            applyTransform(0, true);
-        };
-        viewer.addEventListener("pointerup", finishDrag);
-        viewer.addEventListener("pointercancel", finishDrag);
-    });
 }
 
 function bindCustomVideoPlayers(rootEl = document) {
@@ -1510,12 +1206,6 @@ function bindCustomVideoPlayers(rootEl = document) {
     });
 }
 
-window.extractPostImages = extractPostImages;
-window.extractComicPages = extractComicPages;
-window.isComicPost = isComicPost;
-window.renderComicLabelHtml = renderComicLabelHtml;
-window.renderPostMediaHtml = renderPostMediaHtml;
-window.bindImageCarousels = bindImageCarousels;
 window.bindCustomVideoPlayers = bindCustomVideoPlayers;
 
 function updatePostCommentCount(postId, count) {
@@ -1624,7 +1314,6 @@ async function renderPosts(posts, container, options = {}) {
         const authorPfp = getAvatarSrc(rawAuthorPfp, authorSeed);
         const authorVerified = post.verified !== undefined ? post.verified : (fallbackAuthor && fallbackAuthor.verified);
         const initialCommentsCount = post.comments_count ?? post.comment_count ?? post.commentsCount ?? 0;
-        const postImages = extractPostImages(post);
 
         _sharedPostCache.set(post.id, {
             id: post.id,
@@ -1632,7 +1321,7 @@ async function renderPosts(posts, container, options = {}) {
             username: authorUsername,
             display_name: authorDisplayName,
             content: post.content || "",
-            media_url: post.media_url || postImages[0] || ""
+            media_url: post.media_url || ""
         });
 
         const isOwner = !!(viewer && viewer.email && authorEmail && viewer.email.toLowerCase() === authorEmail.toLowerCase());
@@ -1675,14 +1364,14 @@ async function renderPosts(posts, container, options = {}) {
                     <img class="post-avatar" src="${escapeHtml(authorPfp)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(authorSeed)}');">
                 </div>
                 <div style="flex-grow: 1;">
-                    <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(authorDisplayName)}</a>${renderVerifiedBadge(authorVerified)}${renderComicLabelHtml(post)}
+                    <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(authorDisplayName)}</a>${renderVerifiedBadge(authorVerified)}
                     <br><span class="post-timestamp">${new Date(post.created_at).toLocaleString()}</span>
                 </div>
                 ${ownerOrSafetyControls}
             </div>
         `;
 
-        const mediaHtml = renderPostMediaHtml(post.media_url, post);
+        const mediaHtml = renderPostMediaHtml(post.media_url);
 
         postEl.innerHTML = `
             ${authorRowHtml}
@@ -1712,7 +1401,6 @@ async function renderPosts(posts, container, options = {}) {
     }
 
     bindCustomVideoPlayers(container);
-    bindImageCarousels(container);
 
     if (highlightPostId && observer) {
         const target = container.querySelector(`.post-box[data-post-id="${highlightPostId}"]`);
