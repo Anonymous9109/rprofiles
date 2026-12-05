@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -69,6 +70,7 @@
         button, input, textarea { font: inherit; color: inherit; }
         :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+        /* Top Studio Bar */
         header {
             position: fixed; top: 0; left: 0; width: 100%; z-index: 100;
             height: calc(56px + env(safe-area-inset-top, 0px));
@@ -105,6 +107,7 @@
         .header-post-btn:active { transform: scale(0.96); }
         .header-post-btn:disabled { opacity: 0.45; cursor: default; }
 
+        /* Main Studio Layout */
         .wrapper { width: 100%; max-width: 600px; margin: 0 auto; padding: 16px; }
 
         .toast-banner {
@@ -116,6 +119,7 @@
         }
         .toast-banner.show { display: flex; }
 
+        /* Media Upload / Preview Stage */
         .media-stage {
             background: var(--surface);
             border: 1px solid var(--line);
@@ -139,7 +143,7 @@
         }
         .upload-orb svg { width: 24px; height: 24px; stroke: var(--text); fill: none; stroke-width: 2; }
         .drop-title { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 4px; }
-        .drop-sub { font-size: 12.5px; color: var(--text-secondary); max-width: 330px; margin-bottom: 14px; }
+        .drop-sub { font-size: 12.5px; color: var(--text-secondary); max-width: 290px; margin-bottom: 14px; }
         .select-file-pill {
             background: var(--accent); color: var(--accent-text);
             padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
@@ -152,6 +156,7 @@
         }
         input[type="file"] { display: none; }
 
+        /* Active Preview Stage (replaces dropzone in place) */
         .preview-stage { display: none; flex-direction: column; background: #000000; }
         .preview-stage.active { display: flex; }
 
@@ -172,106 +177,7 @@
             display: block; width: 100%; max-height: 440px; object-fit: contain; background: #000000;
         }
 
-        /* Multi-Photo Swipe Preview */
-        .multi-photo-stage {
-            display: none;
-            flex-direction: column;
-            background: #000;
-            position: relative;
-        }
-        .multi-photo-stage.active { display: flex; }
-        .multi-swipe-viewport {
-            position: relative;
-            width: 100%;
-            overflow: hidden;
-            background: #000;
-        }
-        .multi-swipe-track {
-            display: flex;
-            width: 100%;
-            touch-action: pan-y;
-            will-change: transform;
-        }
-        .multi-swipe-slide {
-            flex: 0 0 100%;
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #000;
-        }
-        .multi-swipe-slide img {
-            width: 100%;
-            max-height: 440px;
-            object-fit: contain;
-            display: block;
-            user-select: none;
-        }
-        .multi-count-badge {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            background: rgba(0, 0, 0, 0.72);
-            color: #fff;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 3px 9px;
-            border-radius: 999px;
-            z-index: 3;
-        }
-        .multi-nav-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 8px 12px;
-            background: #141417;
-            border-top: 1px solid var(--line);
-        }
-        .multi-nav-btn {
-            background: var(--surface-2);
-            color: var(--text);
-            border: 1px solid var(--line);
-            border-radius: 7px;
-            padding: 4px 10px;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .multi-nav-btn:disabled { opacity: 0.35; cursor: default; }
-        .multi-dots {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            overflow-x: auto;
-            max-width: 65%;
-        }
-        .multi-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            border: none;
-            padding: 0;
-            background: rgba(255, 255, 255, 0.3);
-            cursor: pointer;
-            flex-shrink: 0;
-        }
-        .multi-dot.active {
-            width: 16px;
-            border-radius: 999px;
-            background: #fff;
-        }
-        .multi-strip-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 8px 12px;
-            background: var(--surface);
-            border-top: 1px solid var(--line);
-            font-size: 12px;
-        }
-
+        /* Simple Custom Video Player */
         .simple-player {
             position: relative;
             width: 100%;
@@ -369,6 +275,7 @@
         }
         .mini-btn.danger { color: var(--danger); }
 
+        /* Details Card */
         .details-card {
             background: var(--surface);
             border: 1px solid var(--line);
@@ -412,6 +319,7 @@
         }
         .tag-chip:active { transform: scale(0.96); }
 
+        /* Upload Progress HUD */
         .progress-card {
             display: none; background: var(--surface); border: 1px solid var(--line);
             border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px;
@@ -422,6 +330,7 @@
         .progress-track { width: 100%; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
         .progress-fill { width: 0%; height: 100%; background: var(--accent); transition: width 0.2s ease; }
 
+        /* Primary Submit CTA */
         .btn-publish {
             width: 100%; background: var(--accent); color: var(--accent-text);
             border: none; border-radius: 14px; padding: 15px;
@@ -431,6 +340,7 @@
         .btn-publish:active { transform: scale(0.99); }
         .btn-publish:disabled { opacity: 0.45; cursor: default; }
 
+        /* Bottom Navigation */
         footer {
             position: fixed; bottom: 0; left: 0; width: 100%; z-index: 100;
             height: calc(60px + env(safe-area-inset-bottom, 0px));
@@ -469,11 +379,11 @@
     <div class="wrapper">
         <div id="post-error" class="toast-banner" role="alert"></div>
 
-        <input type="file" id="post-media" accept="image/*,video/*" multiple onchange="previewFile(this)">
-
         <form id="post-form" onsubmit="submitPost(event)">
+            <!-- Media Upload / Preview Stage -->
             <div class="media-stage">
-                <div class="dropzone" id="upload-dropzone" role="button" tabindex="0" aria-label="Select media files">
+                <label class="dropzone" id="upload-dropzone">
+                    <input type="file" id="post-media" accept="image/*,video/*" onchange="previewFile(this)">
                     <div class="upload-orb">
                         <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -481,43 +391,26 @@
                             <line x1="12" y1="3" x2="12" y2="15"></line>
                         </svg>
                     </div>
-                    <div class="drop-title">Upload photos or video</div>
-                    <div class="drop-sub">Select multiple pictures to swipe left/right, or upload a single photo or video</div>
+                    <div class="drop-title">Upload video or photo</div>
+                    <div class="drop-sub">Vertical shorts, widescreen clips, or high-res photos</div>
                     <span class="select-file-pill">Select from device</span>
                     <div class="spec-row">
-                        <span class="spec-badge">Multiple Photos</span>
                         <span class="spec-badge">MP4 / WebM</span>
+                        <span class="spec-badge">Up to 2:00</span>
                         <span class="spec-badge">Max 60 MB</span>
                     </div>
-                </div>
+                </label>
 
                 <div class="preview-stage" id="preview-wrap">
                     <div class="selected-banner">
                         <span class="selected-status">
                             <span class="selected-dot"></span>
-                            <span id="selected-label">Media ready to post</span>
+                            <span id="selected-label">Video ready to post</span>
                         </span>
                         <span id="file-meta-size" class="file-meta-size"></span>
                     </div>
 
                     <img id="img-preview" class="preview-img" alt="Selected preview" style="display: none;">
-
-                    <!-- Multi-Picture Swipe Carousel Preview -->
-                    <div class="multi-photo-stage" id="multi-photo-stage">
-                        <div class="multi-swipe-viewport" id="multi-swipe-viewport">
-                            <div class="multi-swipe-track" id="multi-swipe-track"></div>
-                            <span class="multi-count-badge" id="multi-count-badge">1 / 1</span>
-                        </div>
-                        <div class="multi-nav-row">
-                            <button type="button" class="multi-nav-btn" id="multi-prev-btn" onclick="stepMultiPhoto(-1)">← Prev</button>
-                            <div class="multi-dots" id="multi-dots"></div>
-                            <button type="button" class="multi-nav-btn" id="multi-next-btn" onclick="stepMultiPhoto(1)">Next →</button>
-                        </div>
-                        <div class="multi-strip-bar">
-                            <button type="button" class="mini-btn" onclick="addMorePhotos()">+ Add Photos</button>
-                            <button type="button" class="mini-btn danger" onclick="removeCurrentMultiPhoto()">Remove Current</button>
-                        </div>
-                    </div>
 
                     <!-- Simple Custom Video Player -->
                     <div class="simple-player" id="simple-player" style="display: none;">
@@ -546,23 +439,24 @@
 
                     <div class="preview-toolbar">
                         <div class="file-info">
-                            <span class="media-type-tag" id="media-type-badge">PHOTO</span>
+                            <span class="media-type-tag" id="media-type-badge">VIDEO</span>
                             <span class="file-meta-name" id="file-name"></span>
                         </div>
                         <div class="preview-actions">
-                            <button type="button" class="mini-btn" onclick="triggerMediaPicker()">Change</button>
+                            <button type="button" class="mini-btn" onclick="document.getElementById('post-media').click()">Change</button>
                             <button type="button" class="mini-btn danger" onclick="removeMedia()">Remove</button>
                         </div>
                     </div>
                 </div>
             </div>
 
+            <!-- Caption & Tags Card -->
             <div class="details-card">
                 <div class="field-header">
                     <span class="field-label">Description &amp; Caption</span>
                     <span class="char-count" id="tag-counter">0 / 6 tags</span>
                 </div>
-                <textarea id="post-text" aria-label="Post caption" placeholder="What's on your mind? Use @username to mention and #hashtags for discovery." oninput="updateTagCount()"></textarea>
+                <textarea id="post-text" aria-label="Post caption" placeholder="Describe your video or share a thought... Use @username to mention and #hashtags for discovery." oninput="updateTagCount()"></textarea>
 
                 <div class="divider"></div>
 
@@ -570,11 +464,10 @@
                     <span class="field-label">Topics &amp; Hashtags</span>
                 </div>
                 <div class="tag-input-row">
-                    <input type="text" id="hashtag-input" class="tag-input" placeholder="Add topic tag (e.g. photography)" aria-label="Add a hashtag" onkeydown="if(event.key==='Enter'){event.preventDefault();addHashtag();}">
+                    <input type="text" id="hashtag-input" class="tag-input" placeholder="Add topic tag (e.g. gaming)" aria-label="Add a hashtag" onkeydown="if(event.key==='Enter'){event.preventDefault();addHashtag();}">
                     <button type="button" class="tag-add-btn" onclick="addHashtag()">+ Add</button>
                 </div>
                 <div class="tag-bar" id="quick-tags">
-                    <button type="button" class="tag-chip" onclick="insertTag('photography')">#photography</button>
                     <button type="button" class="tag-chip" onclick="insertTag('trending')">#trending</button>
                     <button type="button" class="tag-chip" onclick="insertTag('shorts')">#shorts</button>
                     <button type="button" class="tag-chip" onclick="insertTag('gaming')">#gaming</button>
@@ -583,6 +476,7 @@
                 </div>
             </div>
 
+            <!-- Live Upload Progress -->
             <div class="progress-card" id="publish-progress">
                 <div class="progress-top">
                     <span class="progress-label" id="publish-status-text">Preparing media...</span>
@@ -616,17 +510,12 @@
         </a>
     </footer>
 
-    <script src="app.js?v=7"></script>
+    <script src="app.js"></script>
     <script>
         const currentUser = requireAuth();
         const MAX_HASHTAGS = 6;
         const MAX_VIDEO_SECONDS = 120;
         const MAX_MEDIA_BYTES = 60 * 1024 * 1024;
-        const MAX_PHOTOS_PER_POST = 15;
-
-        let _photoItems = []; // [{ file: File, url: string }]
-        let _multiIndex = 0;
-        let _appendPhotosMode = false;
         let _previewBlobUrl = null;
         let _selectedDuration = null;
 
@@ -646,24 +535,7 @@
             localStorage.setItem('nv_theme', next);
         }
 
-        function triggerMediaPicker() {
-            _appendPhotosMode = false;
-            const input = document.getElementById('post-media');
-            if (input) {
-                input.value = '';
-                input.click();
-            }
-        }
-
-        function addMorePhotos() {
-            _appendPhotosMode = true;
-            const input = document.getElementById('post-media');
-            if (input) {
-                input.value = '';
-                input.click();
-            }
-        }
-
+        // --- Simple Custom Video Player Logic ---
         const vidEl = document.getElementById('video-preview');
         const playerBox = document.getElementById('simple-player');
 
@@ -730,18 +602,8 @@
         });
         vidEl.addEventListener('click', togglePlayVideo);
 
+        // --- Dropzone & File Selection ---
         const dropzone = document.getElementById('upload-dropzone');
-        dropzone.addEventListener('click', (e) => {
-            e.preventDefault();
-            triggerMediaPicker();
-        });
-        dropzone.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                triggerMediaPicker();
-            }
-        });
-
         ['dragenter', 'dragover'].forEach(evt => {
             dropzone.addEventListener(evt, e => {
                 e.preventDefault();
@@ -756,10 +618,11 @@
         });
         dropzone.addEventListener('drop', e => {
             const files = e.dataTransfer?.files;
-            if (!files || !files.length) return;
-            const input = document.getElementById('post-media');
-            input.files = files;
-            previewFile(input);
+            if (files && files.length) {
+                const input = document.getElementById('post-media');
+                input.files = files;
+                previewFile(input);
+            }
         });
 
         function formatBytes(bytes) {
@@ -836,116 +699,6 @@
             return /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(file.name || '');
         }
 
-        function updateMultiPhotoPosition(targetIdx, animate = true) {
-            const track = document.getElementById('multi-swipe-track');
-            const total = _photoItems.length;
-            if (!track || !total) return;
-
-            _multiIndex = Math.max(0, Math.min(total - 1, targetIdx));
-            track.style.transition = animate ? 'transform 0.22s ease' : 'none';
-            track.style.transform = `translateX(${-_multiIndex * 100}%)`;
-
-            document.getElementById('multi-count-badge').innerText = `${_multiIndex + 1} / ${total}`;
-            document.getElementById('multi-prev-btn').disabled = _multiIndex === 0;
-            document.getElementById('multi-next-btn').disabled = _multiIndex === total - 1;
-            document.getElementById('file-name').innerText = _photoItems[_multiIndex]?.file?.name || `Photo ${_multiIndex + 1}`;
-
-            const dots = document.querySelectorAll('#multi-dots .multi-dot');
-            dots.forEach((d, idx) => d.classList.toggle('active', idx === _multiIndex));
-        }
-
-        function stepMultiPhoto(delta) {
-            updateMultiPhotoPosition(_multiIndex + delta, true);
-        }
-
-        function removeCurrentMultiPhoto() {
-            if (!_photoItems.length) return;
-            const [removed] = _photoItems.splice(_multiIndex, 1);
-            if (removed && removed.url) {
-                try { URL.revokeObjectURL(removed.url); } catch (_) {}
-            }
-            if (!_photoItems.length) {
-                removeMedia();
-                return;
-            }
-            _multiIndex = Math.min(_multiIndex, _photoItems.length - 1);
-            renderMultiPhotoStage();
-        }
-
-        function bindMultiPhotoSwipe() {
-            const viewport = document.getElementById('multi-swipe-viewport');
-            const track = document.getElementById('multi-swipe-track');
-            if (!viewport || !track || viewport.dataset.swipeBound === '1') return;
-            viewport.dataset.swipeBound = '1';
-
-            let startX = 0;
-            let currentX = 0;
-            let dragging = false;
-
-            viewport.addEventListener('touchstart', (e) => {
-                if (!_photoItems.length || !e.touches.length) return;
-                startX = e.touches[0].clientX;
-                currentX = startX;
-                dragging = true;
-                track.style.transition = 'none';
-            }, { passive: true });
-
-            viewport.addEventListener('touchmove', (e) => {
-                if (!dragging || !e.touches.length) return;
-                currentX = e.touches[0].clientX;
-                const dx = currentX - startX;
-                const width = viewport.clientWidth || 1;
-                track.style.transform = `translateX(${(-_multiIndex * 100) + (dx / width) * 100}%)`;
-            }, { passive: true });
-
-            viewport.addEventListener('touchend', () => {
-                if (!dragging) return;
-                dragging = false;
-                const dx = currentX - startX;
-                const threshold = (viewport.clientWidth || 300) * 0.2;
-                if (dx < -threshold && _multiIndex < _photoItems.length - 1) {
-                    updateMultiPhotoPosition(_multiIndex + 1, true);
-                } else if (dx > threshold && _multiIndex > 0) {
-                    updateMultiPhotoPosition(_multiIndex - 1, true);
-                } else {
-                    updateMultiPhotoPosition(_multiIndex, true);
-                }
-            });
-        }
-
-        function renderMultiPhotoStage() {
-            const wrapEl = document.getElementById('preview-wrap');
-            const multiStage = document.getElementById('multi-photo-stage');
-            const track = document.getElementById('multi-swipe-track');
-            const dotsEl = document.getElementById('multi-dots');
-            const imgEl = document.getElementById('img-preview');
-
-            imgEl.style.display = 'none';
-            playerBox.style.display = 'none';
-            dropzone.classList.add('hidden');
-            wrapEl.classList.add('active');
-            multiStage.classList.add('active');
-
-            document.getElementById('media-type-badge').innerText = 'PHOTOS';
-            document.getElementById('selected-label').innerText = `${_photoItems.length} photos (swipe left/right)`;
-
-            const totalBytes = _photoItems.reduce((acc, p) => acc + (p.file.size || 0), 0);
-            document.getElementById('file-meta-size').innerText = formatBytes(totalBytes);
-
-            track.innerHTML = _photoItems.map((item, i) => `
-                <div class="multi-swipe-slide">
-                    <img src="${escapeHtml(item.url)}" draggable="false" alt="Photo ${i + 1}">
-                </div>
-            `).join('');
-
-            dotsEl.innerHTML = _photoItems.map((_, i) => `
-                <button type="button" class="multi-dot ${i === _multiIndex ? 'active' : ''}" onclick="updateMultiPhotoPosition(${i}, true)" aria-label="Photo ${i + 1}"></button>
-            `).join('');
-
-            bindMultiPhotoSwipe();
-            updateMultiPhotoPosition(Math.min(_multiIndex, _photoItems.length - 1), false);
-        }
-
         function getVideoDurationSeconds(file) {
             return new Promise((resolve) => {
                 const probe = document.createElement('video');
@@ -969,77 +722,34 @@
                 };
 
                 const timer = setTimeout(() => finish(null), 5000);
+
                 probe.preload = 'metadata';
                 probe.muted = true;
                 probe.playsInline = true;
+
                 probe.onloadedmetadata = () => {
                     const dur = probe.duration;
                     finish(isFinite(dur) && dur > 0 ? dur : null);
                 };
+
                 probe.onerror = () => finish(null);
+
                 probe.src = url;
             });
         }
 
         async function previewFile(input) {
-            const files = input && input.files ? Array.from(input.files) : [];
-            const append = _appendPhotosMode;
-            _appendPhotosMode = false;
-            if (!files.length) return;
+            const file = input.files[0];
+            if (!file) return;
 
             hideError();
             _selectedDuration = null;
 
-            const imageFiles = files.filter(isLikelyImageFile);
-            const videoFiles = files.filter(isLikelyVideoFile);
-
-            if (append && imageFiles.length > 0) {
-                for (const f of imageFiles) {
-                    if (f.size > MAX_MEDIA_BYTES) {
-                        showError(`"${f.name}" exceeds the 60MB limit.`);
-                        continue;
-                    }
-                    if (_photoItems.length >= MAX_PHOTOS_PER_POST) {
-                        showError(`Maximum of ${MAX_PHOTOS_PER_POST} photos per post.`);
-                        break;
-                    }
-                    _photoItems.push({ file: f, url: URL.createObjectURL(f) });
-                }
-                renderMultiPhotoStage();
-                return;
-            }
-
-            if (imageFiles.length > 1 && videoFiles.length === 0) {
-                removeMedia();
-                for (const f of imageFiles) {
-                    if (f.size > MAX_MEDIA_BYTES) {
-                        showError(`"${f.name}" exceeds the 60MB limit.`);
-                        continue;
-                    }
-                    if (_photoItems.length >= MAX_PHOTOS_PER_POST) {
-                        showError(`Maximum of ${MAX_PHOTOS_PER_POST} photos per post.`);
-                        break;
-                    }
-                    _photoItems.push({ file: f, url: URL.createObjectURL(f) });
-                }
-                _multiIndex = 0;
-                renderMultiPhotoStage();
-                return;
-            }
-
-            const file = files[0];
             if (file.size > MAX_MEDIA_BYTES) {
                 removeMedia();
                 showError('File exceeds the 60MB limit.');
                 return;
             }
-
-            // Reset multi-photo carousel if switching to single item
-            for (const p of _photoItems) {
-                if (p.url) { try { URL.revokeObjectURL(p.url); } catch (_) {} }
-            }
-            _photoItems = [];
-            document.getElementById('multi-photo-stage').classList.remove('active');
 
             const imgEl = document.getElementById('img-preview');
             const wrapEl = document.getElementById('preview-wrap');
@@ -1095,7 +805,7 @@
                 return;
             }
 
-            document.getElementById('file-name').innerText = file.name || 'media';
+            document.getElementById('file-name').innerText = file.name || 'video.mp4';
             document.getElementById('file-meta-size').innerText = formatBytes(file.size);
         }
 
@@ -1103,18 +813,8 @@
             const input = document.getElementById('post-media');
             const imgEl = document.getElementById('img-preview');
 
-            if (input) input.value = '';
+            input.value = '';
             _selectedDuration = null;
-            _multiIndex = 0;
-
-            for (const p of _photoItems) {
-                if (p && p.url) { try { URL.revokeObjectURL(p.url); } catch (_) {} }
-            }
-            _photoItems = [];
-            document.getElementById('multi-swipe-track').innerHTML = '';
-            document.getElementById('multi-dots').innerHTML = '';
-            document.getElementById('multi-photo-stage').classList.remove('active');
-
             imgEl.removeAttribute('src');
             imgEl.style.display = 'none';
 
@@ -1148,15 +848,19 @@
                         if (compressed && compressed.size > 0 && compressed.size <= MAX_MEDIA_BYTES) {
                             return compressed;
                         }
-                    } catch (e) {}
+                    } catch (e) {
+                        console.warn('Video compression skipped, uploading original file:', e);
+                    }
                 }
                 return file;
             } else {
                 if (typeof compressImage === 'function') {
                     try {
-                        const compressed = await compressImage(file, 1440, 0.85);
+                        const compressed = await compressImage(file);
                         if (compressed && compressed.size > 0) return compressed;
-                    } catch (e) {}
+                    } catch (e) {
+                        console.warn('Image compression skipped, uploading original file:', e);
+                    }
                 }
                 return file;
             }
@@ -1212,7 +916,8 @@
                             setTimeout(sendAttempt, 900 * attempt);
                         } else {
                             reject(new Error(
-                                `Network/CORS error posting to ${url} (status: ${xhr.status || 0}).`
+                                `Network/CORS error posting to ${url} (status: ${xhr.status || 0}). ` +
+                                `Check WORKER_ORIGIN, Bearer token, file size, and /api/posts/create OPTIONS/POST CORS headers.`
                             ));
                         }
                     };
@@ -1221,7 +926,7 @@
                         if (attempt <= maxRetries) {
                             setTimeout(sendAttempt, 900 * attempt);
                         } else {
-                            reject(new Error('Upload timed out after 2 minutes. Try a smaller file.'));
+                            reject(new Error('Upload timed out after 2 minutes. Try a smaller video clip.'));
                         }
                     };
 
@@ -1248,10 +953,10 @@
             hideError();
 
             const text = document.getElementById('post-text').value.trim();
-            const singleMedia = document.getElementById('post-media').files[0];
+            const media = document.getElementById('post-media').files[0];
 
-            if (!text && !_photoItems.length && !singleMedia) {
-                showError('Add a caption, photos, or video before publishing.');
+            if (!text && !media) {
+                showError('Add a caption, photo, or video before publishing.');
                 return;
             }
 
@@ -1264,31 +969,17 @@
             setButtonsDisabled(true, 'Preparing...');
 
             try {
-                const formData = new FormData();
-                formData.append('content', text);
+                let toUpload = null;
 
-                if (_photoItems.length > 0) {
-                    for (let i = 0; i < _photoItems.length; i++) {
-                        setPublishStep(`Optimizing photo ${i + 1} of ${_photoItems.length}...`, 10 + (i / _photoItems.length) * 15);
-                        const pFile = _photoItems[i].file;
-                        if (pFile.size > MAX_MEDIA_BYTES) {
-                            throw new Error(`Photo ${i + 1} exceeds the 60MB limit.`);
-                        }
-                        const prepared = await prepareMediaForUpload(pFile);
-                        const uploadFile = prepared instanceof File && prepared.type
-                            ? prepared
-                            : new File([prepared], prepared.name || pFile.name || `photo-${i + 1}.jpg`, { type: prepared.type || pFile.type || 'image/jpeg' });
-                        formData.append('media', uploadFile, uploadFile.name);
-                    }
-                } else if (singleMedia) {
-                    if (singleMedia.size > MAX_MEDIA_BYTES) {
+                if (media) {
+                    if (media.size > MAX_MEDIA_BYTES) {
                         throw new Error('File exceeds the 60MB limit.');
                     }
 
                     if (!vidEl.paused) vidEl.pause();
 
-                    if (isLikelyVideoFile(singleMedia)) {
-                        const dur = _selectedDuration !== null ? _selectedDuration : await getVideoDurationSeconds(singleMedia);
+                    if (isLikelyVideoFile(media)) {
+                        const dur = _selectedDuration !== null ? _selectedDuration : await getVideoDurationSeconds(media);
                         if (dur !== null && dur > MAX_VIDEO_SECONDS) {
                             throw new Error('Videos cannot exceed 2 minutes (2:00).');
                         }
@@ -1297,27 +988,32 @@
                         setPublishStep('Optimizing photo...', 15);
                     }
 
-                    const toUpload = await prepareMediaForUpload(singleMedia);
+                    toUpload = await prepareMediaForUpload(media);
+
                     if (!toUpload || toUpload.size === 0) {
                         throw new Error('Selected media file could not be read. Please re-select it.');
                     }
+                }
 
-                    const fallbackType = isLikelyVideoFile(singleMedia) ? 'video/mp4' : (singleMedia.type || 'application/octet-stream');
+                const formData = new FormData();
+                formData.append('content', text);
+                if (toUpload) {
+                    const fallbackType = isLikelyVideoFile(media) ? 'video/mp4' : (media.type || 'application/octet-stream');
                     const uploadFile = toUpload instanceof File && toUpload.type
                         ? toUpload
-                        : new File([toUpload], toUpload.name || singleMedia.name || 'upload.mp4', { type: toUpload.type || fallbackType });
+                        : new File([toUpload], toUpload.name || media.name || 'upload.mp4', { type: toUpload.type || fallbackType });
                     formData.append('media', uploadFile, uploadFile.name);
                 }
 
                 setButtonsDisabled(true, 'Uploading...');
-                setPublishStep('Uploading to Nvaritia...', 25);
+                setPublishStep('Uploading to Nvaritia...', 20);
 
                 await uploadFormDataWithRetry(
                     `${WORKER_ORIGIN}/api/posts/create`,
                     formData,
                     buildUploadHeaders(),
                     (ratio, attempt) => {
-                        const pct = 25 + ratio * 70;
+                        const pct = 20 + ratio * 75;
                         const label = attempt > 1
                             ? `Retrying upload (attempt ${attempt})...`
                             : 'Uploading media...';
