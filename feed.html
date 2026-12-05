@@ -111,14 +111,9 @@
         .feed-load-more.loading .feed-loading-ring { display: block; }
         html.dark .feed-loading-ring { border-color: #333; border-top-color: #fff; }
         @keyframes nvFeedSpin { to { transform: rotate(360deg); } }
-
-        #app-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-20px); background: #111; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.25s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-        #app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     </style>
 </head>
 <body>
-    <div id="app-toast"></div>
-
     <header>
         <div class="header-top">
             <a href="feed.html" class="brand">Nvaritia</a>
@@ -278,16 +273,6 @@
             nextUrl.searchParams.delete('postId');
             window.history.replaceState({}, '', nextUrl.pathname + nextUrl.search);
             loadFeed();
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('app-toast');
-            if (!toast) return;
-            toast.innerText = message;
-            toast.classList.add('show');
-            setTimeout(() => {
-                toast.classList.remove('show');
-            }, 3000);
         }
 
         function getSeenActivityKeys() {
@@ -606,6 +591,9 @@
             try {
                 const res = await fetch(buildFeedUrl(0, feedSeed, []));
                 const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || `Feed failed (${res.status})`);
+                }
                 if (data.seed) feedSeed = String(data.seed);
                 const posts = Array.isArray(data.posts) ? data.posts : [];
 
@@ -626,7 +614,7 @@
                     attachAvatarFallbacks(container);
                     if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
                 } else {
-                    container.innerHTML = '<p style="color: #666; padding: 16px; text-align: center;">You are currently offline. Connect to the internet to load new articles and posts.</p>';
+                    container.innerHTML = `<p style="color: #666; padding: 16px; text-align: center;">${escapeHtml(e.message || 'Could not load posts right now.')}</p>`;
                 }
             }
         }
