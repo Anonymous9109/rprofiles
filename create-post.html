@@ -493,12 +493,13 @@
             </button>
         </div>
 
+        <input type="file" id="post-media" accept="image/*,video/*" onchange="previewFile(this)">
+        <input type="file" id="comic-pages-input" accept="image/*,.png,.jpg,.jpeg,.webp,.gif" multiple onchange="handleComicPagesSelected(this)">
+
         <form id="post-form" onsubmit="submitPost(event)">
             <!-- Media Upload / Preview Stage -->
             <div class="media-stage">
-                <label class="dropzone" id="upload-dropzone">
-                    <input type="file" id="post-media" accept="image/*,video/*" onchange="previewFile(this)">
-                    <input type="file" id="comic-pages-input" accept="image/*" multiple onchange="handleComicPagesSelected(this)">
+                <div class="dropzone" id="upload-dropzone" role="button" tabindex="0" aria-label="Select media files">
                     <div class="upload-orb">
                         <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -514,7 +515,7 @@
                         <span class="spec-badge">Up to 2:00</span>
                         <span class="spec-badge">Max 60 MB</span>
                     </div>
-                </label>
+                </div>
 
                 <div class="preview-stage" id="preview-wrap">
                     <div class="selected-banner">
@@ -632,7 +633,7 @@
         </a>
     </footer>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=6"></script>
     <script>
         const currentUser = requireAuth();
         const MAX_HASHTAGS = 6;
@@ -661,17 +662,28 @@
             localStorage.setItem('nv_theme', next);
         }
 
-        function triggerComicPagePicker() {
-            const input = document.getElementById('comic-pages-input');
-            if (input) input.click();
-        }
-
-        function handleChangeMediaClick() {
+        function triggerMediaPicker() {
             if (_createMode === 'comic') {
                 triggerComicPagePicker();
             } else {
-                document.getElementById('post-media').click();
+                const input = document.getElementById('post-media');
+                if (input) {
+                    input.value = '';
+                    input.click();
+                }
             }
+        }
+
+        function triggerComicPagePicker() {
+            const input = document.getElementById('comic-pages-input');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        }
+
+        function handleChangeMediaClick() {
+            triggerMediaPicker();
         }
 
         function setCreateMode(mode) {
@@ -685,7 +697,6 @@
             const dropTitle = document.getElementById('drop-title');
             const dropSub = document.getElementById('drop-sub');
             const specRow = document.getElementById('spec-row');
-            const dropzone = document.getElementById('upload-dropzone');
 
             const isComic = _createMode === 'comic';
             stdBtn.classList.toggle('active', !isComic);
@@ -694,7 +705,6 @@
             comicBtn.setAttribute('aria-selected', String(isComic));
 
             if (isComic) {
-                dropzone.removeAttribute('for');
                 dropTitle.innerText = 'Upload comic series pages';
                 dropSub.innerText = `Select multiple comic page images in reading order (up to ${MAX_COMIC_PAGES} pages)`;
                 specRow.innerHTML = `
@@ -706,7 +716,6 @@
                     insertTag('comic');
                 }
             } else {
-                dropzone.setAttribute('for', 'post-media');
                 dropTitle.innerText = 'Upload video or photo';
                 dropSub.innerText = 'Vertical shorts, widescreen clips, or high-res photos';
                 specRow.innerHTML = `
@@ -787,9 +796,13 @@
         // --- Dropzone & File Selection ---
         const dropzone = document.getElementById('upload-dropzone');
         dropzone.addEventListener('click', (e) => {
-            if (_createMode === 'comic') {
+            e.preventDefault();
+            triggerMediaPicker();
+        });
+        dropzone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                triggerComicPagePicker();
+                triggerMediaPicker();
             }
         });
 
@@ -915,7 +928,7 @@
             comicWrap.classList.add('active');
 
             typeBadge.innerText = 'COMIC';
-            selectedLabel.innerText = `${_comicPages.length} comic ${ _comicPages.length === 1 ? 'page' : 'pages' } ready`;
+            selectedLabel.innerText = `${_comicPages.length} comic ${_comicPages.length === 1 ? 'page' : 'pages'} ready`;
             document.getElementById('file-name').innerText = `Comic Series (${_comicPages.length} pages)`;
 
             const totalBytes = _comicPages.reduce((sum, item) => sum + (item.file.size || 0), 0);
