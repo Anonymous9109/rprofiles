@@ -605,7 +605,10 @@
 
             try {
                 const res = await fetch(buildFeedUrl(0, feedSeed, []));
-                const data = await res.json();
+                const raw = await res.text();
+                let data;
+                try { data = JSON.parse(raw); } catch (pe) { throw new Error('Server said: ' + raw.slice(0, 150)); }
+                if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
                 if (data.seed) feedSeed = String(data.seed);
                 const posts = Array.isArray(data.posts) ? data.posts : [];
 
@@ -620,6 +623,8 @@
                 checkBottomScrollFallback();
             } catch (e) {
                 hasMorePosts = false;
+                showToast('Feed error: ' + String((e && e.message) || e).slice(0, 120));
+                try { localStorage.removeItem('rprofiles_cached_feed'); } catch (e3) {}
                 const cached = localStorage.getItem('rprofiles_cached_feed');
                 if (cached) {
                     await renderPosts(JSON.parse(cached), container, { clear: true, highlightPostId, observer: postObserver });
