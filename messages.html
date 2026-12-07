@@ -56,10 +56,10 @@
         .drawer-header .activity-icon-circle svg { width: 18px; height: 18px; }
         #drawer-title { font-weight: bold; font-size: clamp(14px, 4vw, 17px); flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .drawer-body { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 0; }
-        .chat-container { flex-grow: 1; overflow-y: auto; padding: 14px 12px 18px; display: flex; flex-direction: column; gap: 6px; background: #fafafa; scroll-behavior: smooth; }
+        .chat-container { flex-grow: 1; overflow-y: auto; padding: 14px 12px 18px; display: flex; flex-direction: column; gap: 8px; background: #fafafa; scroll-behavior: smooth; }
         .typing-indicator { flex-shrink: 0; align-self: flex-start; font-size: 12px; font-weight: 600; color: #666; padding: 5px 14px; background: #fafafa; }
 
-        /* Drag-to-reply row & bubble */
+        /* Message rows, peer avatar, and swipe-to-reply */
         .msg-row {
             position: relative;
             display: flex;
@@ -70,6 +70,28 @@
         }
         .msg-row.sent { align-items: flex-end; }
         .msg-row.received { align-items: flex-start; }
+
+        .msg-main-line {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            max-width: 100%;
+        }
+        .msg-row.sent .msg-main-line { justify-content: flex-end; }
+        .msg-row.received .msg-main-line { justify-content: flex-start; }
+
+        .msg-peer-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #262626;
+            border: 1px solid #e4e4e7;
+            flex-shrink: 0;
+            cursor: pointer;
+            margin-bottom: 2px;
+        }
+        .msg-peer-avatar:active { transform: scale(0.94); }
 
         .reply-swipe-cue {
             position: absolute;
@@ -104,6 +126,8 @@
             touch-action: pan-y;
             transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
             will-change: transform;
+            user-select: none;
+            -webkit-user-select: none;
         }
         .msg-row.sent .draggable-msg { align-items: flex-end; }
         .msg-row.received .draggable-msg { align-items: flex-start; }
@@ -117,7 +141,9 @@
         }
 
         .chat-bubble {
-            display: block;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
             width: fit-content;
             max-width: 100%;
             padding: 9px 13px;
@@ -140,11 +166,13 @@
             border-bottom-left-radius: 5px;
         }
 
+        /* Clean, compact quoted reply block */
         .quoted-reply {
-            border-left: 3px solid currentColor;
-            padding: 5px 8px;
-            margin-bottom: 6px;
-            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 6px 10px;
+            border-radius: 11px;
             font-size: 12px;
             line-height: 1.25;
             cursor: pointer;
@@ -152,49 +180,53 @@
             white-space: normal;
         }
         .chat-bubble.sent .quoted-reply {
-            background: rgba(255, 255, 255, 0.14);
-            color: #f4f4f5;
-            border-left-color: rgba(255, 255, 255, 0.75);
+            background: rgba(255, 255, 255, 0.12);
+            color: rgba(255, 255, 255, 0.92);
         }
         .chat-bubble.received .quoted-reply {
-            background: rgba(0, 0, 0, 0.06);
+            background: rgba(0, 0, 0, 0.055);
             color: #27272a;
-            border-left-color: #52525b;
         }
         .quoted-reply-author {
             font-weight: 700;
             font-size: 11px;
-            margin-bottom: 2px;
-            opacity: 0.9;
+            letter-spacing: 0.01em;
+            opacity: 0.78;
         }
         .quoted-reply-text {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 240px;
+            max-width: 220px;
+            font-size: 12px;
             opacity: 0.85;
         }
 
         .msg-meta-row {
-            display: flex;
+            display: none;
             align-items: center;
             gap: 8px;
-            margin-top: 3px;
+            margin-top: 4px;
             padding: 0 4px;
+        }
+        .msg-row.edit-menu-open .msg-meta-row {
+            display: flex;
         }
         .msg-row.sent .msg-meta-row { justify-content: flex-end; }
         .msg-row.received .msg-meta-row { justify-content: flex-start; }
 
         .msg-edit-btn {
-            background: none;
+            background: #111111;
+            color: #ffffff;
             border: none;
-            color: #666;
+            border-radius: 999px;
             font-size: 11px;
             font-weight: 600;
             cursor: pointer;
-            padding: 0;
+            padding: 3px 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
         }
-        .msg-edit-btn:hover { color: #111; text-decoration: underline; }
+        .msg-edit-btn:active { transform: scale(0.96); }
         .edited-tag {
             font-size: 11px;
             color: #888;
@@ -395,10 +427,10 @@
         html.dark .back-btn:active { background: #18181b; }
         html.dark .chat-container { background: #050505; }
         html.dark .typing-indicator { background: #050505; color: #a1a1aa; }
+        html.dark .msg-peer-avatar { border-color: #27272a; }
         html.dark .reply-swipe-cue { background: rgba(255, 255, 255, 0.12); color: #e4e4e7; }
         html.dark .reply-swipe-cue.ready { background: #ffffff; color: #000000; }
-        html.dark .msg-edit-btn { color: #a1a1aa; }
-        html.dark .msg-edit-btn:hover { color: #ffffff; }
+        html.dark .msg-edit-btn { background: #ffffff; color: #000000; }
         html.dark .edited-tag { color: #71717a; }
         html.dark .composer-banner { background: #141414; border-top-color: #262626; border-left-color: #ffffff; color: #f5f5f5; }
         html.dark .composer-banner-title { color: #a1a1aa; }
@@ -422,12 +454,10 @@
         html.dark .chat-bubble.sent .quoted-reply {
             background: rgba(0, 0, 0, 0.08);
             color: #18181b;
-            border-left-color: #18181b;
         }
         html.dark .chat-bubble.received .quoted-reply {
             background: rgba(255, 255, 255, 0.08);
             color: #e4e4e7;
-            border-left-color: #a1a1aa;
         }
 
         html.dark .receipt { color: #71717a; }
@@ -564,6 +594,7 @@
         let editingMsgId = null;
 
         const EDIT_WINDOW_MS = 5 * 60 * 1000;
+        const LONG_PRESS_MS = 450;
 
         const storyCache = new Map();
         let friendStoriesList = [];
@@ -584,7 +615,7 @@
         }
 
         function attachAvatarFallbacks(rootEl = document) {
-            rootEl.querySelectorAll('img.avatar').forEach(img => {
+            rootEl.querySelectorAll('img.avatar, img.msg-peer-avatar').forEach(img => {
                 img.onerror = () => {
                     img.onerror = null;
                     img.src = AVATAR_PLACEHOLDER;
@@ -599,6 +630,19 @@
             const dn = (userObj && (userObj.display_name || userObj.displayName)) || "";
             const un = (userObj && userObj.username) || "";
             return String(dn || un || fallback || "").trim();
+        }
+
+        function getPeerProfileTarget(peer) {
+            if (!peer) return "";
+            const handle = String(peer.username || "").trim();
+            if (handle) return handle;
+            return String(peer.email || "").trim();
+        }
+
+        function openPeerProfile(peer) {
+            const target = getPeerProfileTarget(peer);
+            if (!target) return;
+            window.location.href = `profile.html?user=${encodeURIComponent(target)}`;
         }
 
         function normalizeReplyMeta(msg) {
@@ -914,6 +958,12 @@
             return Number.isFinite(sentMs) && (Date.now() - sentMs) <= EDIT_WINDOW_MS;
         }
 
+        function closeAllEditMenus(exceptRow = null) {
+            document.querySelectorAll(".msg-row.edit-menu-open").forEach(r => {
+                if (r !== exceptRow) r.classList.remove("edit-menu-open");
+            });
+        }
+
         function bindThreadInteractions(container) {
             container.querySelectorAll(".quoted-reply[data-quote-id]").forEach(q => {
                 q.addEventListener("click", (e) => {
@@ -922,9 +972,18 @@
                 });
             });
 
+            container.querySelectorAll(".msg-peer-avatar").forEach(av => {
+                av.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (activePeer) openPeerProfile(activePeer);
+                });
+            });
+
             container.querySelectorAll(".msg-edit-btn[data-edit-id]").forEach(btn => {
                 btn.addEventListener("click", (e) => {
                     e.stopPropagation();
+                    const row = btn.closest(".msg-row");
+                    if (row) row.classList.remove("edit-menu-open");
                     startEditMessage(btn.getAttribute("data-edit-id") || "");
                 });
             });
@@ -952,6 +1011,7 @@
             container.querySelectorAll(".msg-row[data-msg-id]").forEach(row => {
                 const draggable = row.querySelector(".draggable-msg");
                 const cue = row.querySelector(".reply-swipe-cue");
+                const isEditableRow = row.getAttribute("data-editable") === "1";
                 if (!draggable) return;
 
                 let startX = 0;
@@ -961,8 +1021,18 @@
                 let horizontalLock = null;
                 let triggered = false;
                 let activePointerId = null;
+                let longPressTimer = null;
+                let longPressFired = false;
+
+                const clearLongPress = () => {
+                    if (longPressTimer) {
+                        clearTimeout(longPressTimer);
+                        longPressTimer = null;
+                    }
+                };
 
                 const resetVisual = () => {
+                    clearLongPress();
                     draggable.classList.remove("dragging");
                     draggable.style.transform = "";
                     if (cue) {
@@ -971,17 +1041,38 @@
                     }
                 };
 
+                draggable.addEventListener("contextmenu", (e) => {
+                    if (isEditableRow) {
+                        e.preventDefault();
+                        closeAllEditMenus(row);
+                        row.classList.toggle("edit-menu-open");
+                    }
+                });
+
                 draggable.addEventListener("pointerdown", (e) => {
                     if (e.pointerType === "mouse" && e.button !== 0) return;
                     if (e.target.closest("button, a, video, img, .quoted-reply, .shared-post-card, .shared-video-card")) return;
+
+                    closeAllEditMenus(row);
                     tracking = true;
                     horizontalLock = null;
                     triggered = false;
+                    longPressFired = false;
                     activePointerId = e.pointerId;
                     startX = e.clientX;
                     startY = e.clientY;
                     currentDx = 0;
                     draggable.classList.add("dragging");
+
+                    if (isEditableRow) {
+                        clearLongPress();
+                        longPressTimer = setTimeout(() => {
+                            if (!tracking || horizontalLock) return;
+                            longPressFired = true;
+                            resetVisual();
+                            row.classList.add("edit-menu-open");
+                        }, LONG_PRESS_MS);
+                    }
                 });
 
                 draggable.addEventListener("pointermove", (e) => {
@@ -989,9 +1080,14 @@
                     const dx = e.clientX - startX;
                     const dy = e.clientY - startY;
 
+                    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+                        clearLongPress();
+                    }
+
                     if (horizontalLock === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
                         horizontalLock = Math.abs(dx) > Math.abs(dy) * 1.25 && dx > 0;
                         if (horizontalLock) {
+                            row.classList.remove("edit-menu-open");
                             try { draggable.setPointerCapture(e.pointerId); } catch (err) {}
                         } else {
                             tracking = false;
@@ -1018,11 +1114,12 @@
                 });
 
                 const finishDrag = (e) => {
+                    clearLongPress();
                     if (!tracking || (activePointerId !== null && e.pointerId !== activePointerId)) return;
                     if (horizontalLock && draggable.hasPointerCapture && draggable.hasPointerCapture(e.pointerId)) {
                         try { draggable.releasePointerCapture(e.pointerId); } catch (err) {}
                     }
-                    const didReply = horizontalLock && (triggered || currentDx >= THRESHOLD);
+                    const didReply = !longPressFired && horizontalLock && (triggered || currentDx >= THRESHOLD);
                     tracking = false;
                     activePointerId = null;
                     resetVisual();
@@ -1039,6 +1136,12 @@
                 draggable.addEventListener("pointercancel", finishDrag);
             });
         }
+
+        document.addEventListener("pointerdown", (e) => {
+            if (!e.target.closest(".msg-row")) {
+                closeAllEditMenus();
+            }
+        });
 
         const WATCHED_STORIES_KEY = `nvaritia_watched_stories_${((currentUser && currentUser.email) || '').toLowerCase()}`;
         function getWatchedStoryIds() {
@@ -1497,14 +1600,19 @@
             lastTypingSentAt = 0;
             setPeerTypingUi(false);
             const peerName = getUserDisplayName(peer, peer.username);
+            const peerAvatarSrc = resolvePfp(peer.pfp_url);
 
             const avatarContainer = document.getElementById('drawer-avatar-container');
             avatarContainer.className = 'story-ring-wrapper';
             avatarContainer.setAttribute('data-story-user', peer.email || '');
             avatarContainer.onclick = null;
-            avatarContainer.innerHTML = `<img id="drawer-avatar" class="avatar" src="${escapeHtml(resolvePfp(peer.pfp_url))}" alt="">`;
+            avatarContainer.innerHTML = `<img id="drawer-avatar" class="avatar" src="${escapeHtml(peerAvatarSrc)}" alt="">`;
 
-            document.getElementById('drawer-title').innerHTML = `${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}`;
+            const titleEl = document.getElementById('drawer-title');
+            titleEl.innerHTML = `${escapeHtml(peerName)}${renderVerifiedBadge(peer.verified)}`;
+            titleEl.style.cursor = 'pointer';
+            titleEl.onclick = () => openPeerProfile(peer);
+
             document.getElementById('block-peer-btn').style.display = 'inline';
             document.getElementById('dm-form').style.display = 'flex';
             document.getElementById('chat-messages').innerHTML = 'Loading...';
@@ -1515,7 +1623,7 @@
             hydrateStoryRings(drawerHeader);
             await loadThread(true);
             clearInterval(threadTimer);
-            threadTimer = setInterval(loadThread, 5000);
+            threadTimer = setInterval(loadThread, 2500);
         }
 
         function closeDrawer() {
@@ -1555,7 +1663,8 @@
             const el = document.getElementById("typing-indicator");
             if (!el) return;
             if (isTyping) {
-                el.textContent = `${peerName || (activePeer && activePeer.username) || "User"} is typing...`;
+                const name = peerName || (activePeer && getUserDisplayName(activePeer, activePeer.username)) || "User";
+                el.textContent = `${name} is typing...`;
                 el.style.display = "block";
             } else {
                 el.textContent = "";
@@ -1566,7 +1675,7 @@
         async function sendTypingStatus(isTyping, force = false) {
             if (!activePeer || !activePeer.email) return;
             const now = Date.now();
-            if (isTyping && !force && now - lastTypingSentAt < 2500) return;
+            if (isTyping && !force && now - lastTypingSentAt < 2000) return;
             if (isTyping) lastTypingSentAt = now;
             else lastTypingSentAt = 0;
 
@@ -1576,10 +1685,43 @@
                     headers: authHeaders({ "Content-Type": "application/json" }),
                     body: JSON.stringify({
                         peerEmail: activePeer.email,
+                        peer: activePeer.email,
+                        typing: Boolean(isTyping),
                         isTyping: Boolean(isTyping)
                     })
                 });
             } catch (e) {}
+        }
+
+        function extractTypingFlag(data, peerObj) {
+            if (!data || typeof data !== "object") return false;
+            if (typeof data.typing === "boolean") return data.typing;
+            if (typeof data.isTyping === "boolean") return data.isTyping;
+            if (typeof data.active === "boolean") return data.active;
+
+            const candidates = [
+                (peerObj && peerObj.email || "").toLowerCase(),
+                (peerObj && peerObj.username || "").toLowerCase()
+            ].filter(Boolean);
+
+            const list = Array.isArray(data.typingUsers)
+                ? data.typingUsers
+                : Array.isArray(data.users)
+                    ? data.users
+                    : [];
+
+            for (const item of list) {
+                if (!item) continue;
+                if (typeof item === "string") {
+                    if (candidates.includes(item.toLowerCase())) return true;
+                } else if (typeof item === "object") {
+                    const id = String(item.email || item.peerEmail || item.username || "").toLowerCase();
+                    if (id && candidates.includes(id) && (item.typing !== false && item.isTyping !== false)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         async function pollPeerTyping() {
@@ -1590,18 +1732,24 @@
             const peerAtRequest = activePeer;
             const peerName = getUserDisplayName(peerAtRequest, peerAtRequest.username);
             try {
+                const params = new URLSearchParams({
+                    peer: peerAtRequest.email,
+                    peerEmail: peerAtRequest.email
+                });
+                if (peerAtRequest.username) params.set("username", peerAtRequest.username);
+
                 const res = await fetch(
-                    `${WORKER_ORIGIN}/api/messages/typing?peer=${encodeURIComponent(peerAtRequest.email)}`,
+                    `${WORKER_ORIGIN}/api/messages/typing?${params.toString()}`,
                     { headers: authHeaders() }
                 );
                 if (!res.ok || activePeer !== peerAtRequest) return;
                 const data = await res.json();
                 if (activePeer !== peerAtRequest) return;
-                setPeerTypingUi(Boolean(data.typing), peerName);
+                setPeerTypingUi(extractTypingFlag(data, peerAtRequest), peerName);
             } catch (e) {}
         }
 
-        function getThreadSignature(messages, me) {
+        function getThreadSignature(messages, me, peerAvatarSrc = "") {
             if (!Array.isArray(messages) || !messages.length) return "empty";
             let lastSentIdx = -1;
             messages.forEach((m, i) => {
@@ -1614,7 +1762,8 @@
                 const replyKey = replyMeta ? `${replyMeta.id || ""}:${replyMeta.senderName || ""}:${replyMeta.content || ""}` : "";
                 const editKey = m.edited_at || "";
                 const editableFlag = canEditMessage(m, me) ? "1" : "0";
-                return `${m.id || i}|${m.sender_email}|${raw}|${receipt}|${replyKey}|${editKey}|${editableFlag}`;
+                const avKey = String(m.sender_email || "").toLowerCase() === me ? "" : peerAvatarSrc;
+                return `${m.id || i}|${m.sender_email}|${raw}|${receipt}|${replyKey}|${editKey}|${editableFlag}|${avKey}`;
             }).join("||");
         }
 
@@ -1622,6 +1771,7 @@
             if (!activePeer) return;
             const peerAtRequest = activePeer;
             const peerName = getUserDisplayName(peerAtRequest, peerAtRequest.username);
+            const peerAvatarSrc = resolvePfp(peerAtRequest.pfp_url);
             const chatContainer = document.getElementById('chat-messages');
             try {
                 pollPeerTyping();
@@ -1662,7 +1812,7 @@
                     });
                 }
 
-                const nextSig = getThreadSignature(latestThreadMessages, me);
+                const nextSig = getThreadSignature(latestThreadMessages, me, peerAvatarSrc);
                 if (nextSig !== lastRenderedThreadSig) {
                     lastRenderedThreadSig = nextSig;
 
@@ -1700,8 +1850,12 @@
                         } else if (directVideoUrl) {
                             bodyHtml = renderSharedVideoCard(directVideoUrl, senderLabel, "", "", isSent);
                         } else {
-                            bodyHtml = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${quoteHtml}${escapeHtml(rawContent)}</div>`;
+                            bodyHtml = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${quoteHtml}<span>${escapeHtml(rawContent)}</span></div>`;
                         }
+
+                        const peerAvatarHtml = !isSent
+                            ? `<img class="msg-peer-avatar" src="${escapeHtml(peerAvatarSrc)}" alt="${escapeHtml(peerName)}" title="View ${escapeHtml(peerName)}'s profile">`
+                            : "";
 
                         let metaHtml = "";
                         const editable = canEditMessage(m, me);
@@ -1736,15 +1890,19 @@
                         }
 
                         return `
-                            <div class="msg-row ${isSent ? 'sent' : 'received'}" data-msg-id="${escapeHtml(msgId)}" data-sender-name="${escapeHtml(senderLabel)}" data-preview="${escapeHtml(previewText)}">
+                            <div class="msg-row ${isSent ? 'sent' : 'received'}" data-msg-id="${escapeHtml(msgId)}" data-sender-name="${escapeHtml(senderLabel)}" data-preview="${escapeHtml(previewText)}" data-editable="${editable ? '1' : '0'}">
                                 <div class="reply-swipe-cue" aria-hidden="true">↩</div>
-                                <div class="draggable-msg">${bodyHtml}</div>
+                                <div class="msg-main-line">
+                                    ${peerAvatarHtml}
+                                    <div class="draggable-msg">${bodyHtml}</div>
+                                </div>
                                 ${metaHtml}
                                 ${receiptHtml}
                             </div>
                         `;
                     }).join('');
 
+                    attachAvatarFallbacks(chatContainer);
                     bindThreadInteractions(chatContainer);
                 }
 
@@ -1836,7 +1994,7 @@
                 dmInputEl.addEventListener('input', () => {
                     if (!activePeer) return;
                     const hasText = dmInputEl.value.trim().length > 0;
-                    sendTypingStatus(hasText);
+                    sendTypingStatus(hasText, hasText);
                     clearTimeout(typingStopTimer);
                     if (hasText) {
                         typingStopTimer = setTimeout(() => sendTypingStatus(false, true), 2500);
