@@ -601,6 +601,30 @@
             return String(dn || un || fallback || "").trim();
         }
 
+        function normalizeReplyMeta(msg) {
+            if (!msg || typeof msg !== "object") return null;
+            const raw = msg.reply_to || msg.replyTo || msg.reply || null;
+            if (!raw) return null;
+
+            if (typeof raw === "string") {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === "object") {
+                        return normalizeReplyMeta({ reply_to: parsed });
+                    }
+                } catch (e) {}
+                const text = raw.trim();
+                return text ? { id: "", senderName: "Message", content: text } : null;
+            }
+
+            if (typeof raw !== "object") return null;
+            const id = String(raw.id || raw.msgId || raw.messageId || "").trim();
+            const senderName = String(raw.senderName || raw.sender_name || raw.author || "Message").trim() || "Message";
+            const content = String(raw.content || raw.text || "").trim();
+            if (!id && !content && !senderName) return null;
+            return { id, senderName, content };
+        }
+
         function extractJsonAfterPrefix(str) {
             const idx = str.indexOf("{");
             if (idx === -1) return null;
@@ -1586,7 +1610,8 @@
             return messages.map((m, i) => {
                 const raw = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
                 const receipt = (i === lastSentIdx) ? (m.read_at || "delivered") : "";
-                const replyKey = m.reply_to ? `${m.reply_to.id || ""}:${m.reply_to.content || ""}` : "";
+                const replyMeta = normalizeReplyMeta(m);
+                const replyKey = replyMeta ? `${replyMeta.id || ""}:${replyMeta.senderName || ""}:${replyMeta.content || ""}` : "";
                 const editKey = m.edited_at || "";
                 const editableFlag = canEditMessage(m, me) ? "1" : "0";
                 return `${m.id || i}|${m.sender_email}|${raw}|${receipt}|${replyKey}|${editKey}|${editableFlag}`;
@@ -1654,12 +1679,13 @@
                         const previewText = formatMessagePreview(rawContent);
                         const shared = parseSharedPost(rawContent);
                         const directVideoUrl = !shared ? extractDirectVideoUrl(rawContent) : "";
+                        const replyMeta = normalizeReplyMeta(m);
 
                         let quoteHtml = "";
-                        if (m.reply_to && (m.reply_to.content || m.reply_to.senderName)) {
-                            const repId = escapeHtml(String(m.reply_to.id || ""));
-                            const repAuthor = escapeHtml(String(m.reply_to.senderName || "Message"));
-                            const repSnippet = escapeHtml(formatMessagePreview(String(m.reply_to.content || "")));
+                        if (replyMeta && (replyMeta.content || replyMeta.senderName)) {
+                            const repId = escapeHtml(replyMeta.id || "");
+                            const repAuthor = escapeHtml(replyMeta.senderName || "Message");
+                            const repSnippet = escapeHtml(formatMessagePreview(replyMeta.content || ""));
                             quoteHtml = `
                                 <div class="quoted-reply" data-quote-id="${repId}">
                                     <div class="quoted-reply-author">${repAuthor}</div>
@@ -1764,11 +1790,13 @@
 
                 const payload = { receiverEmail: activePeer.email, content };
                 if (replyingToMsg) {
-                    payload.replyTo = {
+                    const replyPayload = {
                         id: replyingToMsg.id,
                         senderName: replyingToMsg.senderName,
                         content: replyingToMsg.content
                     };
+                    payload.reply_to = replyPayload;
+                    payload.replyTo = replyPayload;
                 }
 
                 const res = await fetch(`${WORKER_ORIGIN}/api/messages/send`, {
