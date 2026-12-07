@@ -56,11 +56,133 @@
         #drawer-title { font-weight: bold; font-size: clamp(14px, 4vw, 17px); flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .drawer-body { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 0; }
         .chat-container { flex-grow: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #fafafa; }
-        .drawer-body form { padding: 10px 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #e5e5e5; background: #fff; }
+        .typing-indicator { flex-shrink: 0; align-self: flex-start; font-size: 12px; font-weight: 600; color: #666; padding: 4px 12px; background: #fafafa; }
+
+        /* Drag-to-reply row & bubble */
+        .msg-row {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            max-width: 100%;
+        }
+        .msg-row.sent { align-items: flex-end; }
+        .msg-row.received { align-items: flex-start; }
+        .reply-swipe-cue {
+            position: absolute;
+            top: 50%;
+            left: 6px;
+            transform: translateY(-50%) scale(0.75);
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.08);
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.12s ease, transform 0.12s ease, background 0.12s ease;
+        }
+        .reply-swipe-cue.ready {
+            background: #111;
+            color: #fff;
+            transform: translateY(-50%) scale(1);
+        }
+        .draggable-msg {
+            touch-action: pan-y;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+            max-width: min(80%, 460px);
+        }
+        .draggable-msg.dragging {
+            transition: none;
+        }
+        .msg-row.highlight .chat-bubble,
+        .msg-row.highlight .shared-post-card,
+        .msg-row.highlight .shared-video-card {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
 
         .chat-bubble { flex-shrink: 0; max-width: min(80%, 460px); padding: 9px 14px; border-radius: 16px; font-size: clamp(15px, 4.2vw, 17px); line-height: 1.35; word-break: break-word; }
         .chat-bubble.sent { align-self: flex-end; background: #000; color: #fff; }
         .chat-bubble.received { align-self: flex-start; background: #eee; color: #111; }
+
+        .quoted-reply {
+            border-left: 3px solid currentColor;
+            padding: 4px 8px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            background: rgba(128, 128, 128, 0.16);
+            font-size: 12px;
+            line-height: 1.25;
+            cursor: pointer;
+            opacity: 0.92;
+        }
+        .quoted-reply-author {
+            font-weight: 700;
+            font-size: 11px;
+            margin-bottom: 2px;
+        }
+        .quoted-reply-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 240px;
+        }
+
+        .msg-meta-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 2px;
+            padding: 0 4px;
+        }
+        .msg-edit-btn {
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+        }
+        .msg-edit-btn:hover { color: #111; text-decoration: underline; }
+        .edited-tag {
+            font-size: 11px;
+            color: #888;
+            font-style: italic;
+        }
+
+        .composer-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 12px;
+            background: #f4f4f5;
+            border-top: 1px solid #e4e4e7;
+            font-size: 12px;
+            color: #222;
+            flex-shrink: 0;
+        }
+        .composer-banner.active { display: flex; }
+        .composer-banner-info { min-width: 0; flex-grow: 1; }
+        .composer-banner-title { font-weight: 700; font-size: 11px; color: #555; }
+        .composer-banner-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+        .composer-banner-cancel {
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 16px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+
+        .drawer-body form { padding: 10px 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #e5e5e5; background: #fff; }
         .receipt { flex-shrink: 0; align-self: flex-end; font-size: clamp(11px, 3vw, 12px); color: #888; margin-top: -2px; }
         .receipt.seen { color: #2563eb; font-weight: 600; }
 
@@ -174,6 +296,15 @@
         html.dark .drawer-header { background: #000000; border-bottom-color: #262626; }
         html.dark .back-btn { color: #ffffff; }
         html.dark .chat-container { background: #0a0a0a; }
+        html.dark .typing-indicator { background: #0a0a0a; color: #a1a1aa; }
+        html.dark .reply-swipe-cue { background: rgba(255, 255, 255, 0.12); color: #e4e4e7; }
+        html.dark .reply-swipe-cue.ready { background: #ffffff; color: #000000; }
+        html.dark .msg-edit-btn { color: #a1a1aa; }
+        html.dark .msg-edit-btn:hover { color: #ffffff; }
+        html.dark .edited-tag { color: #71717a; }
+        html.dark .composer-banner { background: #141414; border-top-color: #262626; color: #f5f5f5; }
+        html.dark .composer-banner-title { color: #a1a1aa; }
+        html.dark .composer-banner-cancel { color: #a1a1aa; }
         html.dark .drawer-body form { background: #000000; border-top-color: #262626; }
         html.dark #dm-input { background: #141414 !important; color: #ffffff !important; border-color: #333333 !important; }
         html.dark #dm-form button[type="submit"] { background: #ffffff !important; color: #000000 !important; }
@@ -251,9 +382,17 @@
         </div>
         <div class="drawer-body">
             <div class="chat-container" id="chat-messages">Loading...</div>
+            <div id="typing-indicator" class="typing-indicator" style="display: none;"></div>
+            <div id="composer-banner" class="composer-banner">
+                <div class="composer-banner-info">
+                    <div id="composer-banner-title" class="composer-banner-title"></div>
+                    <div id="composer-banner-preview" class="composer-banner-preview"></div>
+                </div>
+                <button type="button" id="composer-banner-cancel" class="composer-banner-cancel" onclick="clearComposerMode()" aria-label="Cancel">×</button>
+            </div>
             <form id="dm-form" onsubmit="sendDm(event)" style="display: flex; gap: 6px;">
                 <input type="text" id="dm-input" placeholder="Type a message..." required style="flex-grow: 1; min-width: 0; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px; font-size: 16px;">
-                <button type="submit" style="background: #000; color: #fff; border: none; padding: 10px 18px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer;">Send</button>
+                <button id="dm-submit-btn" type="submit" style="background: #000; color: #fff; border: none; padding: 10px 18px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer;">Send</button>
             </form>
         </div>
     </div>
@@ -294,11 +433,18 @@
         let isActivityDrawerOpen = false;
         let threadTimer = null;
         let inboxTimer = null;
+        let typingStopTimer = null;
+        let lastTypingSentAt = 0;
         let notifiedMessageKeys = new Set();
         let activeThreadLoadedOnce = false;
         let inboxLoadedOnce = false;
         let inboxLastMessages = {};
         let lastRenderedThreadSig = "";
+        let latestThreadMessages = [];
+        let replyingToMsg = null;
+        let editingMsgId = null;
+
+        const EDIT_WINDOW_MS = 5 * 60 * 1000;
 
         const storyCache = new Map();
         let friendStoriesList = [];
@@ -532,6 +678,193 @@
                     <div class="shared-post-cta">Tap to view post →</div>
                 </div>
             `;
+        }
+
+        function updateComposerBanner() {
+            const banner = document.getElementById("composer-banner");
+            const titleEl = document.getElementById("composer-banner-title");
+            const previewEl = document.getElementById("composer-banner-preview");
+            const submitBtn = document.getElementById("dm-submit-btn");
+            if (!banner || !titleEl || !previewEl) return;
+
+            if (editingMsgId) {
+                const target = latestThreadMessages.find(m => m && m.id === editingMsgId);
+                titleEl.textContent = "Editing message";
+                previewEl.textContent = target ? formatMessagePreview(target.content || "") : "";
+                banner.classList.add("active");
+                if (submitBtn) submitBtn.textContent = "Save";
+            } else if (replyingToMsg) {
+                titleEl.textContent = `Replying to ${replyingToMsg.senderName}`;
+                previewEl.textContent = formatMessagePreview(replyingToMsg.content || "");
+                banner.classList.add("active");
+                if (submitBtn) submitBtn.textContent = "Send";
+            } else {
+                banner.classList.remove("active");
+                titleEl.textContent = "";
+                previewEl.textContent = "";
+                if (submitBtn) submitBtn.textContent = "Send";
+            }
+        }
+
+        function clearComposerMode(clearInputValue = false) {
+            replyingToMsg = null;
+            editingMsgId = null;
+            updateComposerBanner();
+            if (clearInputValue) {
+                const input = document.getElementById("dm-input");
+                if (input) input.value = "";
+            }
+        }
+
+        function startReplyToMessage(msgId, senderName, rawContent) {
+            if (!msgId) return;
+            editingMsgId = null;
+            replyingToMsg = {
+                id: msgId,
+                senderName: senderName || "User",
+                content: formatMessagePreview(rawContent || "")
+            };
+            updateComposerBanner();
+            const input = document.getElementById("dm-input");
+            if (input) input.focus();
+        }
+
+        function startEditMessage(msgId) {
+            const msg = latestThreadMessages.find(m => m && m.id === msgId);
+            if (!msg) return;
+            const me = currentUser.email.toLowerCase();
+            if (String(msg.sender_email || "").toLowerCase() !== me) return;
+            const rawContent = typeof msg.content === "string" ? msg.content : "";
+            if (parseSharedPost(rawContent)) {
+                showToast("Shared posts cannot be edited");
+                return;
+            }
+            const sentMs = new Date(msg.created_at).getTime();
+            if (!Number.isFinite(sentMs) || (Date.now() - sentMs) > EDIT_WINDOW_MS) {
+                showToast("Messages can only be edited within 5 minutes");
+                return;
+            }
+
+            replyingToMsg = null;
+            editingMsgId = msg.id;
+            updateComposerBanner();
+            const input = document.getElementById("dm-input");
+            if (input) {
+                input.value = rawContent;
+                input.focus();
+            }
+        }
+
+        function scrollToMessage(msgId) {
+            if (!msgId) return;
+            const row = document.querySelector(`.msg-row[data-msg-id="${CSS.escape(msgId)}"]`);
+            if (!row) return;
+            row.scrollIntoView({ behavior: "smooth", block: "center" });
+            row.classList.add("highlight");
+            setTimeout(() => row.classList.remove("highlight"), 1200);
+        }
+
+        function canEditMessage(msg, me) {
+            if (!msg || String(msg.sender_email || "").toLowerCase() !== me) return false;
+            const rawContent = typeof msg.content === "string" ? msg.content : "";
+            if (parseSharedPost(rawContent) || extractDirectVideoUrl(rawContent)) return false;
+            const sentMs = new Date(msg.created_at).getTime();
+            return Number.isFinite(sentMs) && (Date.now() - sentMs) <= EDIT_WINDOW_MS;
+        }
+
+        function attachDragToReplyListeners(container) {
+            const THRESHOLD = 52;
+            const MAX_DRAG = 76;
+
+            container.querySelectorAll(".msg-row[data-msg-id]").forEach(row => {
+                const draggable = row.querySelector(".draggable-msg");
+                const cue = row.querySelector(".reply-swipe-cue");
+                if (!draggable) return;
+
+                let startX = 0;
+                let startY = 0;
+                let currentDx = 0;
+                let tracking = false;
+                let horizontalLock = null;
+                let triggered = false;
+                let activePointerId = null;
+
+                const resetVisual = () => {
+                    draggable.classList.remove("dragging");
+                    draggable.style.transform = "";
+                    if (cue) {
+                        cue.style.opacity = "0";
+                        cue.classList.remove("ready");
+                    }
+                };
+
+                draggable.addEventListener("pointerdown", (e) => {
+                    if (e.pointerType === "mouse" && e.button !== 0) return;
+                    if (e.target.closest("button, a, video, img")) return;
+                    tracking = true;
+                    horizontalLock = null;
+                    triggered = false;
+                    activePointerId = e.pointerId;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    currentDx = 0;
+                    draggable.classList.add("dragging");
+                });
+
+                draggable.addEventListener("pointermove", (e) => {
+                    if (!tracking || e.pointerId !== activePointerId) return;
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+
+                    if (horizontalLock === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+                        horizontalLock = Math.abs(dx) > Math.abs(dy) * 1.25 && dx > 0;
+                        if (horizontalLock) {
+                            try { draggable.setPointerCapture(e.pointerId); } catch (err) {}
+                        } else {
+                            tracking = false;
+                            resetVisual();
+                            return;
+                        }
+                    }
+
+                    if (!horizontalLock) return;
+                    currentDx = Math.max(0, Math.min(MAX_DRAG, dx));
+                    draggable.style.transform = `translateX(${currentDx}px)`;
+
+                    const progress = Math.min(1, currentDx / THRESHOLD);
+                    if (cue) {
+                        cue.style.opacity = String(progress);
+                        if (currentDx >= THRESHOLD) {
+                            cue.classList.add("ready");
+                            triggered = true;
+                        } else {
+                            cue.classList.remove("ready");
+                            triggered = false;
+                        }
+                    }
+                });
+
+                const finishDrag = (e) => {
+                    if (!tracking || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+                    if (horizontalLock && draggable.hasPointerCapture && draggable.hasPointerCapture(e.pointerId)) {
+                        try { draggable.releasePointerCapture(e.pointerId); } catch (err) {}
+                    }
+                    const didReply = horizontalLock && (triggered || currentDx >= THRESHOLD);
+                    tracking = false;
+                    activePointerId = null;
+                    resetVisual();
+
+                    if (didReply) {
+                        const msgId = row.getAttribute("data-msg-id") || "";
+                        const senderName = row.getAttribute("data-sender-name") || "User";
+                        const preview = row.getAttribute("data-preview") || "";
+                        startReplyToMessage(msgId, senderName, preview);
+                    }
+                };
+
+                draggable.addEventListener("pointerup", finishDrag);
+                draggable.addEventListener("pointercancel", finishDrag);
+            });
         }
 
         const WATCHED_STORIES_KEY = `nvaritia_watched_stories_${((currentUser && currentUser.email) || '').toLowerCase()}`;
@@ -827,6 +1160,9 @@
 
         function openActivityDrawer() {
             clearInterval(threadTimer);
+            clearTimeout(typingStopTimer);
+            setPeerTypingUi(false);
+            clearComposerMode(true);
             activePeer = null;
             isActivityDrawerOpen = true;
 
@@ -983,6 +1319,10 @@
             activePeer = peer;
             activeThreadLoadedOnce = false;
             lastRenderedThreadSig = "";
+            latestThreadMessages = [];
+            clearComposerMode(true);
+            lastTypingSentAt = 0;
+            setPeerTypingUi(false);
             const peerName = getUserDisplayName(peer, peer.username);
 
             const avatarContainer = document.getElementById('drawer-avatar-container');
@@ -1007,10 +1347,15 @@
 
         function closeDrawer() {
             clearInterval(threadTimer);
+            clearTimeout(typingStopTimer);
+            sendTypingStatus(false, true);
+            setPeerTypingUi(false);
+            clearComposerMode(true);
             document.getElementById('chat-drawer').classList.remove('open');
             activePeer = null;
             isActivityDrawerOpen = false;
             lastRenderedThreadSig = "";
+            latestThreadMessages = [];
             loadInbox();
             loadActivity();
         }
@@ -1033,6 +1378,56 @@
             } catch (e) {}
         }
 
+        function setPeerTypingUi(isTyping, peerName = "") {
+            const el = document.getElementById("typing-indicator");
+            if (!el) return;
+            if (isTyping) {
+                el.textContent = `${peerName || (activePeer && activePeer.username) || "User"} is typing...`;
+                el.style.display = "block";
+            } else {
+                el.textContent = "";
+                el.style.display = "none";
+            }
+        }
+
+        async function sendTypingStatus(isTyping, force = false) {
+            if (!activePeer || !activePeer.email) return;
+            const now = Date.now();
+            if (isTyping && !force && now - lastTypingSentAt < 2500) return;
+            if (isTyping) lastTypingSentAt = now;
+            else lastTypingSentAt = 0;
+
+            try {
+                await fetch(`${WORKER_ORIGIN}/api/messages/typing`, {
+                    method: "POST",
+                    headers: authHeaders({ "Content-Type": "application/json" }),
+                    body: JSON.stringify({
+                        peerEmail: activePeer.email,
+                        isTyping: Boolean(isTyping)
+                    })
+                });
+            } catch (e) {}
+        }
+
+        async function pollPeerTyping() {
+            if (!activePeer || !activePeer.email) {
+                setPeerTypingUi(false);
+                return;
+            }
+            const peerAtRequest = activePeer;
+            const peerName = getUserDisplayName(peerAtRequest, peerAtRequest.username);
+            try {
+                const res = await fetch(
+                    `${WORKER_ORIGIN}/api/messages/typing?peer=${encodeURIComponent(peerAtRequest.email)}`,
+                    { headers: authHeaders() }
+                );
+                if (!res.ok || activePeer !== peerAtRequest) return;
+                const data = await res.json();
+                if (activePeer !== peerAtRequest) return;
+                setPeerTypingUi(Boolean(data.typing), peerName);
+            } catch (e) {}
+        }
+
         function getThreadSignature(messages, me) {
             if (!Array.isArray(messages) || !messages.length) return "empty";
             let lastSentIdx = -1;
@@ -1042,7 +1437,10 @@
             return messages.map((m, i) => {
                 const raw = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
                 const receipt = (i === lastSentIdx) ? (m.read_at || "delivered") : "";
-                return `${m.id || i}|${m.sender_email}|${raw}|${receipt}`;
+                const replyKey = m.reply_to ? `${m.reply_to.id || ""}:${m.reply_to.content || ""}` : "";
+                const editKey = m.edited_at || "";
+                const editableFlag = canEditMessage(m, me) ? "1" : "0";
+                return `${m.id || i}|${m.sender_email}|${raw}|${receipt}|${replyKey}|${editKey}|${editableFlag}`;
             }).join("||");
         }
 
@@ -1052,12 +1450,16 @@
             const peerName = getUserDisplayName(peerAtRequest, peerAtRequest.username);
             const chatContainer = document.getElementById('chat-messages');
             try {
+                pollPeerTyping();
                 const res = await fetch(`${WORKER_ORIGIN}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error);
                 if (activePeer !== peerAtRequest) return;
 
-                if (!data.messages.length) {
+                latestThreadMessages = Array.isArray(data.messages) ? data.messages : [];
+                updateComposerBanner();
+
+                if (!latestThreadMessages.length) {
                     if (lastRenderedThreadSig !== "empty") {
                         lastRenderedThreadSig = "empty";
                         chatContainer.innerHTML = '<p style="color: #666; text-align: center; font-size: 11px; margin: auto;">No messages yet.</p>';
@@ -1067,16 +1469,16 @@
 
                 const me = currentUser.email.toLowerCase();
                 const nearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 80;
-                const hasUnread = data.messages.some(m => m.sender_email.toLowerCase() !== me && (!m.read_at || m.read_at === ""));
+                const hasUnread = latestThreadMessages.some(m => m.sender_email.toLowerCase() !== me && (!m.read_at || m.read_at === ""));
 
                 if (!activeThreadLoadedOnce) {
-                    data.messages.forEach(m => {
+                    latestThreadMessages.forEach(m => {
                         const msgKey = m.id || `${m.sender_email}_${m.created_at}_${m.content}`;
                         notifiedMessageKeys.add(msgKey);
                     });
                     activeThreadLoadedOnce = true;
                 } else {
-                    data.messages.forEach(m => {
+                    latestThreadMessages.forEach(m => {
                         const isSent = m.sender_email.toLowerCase() === me;
                         const msgKey = m.id || `${m.sender_email}_${m.created_at}_${m.content}`;
                         if (!isSent && !notifiedMessageKeys.has(msgKey)) {
@@ -1086,31 +1488,61 @@
                     });
                 }
 
-                const nextSig = getThreadSignature(data.messages, me);
+                const nextSig = getThreadSignature(latestThreadMessages, me);
                 if (nextSig !== lastRenderedThreadSig) {
                     lastRenderedThreadSig = nextSig;
 
                     let lastSentIdx = -1;
-                    data.messages.forEach((m, i) => { if (m.sender_email.toLowerCase() === me) lastSentIdx = i; });
+                    latestThreadMessages.forEach((m, i) => { if (m.sender_email.toLowerCase() === me) lastSentIdx = i; });
 
                     const senderDisplayName = getUserDisplayName(currentUser, currentUser.username || "You");
 
-                    chatContainer.innerHTML = data.messages.map((m, i) => {
+                    chatContainer.innerHTML = latestThreadMessages.map((m, i) => {
                         const isSent = m.sender_email.toLowerCase() === me;
+                        const msgId = String(m.id || `msg_${i}`);
+                        const senderLabel = isSent ? senderDisplayName : peerName;
                         const rawContent = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
+                        const previewText = formatMessagePreview(rawContent);
                         const shared = parseSharedPost(rawContent);
                         const directVideoUrl = !shared ? extractDirectVideoUrl(rawContent) : "";
 
-                        let html;
-                        if (shared) {
-                            html = renderSharedPostCard(shared, isSent);
-                        } else if (directVideoUrl) {
-                            const uploaderLabel = isSent ? senderDisplayName : peerName;
-                            html = renderSharedVideoCard(directVideoUrl, uploaderLabel, "", "", isSent);
-                        } else {
-                            html = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${escapeHtml(rawContent)}</div>`;
+                        let quoteHtml = "";
+                        if (m.reply_to && (m.reply_to.content || m.reply_to.senderName)) {
+                            const repId = escapeHtml(String(m.reply_to.id || ""));
+                            const repAuthor = escapeHtml(String(m.reply_to.senderName || "Message"));
+                            const repSnippet = escapeHtml(formatMessagePreview(String(m.reply_to.content || "")));
+                            quoteHtml = `
+                                <div class="quoted-reply" onclick="event.stopPropagation(); scrollToMessage('${repId}')">
+                                    <div class="quoted-reply-author">${repAuthor}</div>
+                                    <div class="quoted-reply-text">${repSnippet}</div>
+                                </div>
+                            `;
                         }
 
+                        let bodyHtml;
+                        if (shared) {
+                            bodyHtml = renderSharedPostCard(shared, isSent);
+                        } else if (directVideoUrl) {
+                            bodyHtml = renderSharedVideoCard(directVideoUrl, senderLabel, "", "", isSent);
+                        } else {
+                            bodyHtml = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${quoteHtml}${escapeHtml(rawContent)}</div>`;
+                        }
+
+                        let metaHtml = "";
+                        const editable = canEditMessage(m, me);
+                        const edited = Boolean(m.edited_at);
+                        if (edited || editable) {
+                            metaHtml += `<div class="msg-meta-row">`;
+                            if (edited) {
+                                metaHtml += `<span class="edited-tag">Edited</span>`;
+                            }
+                            if (editable) {
+                                metaHtml += `<button type="button" class="msg-edit-btn" onclick="event.stopPropagation(); startEditMessage('${escapeHtml(msgId)}')">Edit</button>`;
+                            }
+                            metaHtml += `</div>`;
+                        }
+
+                        let receiptHtml = "";
                         if (isSent && i === lastSentIdx) {
                             if (m.read_at && m.read_at !== "") {
                                 let d = new Date(m.read_at);
@@ -1119,16 +1551,26 @@
                                 }
                                 if (!isNaN(d.getTime())) {
                                     const t = d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-                                    html += `<div class="receipt seen">Seen ${t}</div>`;
+                                    receiptHtml = `<div class="receipt seen">Seen ${t}</div>`;
                                 } else {
-                                    html += `<div class="receipt seen">Seen</div>`;
+                                    receiptHtml = `<div class="receipt seen">Seen</div>`;
                                 }
                             } else {
-                                html += `<div class="receipt">Delivered</div>`;
+                                receiptHtml = `<div class="receipt">Delivered</div>`;
                             }
                         }
-                        return html;
+
+                        return `
+                            <div class="msg-row ${isSent ? 'sent' : 'received'}" data-msg-id="${escapeHtml(msgId)}" data-sender-name="${escapeHtml(senderLabel)}" data-preview="${escapeHtml(previewText)}">
+                                <div class="reply-swipe-cue" aria-hidden="true">↩</div>
+                                <div class="draggable-msg">${bodyHtml}</div>
+                                ${metaHtml}
+                                ${receiptHtml}
+                            </div>
+                        `;
                     }).join('');
+
+                    attachDragToReplyListeners(chatContainer);
                 }
 
                 if (forceScroll === true || nearBottom) chatContainer.scrollTop = chatContainer.scrollHeight;
@@ -1146,16 +1588,50 @@
             const content = input.value.trim();
             if (!content || !activePeer) return;
 
+            clearTimeout(typingStopTimer);
+            sendTypingStatus(false, true);
+
             try {
+                if (editingMsgId) {
+                    const msgIdToEdit = editingMsgId;
+                    const res = await fetch(`${WORKER_ORIGIN}/api/messages/edit`, {
+                        method: 'POST',
+                        headers: authHeaders({ 'Content-Type': 'application/json' }),
+                        body: JSON.stringify({
+                            peerEmail: activePeer.email,
+                            msgId: msgIdToEdit,
+                            content
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || "Could not edit message");
+
+                    input.value = '';
+                    clearComposerMode(false);
+                    lastRenderedThreadSig = "";
+                    await loadThread(false);
+                    return;
+                }
+
+                const payload = { receiverEmail: activePeer.email, content };
+                if (replyingToMsg) {
+                    payload.replyTo = {
+                        id: replyingToMsg.id,
+                        senderName: replyingToMsg.senderName,
+                        content: replyingToMsg.content
+                    };
+                }
+
                 const res = await fetch(`${WORKER_ORIGIN}/api/messages/send`, {
                     method: 'POST',
                     headers: authHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ receiverEmail: activePeer.email, content })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error);
 
                 input.value = '';
+                clearComposerMode(false);
                 loadThread(true);
                 loadInbox();
             } catch (err) {
@@ -1177,6 +1653,23 @@
                     loadActivity();
                 }
             }, 5000);
+
+            const dmInputEl = document.getElementById('dm-input');
+            if (dmInputEl) {
+                dmInputEl.addEventListener('input', () => {
+                    if (!activePeer) return;
+                    const hasText = dmInputEl.value.trim().length > 0;
+                    sendTypingStatus(hasText);
+                    clearTimeout(typingStopTimer);
+                    if (hasText) {
+                        typingStopTimer = setTimeout(() => sendTypingStatus(false, true), 2500);
+                    }
+                });
+                dmInputEl.addEventListener('blur', () => {
+                    clearTimeout(typingStopTimer);
+                    sendTypingStatus(false, true);
+                });
+            }
 
             const urlParams = new URLSearchParams(window.location.search);
             const targetPeer = (urlParams.get('peer') || urlParams.get('user') || '').trim();
