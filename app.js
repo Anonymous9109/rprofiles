@@ -3009,3 +3009,433 @@ window.viewUserStory = viewUserStory;
 window.closeStoryDrawer = closeStoryDrawer;
 window.uploadStoryFile = uploadStoryFile;
 window.formatTimeAgo = formatTimeAgo;
+
+// ===== IN-APP TOP MESSAGE NOTIFICATION & QUICK REPLY (NON-MESSAGES PAGES) =====
+const NV_INAPP_BANNER_CSS = `
+#nv-dm-top-banner {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translate(-50%, -140%);
+    width: calc(100% - 24px);
+    max-width: 640px;
+    background: #ffffff;
+    color: #111111;
+    border: 1px solid #d4d4d8;
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+    z-index: 9800;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+#nv-dm-top-banner.open {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+}
+.nv-dm-banner-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+}
+.nv-dm-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+.nv-dm-banner-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid #e4e4e7;
+    background: #262626;
+    flex-shrink: 0;
+}
+.nv-dm-banner-text {
+    min-width: 0;
+    flex: 1;
+}
+.nv-dm-banner-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111111;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.nv-dm-banner-preview {
+    font-size: 12px;
+    color: #52525b;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.nv-dm-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.nv-dm-reply-btn {
+    background: #000000;
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nv-dm-reply-btn:active {
+    transform: scale(0.96);
+}
+.nv-dm-dismiss-btn {
+    background: transparent;
+    color: #71717a;
+    border: none;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.nv-dm-quick-reply-form {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e4e4e7;
+}
+#nv-dm-top-banner.replying .nv-dm-quick-reply-form {
+    display: flex;
+}
+.nv-dm-quick-reply-input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid #d4d4d8;
+    border-radius: 999px;
+    font-size: 13px;
+    outline: none;
+    background: #fafafa;
+    color: #111111;
+}
+.nv-dm-quick-reply-input:focus {
+    border-color: #111111;
+    background: #ffffff;
+}
+.nv-dm-quick-reply-send {
+    background: #000000;
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.nv-dm-quick-reply-send:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+html.dark #nv-dm-top-banner {
+    background: #141416 !important;
+    color: #f4f4f5 !important;
+    border-color: #27272a !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+html.dark .nv-dm-banner-name { color: #ffffff !important; }
+html.dark .nv-dm-banner-preview { color: #a1a1aa !important; }
+html.dark .nv-dm-reply-btn,
+html.dark .nv-dm-quick-reply-send {
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+html.dark .nv-dm-quick-reply-form { border-top-color: #27272a; }
+html.dark .nv-dm-quick-reply-input {
+    background: #1c1c1f !important;
+    color: #ffffff !important;
+    border-color: #3f3f46 !important;
+}
+`;
+
+let _nvBannerTimer = null;
+let _nvPollTimer = null;
+let _nvActiveBannerPeer = null;
+let _nvSeenMsgIds = null;
+
+function isOnMessagesPage() {
+    const p = (window.location.pathname || "").toLowerCase();
+    return p.endsWith("/messages.html") || p === "messages.html";
+}
+
+function getNvSeenStorageKey() {
+    const u = getSessionUser();
+    const email = (u && u.email ? u.email : "guest").toLowerCase();
+    return `nvaritia_seen_top_dm_${email}`;
+}
+
+function getNvSeenSet() {
+    if (_nvSeenMsgIds) return _nvSeenMsgIds;
+    try {
+        const raw = JSON.parse(localStorage.getItem(getNvSeenStorageKey()) || "[]");
+        _nvSeenMsgIds = new Set(Array.isArray(raw) ? raw : []);
+    } catch (e) {
+        _nvSeenMsgIds = new Set();
+    }
+    return _nvSeenMsgIds;
+}
+
+function markNvMsgSeen(key) {
+    if (!key) return;
+    const set = getNvSeenSet();
+    set.add(key);
+    try {
+        localStorage.setItem(getNvSeenStorageKey(), JSON.stringify([...set].slice(-250)));
+    } catch (e) {}
+}
+
+function formatNvIncomingPreview(raw) {
+    if (!raw) return "Sent a message";
+    if (typeof formatInboxPreviewText === "function") {
+        const parsed = typeof parseSharedPostContent === "function" ? parseSharedPostContent(raw) : null;
+        if (parsed) return formatInboxPreviewText(raw);
+    }
+    if (String(raw).trim().startsWith("__NVARITIA_POST__")) {
+        return "Shared a post";
+    }
+    return String(raw);
+}
+
+function ensureTopMessageBanner() {
+    if (!document.getElementById("nv-dm-banner-style")) {
+        const st = document.createElement("style");
+        st.id = "nv-dm-banner-style";
+        st.textContent = NV_INAPP_BANNER_CSS;
+        document.head.appendChild(st);
+    }
+
+    let banner = document.getElementById("nv-dm-top-banner");
+    if (banner) return banner;
+
+    banner = document.createElement("div");
+    banner.id = "nv-dm-top-banner";
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    banner.innerHTML = `
+        <div class="nv-dm-banner-main" id="nv-dm-banner-main">
+            <div class="nv-dm-banner-left">
+                <img id="nv-dm-banner-avatar" class="nv-dm-banner-avatar" src="" alt="">
+                <div class="nv-dm-banner-text">
+                    <div id="nv-dm-banner-name" class="nv-dm-banner-name"></div>
+                    <div id="nv-dm-banner-preview" class="nv-dm-banner-preview"></div>
+                </div>
+            </div>
+            <div class="nv-dm-banner-actions">
+                <button type="button" id="nv-dm-reply-btn" class="nv-dm-reply-btn">Reply</button>
+                <button type="button" id="nv-dm-dismiss-btn" class="nv-dm-dismiss-btn" aria-label="Dismiss notification">×</button>
+            </div>
+        </div>
+        <form id="nv-dm-quick-reply-form" class="nv-dm-quick-reply-form">
+            <input type="text" id="nv-dm-quick-reply-input" class="nv-dm-quick-reply-input" placeholder="Write a reply..." autocomplete="off">
+            <button type="submit" id="nv-dm-quick-reply-send" class="nv-dm-quick-reply-send">Send</button>
+        </form>
+    `;
+    document.body.appendChild(banner);
+
+    const mainRow = document.getElementById("nv-dm-banner-main");
+    const replyBtn = document.getElementById("nv-dm-reply-btn");
+    const dismissBtn = document.getElementById("nv-dm-dismiss-btn");
+    const form = document.getElementById("nv-dm-quick-reply-form");
+    const input = document.getElementById("nv-dm-quick-reply-input");
+
+    mainRow.addEventListener("click", () => {
+        if (!_nvActiveBannerPeer) return;
+        const target = _nvActiveBannerPeer.username || _nvActiveBannerPeer.email || "";
+        if (!target) return;
+        dismissTopMessageBanner();
+        window.location.href = `messages.html?peer=${encodeURIComponent(target)}`;
+    });
+
+    replyBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        clearTimeout(_nvBannerTimer);
+        banner.classList.add("replying");
+        input.focus();
+    });
+
+    dismissBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        dismissTopMessageBanner();
+    });
+
+    input.addEventListener("focus", () => {
+        clearTimeout(_nvBannerTimer);
+    });
+
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const text = input.value.trim();
+        if (!text || !_nvActiveBannerPeer || !_nvActiveBannerPeer.email) return;
+
+        const sendBtn = document.getElementById("nv-dm-quick-reply-send");
+        sendBtn.disabled = true;
+        sendBtn.textContent = "Sending...";
+
+        try {
+            const res = await fetch(`${WORKER_ORIGIN}/api/messages/send`, {
+                method: "POST",
+                headers: authHeaders({ "Content-Type": "application/json" }),
+                body: JSON.stringify({
+                    receiverEmail: _nvActiveBannerPeer.email,
+                    content: text
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to send reply");
+
+            input.value = "";
+            dismissTopMessageBanner();
+            showToast(`Replied to ${getDisplayName(_nvActiveBannerPeer, _nvActiveBannerPeer.username)}`);
+        } catch (err) {
+            showToast(err.message || "Could not send reply");
+        } finally {
+            sendBtn.disabled = false;
+            sendBtn.textContent = "Send";
+        }
+    });
+
+    return banner;
+}
+
+function dismissTopMessageBanner() {
+    clearTimeout(_nvBannerTimer);
+    const banner = document.getElementById("nv-dm-top-banner");
+    const input = document.getElementById("nv-dm-quick-reply-input");
+    if (banner) {
+        banner.classList.remove("open", "replying");
+    }
+    if (input) input.value = "";
+    _nvActiveBannerPeer = null;
+}
+
+function showTopMessageNotification(peer, rawMessage) {
+    if (isOnMessagesPage() || !peer) return;
+    const banner = ensureTopMessageBanner();
+    _nvActiveBannerPeer = peer;
+
+    const displayName = getDisplayName(peer, peer.username || peer.email || "User");
+    const seed = peer.username || peer.email || displayName;
+    const avatarEl = document.getElementById("nv-dm-banner-avatar");
+    const nameEl = document.getElementById("nv-dm-banner-name");
+    const previewEl = document.getElementById("nv-dm-banner-preview");
+    const inputEl = document.getElementById("nv-dm-quick-reply-input");
+
+    avatarEl.dataset.pfpFallbackStep = "0";
+    avatarEl.src = getAvatarSrc(peer.pfp_url, seed);
+    avatarEl.onerror = () => applyAvatarFallback(avatarEl, seed);
+
+    nameEl.innerHTML = `${escapeHtml(displayName)}${renderVerifiedBadge(peer.verified)}`;
+    previewEl.textContent = formatNvIncomingPreview(rawMessage);
+    if (inputEl) inputEl.value = "";
+
+    banner.classList.remove("replying");
+    requestAnimationFrame(() => banner.classList.add("open"));
+
+    clearTimeout(_nvBannerTimer);
+    _nvBannerTimer = setTimeout(() => {
+        if (banner && !banner.classList.contains("replying")) {
+            dismissTopMessageBanner();
+        }
+    }, 8000);
+}
+
+async function pollIncomingDirectMessages(isInitialSeed = false) {
+    if (isOnMessagesPage()) {
+        dismissTopMessageBanner();
+        return;
+    }
+    const user = getSessionUser();
+    const token = getSessionToken();
+    if (!user || !user.email || !token || user.guest) return;
+
+    try {
+        const res = await fetch(`${WORKER_ORIGIN}/api/messages/inbox`, {
+            headers: authHeaders()
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const convs = Array.isArray(data.conversations) ? data.conversations : [];
+        const seenSet = getNvSeenSet();
+        const myEmail = user.email.toLowerCase();
+
+        let latestAlert = null;
+
+        for (const conv of convs) {
+            const peer = conv && conv.peer;
+            if (!peer || !peer.email) continue;
+            if (peer.email.toLowerCase() === myEmail) continue;
+
+            const lastSender = String(conv.last_sender_email || conv.sender_email || "").toLowerCase();
+            if (lastSender && lastSender === myEmail) continue;
+
+            const lastMsg = conv.last_message || "";
+            if (!lastMsg) continue;
+
+            const msgKey = String(
+                conv.last_message_id ||
+                `${peer.email.toLowerCase()}|${conv.last_message_at || conv.updated_at || ""}|${lastMsg}`
+            );
+
+            if (!seenSet.has(msgKey)) {
+                markNvMsgSeen(msgKey);
+                if (!isInitialSeed && !latestAlert) {
+                    latestAlert = { peer, lastMsg };
+                }
+            }
+        }
+
+        if (!isInitialSeed && latestAlert) {
+            showTopMessageNotification(latestAlert.peer, latestAlert.lastMsg);
+        }
+    } catch (e) {}
+}
+
+function startTopMessageNotifier() {
+    if (isOnMessagesPage()) return;
+    const user = getSessionUser();
+    if (!user || !user.email || !getSessionToken() || user.guest) return;
+
+    ensureTopMessageBanner();
+    pollIncomingDirectMessages(true).then(() => {
+        clearInterval(_nvPollTimer);
+        _nvPollTimer = setInterval(() => pollIncomingDirectMessages(false), 4500);
+    });
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startTopMessageNotifier);
+} else {
+    startTopMessageNotifier();
+}
