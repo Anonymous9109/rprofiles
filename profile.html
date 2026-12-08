@@ -127,19 +127,170 @@
         #app-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-20px); background: #111; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.25s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
         #app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-        .modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 2500; padding: 16px; }
-        .modal-window { width: 100%; max-width: 420px; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
-        .modal-header { padding: 12px 14px; font-weight: 700; background: #f5f5f5; border-bottom: 1px solid #e5e5e5; display: flex; justify-content: space-between; align-items: center; }
-        .modal-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 75vh; overflow-y: auto; }
-        .modal-body label { font-size: 12px; font-weight: 600; color: #444; }
-        .modal-body input, .modal-body textarea { width: 100%; padding: 9px 11px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
-
-        /* Slide-In Drawers from Right (Followers/Following & Friendship) */
+        /* Slide-In Drawers from Right */
         .slide-drawer { position: fixed; top: 0; right: -100%; width: 100%; height: 100vh; height: 100dvh; background: #fff; z-index: 2600; transition: right 0.3s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; overflow-y: auto; }
         .slide-drawer.open { right: 0; }
         .slide-drawer-header { height: 52px; padding: 0 16px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 16px; flex-shrink: 0; background: #fff; position: sticky; top: 0; z-index: 5; }
         .drawer-back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; color: inherit; border-radius: 50%; }
         .drawer-back-btn:hover { background: #f4f4f5; }
+
+        /* Edit Profile Right-Sliding Page */
+        .edit-profile-body {
+            width: 100%;
+            max-width: 560px;
+            margin: 0 auto;
+            padding: 16px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            flex-grow: 1;
+        }
+        .edit-pfp-stage {
+            width: 100%;
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 12px 0;
+        }
+        .pfp-crop-viewport {
+            position: relative;
+            width: 176px;
+            height: 176px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 3px solid #111;
+            background: #18181b;
+            margin: 0 auto;
+            touch-action: none;
+            user-select: none;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+        }
+        .pfp-crop-viewport.interactive {
+            cursor: grab;
+        }
+        .pfp-crop-viewport.interactive:active {
+            cursor: grabbing;
+        }
+        .pfp-crop-img {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            max-width: none;
+            max-height: none;
+            transform-origin: center center;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        .pfp-crop-controls {
+            width: 100%;
+            max-width: 280px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        .pfp-zoom-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #555;
+        }
+        .pfp-zoom-row input[type="range"] {
+            flex: 1;
+            accent-color: #000;
+            cursor: pointer;
+        }
+        .pfp-action-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .edit-field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .edit-field-group label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #333;
+        }
+        .edit-field-group input,
+        .edit-field-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            background: #fff;
+            color: #111;
+        }
+        .edit-field-group input:focus,
+        .edit-field-group textarea:focus {
+            outline: none;
+            border-color: #000;
+        }
+        .edit-save-submit-btn {
+            width: 100%;
+            padding: 11px 16px;
+            font-size: 13px;
+            font-weight: 700;
+            border-radius: 8px;
+            margin-top: 4px;
+        }
+
+        /* Unsaved Changes Confirmation Sheet/Dialog */
+        .unsaved-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 3200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+        .unsaved-backdrop.open {
+            display: flex;
+        }
+        .unsaved-card {
+            width: 100%;
+            max-width: 360px;
+            background: #fff;
+            border: 1px solid #e5e5e5;
+            border-radius: 12px;
+            padding: 18px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .unsaved-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: #111;
+        }
+        .unsaved-desc {
+            font-size: 13px;
+            line-height: 1.45;
+            color: #555;
+        }
+        .unsaved-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 6px;
+        }
 
         .follow-drawer-body { width: 100%; max-width: 680px; margin: 0 auto; padding: 8px 16px 32px; display: flex; flex-direction: column; flex-grow: 1; }
         .follow-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #eee; }
@@ -183,6 +334,17 @@
         html.dark .friendship-bar-text { color: #eee; }
         html.dark .friendship-view-btn { background: #fff; color: #000; border-color: #fff; }
         html.dark .slide-drawer, html.dark .slide-drawer-header { background: #121212; border-color: #2a2a2a; color: #eee; }
+        html.dark .pfp-crop-viewport { border-color: #fff; background: #1f1f23; }
+        html.dark .pfp-zoom-row { color: #a1a1aa; }
+        html.dark .pfp-zoom-row input[type="range"] { accent-color: #fff; }
+        html.dark .edit-field-group label { color: #d4d4d8; }
+        html.dark .edit-field-group input,
+        html.dark .edit-field-group textarea { background: #1c1c1c; color: #fff; border-color: #333; }
+        html.dark .edit-field-group input:focus,
+        html.dark .edit-field-group textarea:focus { border-color: #fff; }
+        html.dark .unsaved-card { background: #18181b; border-color: #27272a; color: #f4f4f5; }
+        html.dark .unsaved-title { color: #fff; }
+        html.dark .unsaved-desc { color: #a1a1aa; }
         html.dark .friendship-pfp-large { border-color: #121212; background: #1c1c1c; }
         html.dark .friendship-amp-badge { background: #fff; color: #000; border-color: #121212; }
         html.dark .friendship-since-heading { color: #eee; }
@@ -248,35 +410,62 @@
         <div class="friendship-drawer-body" id="friendship-drawer-body"></div>
     </div>
 
-    <!-- Edit Profile Modal -->
-    <div id="edit-profile-modal" class="modal">
-        <div class="modal-window">
-            <div class="modal-header">
-                <span>Edit Profile</span>
-                <span style="cursor:pointer;" onclick="closeEditModal()">✕</span>
+    <!-- Edit Profile Slide-In Window from Right -->
+    <div id="edit-profile-drawer" class="slide-drawer" aria-hidden="true">
+        <div class="slide-drawer-header">
+            <button type="button" class="drawer-back-btn" onclick="handleEditBackClick()" aria-label="Back">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <span>Edit Profile</span>
+        </div>
+        <form id="edit-profile-form" class="edit-profile-body" onsubmit="saveProfileEdit(event)">
+            <div class="edit-pfp-stage">
+                <div id="pfp-crop-viewport" class="pfp-crop-viewport" title="Drag to reposition">
+                    <img id="pfp-crop-img" class="pfp-crop-img" src="" alt="Profile picture preview">
+                </div>
+                <input type="file" id="edit-pfp-file" accept="image/*" style="display:none;" onchange="handlePfpFileChange(this)">
+                <div class="pfp-crop-controls" id="pfp-crop-controls">
+                    <div class="pfp-zoom-row" id="pfp-zoom-row" style="display:none;">
+                        <span>Zoom</span>
+                        <input type="range" id="pfp-zoom-slider" min="1" max="3" step="0.02" value="1">
+                        <span id="pfp-zoom-value">1.0×</span>
+                    </div>
+                    <div class="pfp-action-row">
+                        <button type="button" class="btn-app-secondary" onclick="document.getElementById('edit-pfp-file').click()">Upload Photo</button>
+                        <button type="button" class="btn-app-secondary" id="pfp-reset-crop-btn" style="display:none;" onclick="resetPfpCrop()">Reset Crop</button>
+                    </div>
+                </div>
             </div>
-            <form id="edit-profile-form" class="modal-body" onsubmit="saveProfileEdit(event)">
-                <div>
-                    <label for="edit-display-name">Name</label>
-                    <input type="text" id="edit-display-name" maxlength="50" required>
-                </div>
-                <div>
-                    <label for="edit-username">Username</label>
-                    <input type="text" id="edit-username" autocapitalize="none" required>
-                </div>
-                <div>
-                    <label for="edit-bio">Bio</label>
-                    <textarea id="edit-bio" rows="3" maxlength="250"></textarea>
-                </div>
-                <div>
-                    <label for="edit-pfp-file">Profile Picture</label>
-                    <input type="file" id="edit-pfp-file" accept="image/*">
-                </div>
-                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
-                    <button type="button" class="btn-app-secondary" onclick="closeEditModal()">Cancel</button>
-                    <button type="submit" class="btn-app" id="save-profile-btn">Save</button>
-                </div>
-            </form>
+
+            <div class="edit-field-group">
+                <label for="edit-display-name">Name</label>
+                <input type="text" id="edit-display-name" maxlength="50" required>
+            </div>
+
+            <div class="edit-field-group">
+                <label for="edit-username">Username</label>
+                <input type="text" id="edit-username" autocapitalize="none" required>
+            </div>
+
+            <div class="edit-field-group">
+                <label for="edit-bio">Bio</label>
+                <textarea id="edit-bio" rows="3" maxlength="250"></textarea>
+            </div>
+
+            <button type="submit" class="btn-app edit-save-submit-btn" id="save-profile-btn">Save</button>
+        </form>
+    </div>
+
+    <!-- Unsaved Changes Warning Dialog -->
+    <div id="unsaved-changes-dialog" class="unsaved-backdrop" role="dialog" aria-modal="true" aria-labelledby="unsaved-dialog-title">
+        <div class="unsaved-card">
+            <div id="unsaved-dialog-title" class="unsaved-title">Unsaved changes</div>
+            <div id="unsaved-dialog-desc" class="unsaved-desc">You uploaded a profile picture or made changes that haven't been saved yet. Do you want to save them or discard your changes?</div>
+            <div class="unsaved-actions">
+                <button type="button" class="btn-app" id="unsaved-save-btn" onclick="confirmSaveAndCloseEdit()">Save Changes</button>
+                <button type="button" class="btn-app-secondary" id="unsaved-discard-btn" style="color:#ef4444;border-color:#fca5a5;" onclick="confirmDiscardAndCloseEdit()">Discard Changes</button>
+                <button type="button" class="btn-app-secondary" onclick="closeUnsavedDialog()">Keep Editing</button>
+            </div>
         </div>
     </div>
 
@@ -314,6 +503,363 @@
         let activeFriendsSince = null;
         let viewerFollowingSet = new Set();
 
+        // ===== EDIT PROFILE DRAWER + PFP CROPPER STATE =====
+        const CROP_VIEW_SIZE = 176;
+        let _pfpCropState = {
+            hasUploadedImage: false,
+            objectUrl: null,
+            naturalWidth: 0,
+            naturalHeight: 0,
+            baseScale: 1,
+            zoom: 1,
+            offsetX: 0,
+            offsetY: 0,
+            dragging: false,
+            lastPointerX: 0,
+            lastPointerY: 0
+        };
+        let _initialEditSnapshot = {
+            displayName: '',
+            username: '',
+            bio: ''
+        };
+
+        function clearUploadedPfpObjectUrl() {
+            if (_pfpCropState.objectUrl) {
+                URL.revokeObjectURL(_pfpCropState.objectUrl);
+                _pfpCropState.objectUrl = null;
+            }
+        }
+
+        function clampCropOffsets() {
+            const natW = _pfpCropState.naturalWidth;
+            const natH = _pfpCropState.naturalHeight;
+            if (!natW || !natH) {
+                _pfpCropState.offsetX = 0;
+                _pfpCropState.offsetY = 0;
+                return;
+            }
+            const scale = _pfpCropState.baseScale * _pfpCropState.zoom;
+            const drawnW = natW * scale;
+            const drawnH = natH * scale;
+            const maxX = Math.max(0, (drawnW - CROP_VIEW_SIZE) / 2);
+            const maxY = Math.max(0, (drawnH - CROP_VIEW_SIZE) / 2);
+            _pfpCropState.offsetX = Math.max(-maxX, Math.min(maxX, _pfpCropState.offsetX));
+            _pfpCropState.offsetY = Math.max(-maxY, Math.min(maxY, _pfpCropState.offsetY));
+        }
+
+        function renderPfpCropTransform() {
+            const img = document.getElementById('pfp-crop-img');
+            const slider = document.getElementById('pfp-zoom-slider');
+            const zoomLabel = document.getElementById('pfp-zoom-value');
+            if (!img) return;
+
+            clampCropOffsets();
+            const scale = _pfpCropState.baseScale * _pfpCropState.zoom;
+            if (_pfpCropState.naturalWidth && _pfpCropState.naturalHeight) {
+                img.style.width = `${_pfpCropState.naturalWidth}px`;
+                img.style.height = `${_pfpCropState.naturalHeight}px`;
+                img.style.transform = `translate(-50%, -50%) translate(${_pfpCropState.offsetX}px, ${_pfpCropState.offsetY}px) scale(${scale})`;
+            } else {
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'cover';
+                img.style.transform = 'translate(-50%, -50%)';
+            }
+
+            if (slider) slider.value = String(_pfpCropState.zoom);
+            if (zoomLabel) zoomLabel.innerText = `${_pfpCropState.zoom.toFixed(1)}×`;
+        }
+
+        function resetPfpCrop() {
+            _pfpCropState.zoom = 1;
+            _pfpCropState.offsetX = 0;
+            _pfpCropState.offsetY = 0;
+            renderPfpCropTransform();
+        }
+
+        function setCropPreviewSource(src, isUploaded = false) {
+            const img = document.getElementById('pfp-crop-img');
+            const viewport = document.getElementById('pfp-crop-viewport');
+            const zoomRow = document.getElementById('pfp-zoom-row');
+            const resetBtn = document.getElementById('pfp-reset-crop-btn');
+            if (!img) return;
+
+            _pfpCropState.hasUploadedImage = isUploaded;
+            _pfpCropState.zoom = 1;
+            _pfpCropState.offsetX = 0;
+            _pfpCropState.offsetY = 0;
+
+            if (viewport) {
+                viewport.classList.toggle('interactive', isUploaded);
+            }
+            if (zoomRow) {
+                zoomRow.style.display = isUploaded ? 'flex' : 'none';
+            }
+            if (resetBtn) {
+                resetBtn.style.display = isUploaded ? 'inline-block' : 'none';
+            }
+
+            img.onload = () => {
+                const natW = img.naturalWidth || CROP_VIEW_SIZE;
+                const natH = img.naturalHeight || CROP_VIEW_SIZE;
+                _pfpCropState.naturalWidth = natW;
+                _pfpCropState.naturalHeight = natH;
+                _pfpCropState.baseScale = isUploaded
+                    ? Math.max(CROP_VIEW_SIZE / natW, CROP_VIEW_SIZE / natH)
+                    : 1;
+                img.style.objectFit = isUploaded ? 'fill' : 'cover';
+                renderPfpCropTransform();
+            };
+            img.onerror = () => {
+                img.onerror = null;
+                _pfpCropState.naturalWidth = CROP_VIEW_SIZE;
+                _pfpCropState.naturalHeight = CROP_VIEW_SIZE;
+                _pfpCropState.baseScale = 1;
+                img.src = DEFAULT_PFP;
+                renderPfpCropTransform();
+            };
+            img.src = src || DEFAULT_PFP;
+        }
+
+        function handlePfpFileChange(input) {
+            const file = input && input.files && input.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select an image file.');
+                input.value = '';
+                return;
+            }
+            clearUploadedPfpObjectUrl();
+            const url = URL.createObjectURL(file);
+            _pfpCropState.objectUrl = url;
+            setCropPreviewSource(url, true);
+        }
+
+        async function exportCroppedPfpFile() {
+            const img = document.getElementById('pfp-crop-img');
+            if (!_pfpCropState.hasUploadedImage || !img || !img.complete) return null;
+
+            const outputSize = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = outputSize;
+            canvas.height = outputSize;
+            const ctx = canvas.getContext('2d');
+
+            const ratio = outputSize / CROP_VIEW_SIZE;
+            const scale = _pfpCropState.baseScale * _pfpCropState.zoom;
+            const drawnW = _pfpCropState.naturalWidth * scale * ratio;
+            const drawnH = _pfpCropState.naturalHeight * scale * ratio;
+            const centerX = outputSize / 2 + _pfpCropState.offsetX * ratio;
+            const centerY = outputSize / 2 + _pfpCropState.offsetY * ratio;
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, outputSize, outputSize);
+            ctx.drawImage(
+                img,
+                centerX - drawnW / 2,
+                centerY - drawnH / 2,
+                drawnW,
+                drawnH
+            );
+
+            return new Promise((resolve) => {
+                canvas.toBlob((blob) => {
+                    if (!blob) return resolve(null);
+                    resolve(new File([blob], `pfp-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+                }, 'image/jpeg', 0.88);
+            });
+        }
+
+        function hasUnsavedProfileChanges() {
+            if (_pfpCropState.hasUploadedImage) return true;
+            const curName = (document.getElementById('edit-display-name')?.value || '').trim();
+            const curUsername = (document.getElementById('edit-username')?.value || '').trim();
+            const curBio = (document.getElementById('edit-bio')?.value || '').trim();
+            return (
+                curName !== _initialEditSnapshot.displayName ||
+                curUsername !== _initialEditSnapshot.username ||
+                curBio !== _initialEditSnapshot.bio
+            );
+        }
+
+        function openUnsavedDialog() {
+            const dlg = document.getElementById('unsaved-changes-dialog');
+            if (dlg) dlg.classList.add('open');
+        }
+
+        function closeUnsavedDialog() {
+            const dlg = document.getElementById('unsaved-changes-dialog');
+            if (dlg) dlg.classList.remove('open');
+        }
+
+        function forceCloseEditDrawer() {
+            closeUnsavedDialog();
+            const drawer = document.getElementById('edit-profile-drawer');
+            if (drawer) {
+                drawer.classList.remove('open');
+                drawer.setAttribute('aria-hidden', 'true');
+            }
+            const fileInput = document.getElementById('edit-pfp-file');
+            if (fileInput) fileInput.value = '';
+            clearUploadedPfpObjectUrl();
+            _pfpCropState.hasUploadedImage = false;
+        }
+
+        function handleEditBackClick() {
+            if (hasUnsavedProfileChanges()) {
+                openUnsavedDialog();
+                return;
+            }
+            forceCloseEditDrawer();
+        }
+
+        async function confirmSaveAndCloseEdit() {
+            closeUnsavedDialog();
+            const form = document.getElementById('edit-profile-form');
+            if (form && typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                await performProfileSave();
+            }
+        }
+
+        function confirmDiscardAndCloseEdit() {
+            forceCloseEditDrawer();
+        }
+
+        function openEditModal() {
+            if (!profileData || !profileData.user) return;
+            const u = profileData.user;
+            const nameVal = getDisplayName(u, u.username);
+            const usernameVal = u.username || '';
+            const bioVal = u.bio || '';
+
+            document.getElementById('edit-display-name').value = nameVal;
+            document.getElementById('edit-username').value = usernameVal;
+            document.getElementById('edit-bio').value = bioVal;
+            document.getElementById('edit-pfp-file').value = '';
+
+            _initialEditSnapshot = {
+                displayName: nameVal.trim(),
+                username: usernameVal.trim(),
+                bio: bioVal.trim()
+            };
+
+            clearUploadedPfpObjectUrl();
+            setCropPreviewSource(resolvePfp(u.pfp_url), false);
+
+            const drawer = document.getElementById('edit-profile-drawer');
+            if (drawer) {
+                drawer.setAttribute('aria-hidden', 'false');
+                requestAnimationFrame(() => drawer.classList.add('open'));
+            }
+        }
+
+        function closeEditModal() {
+            handleEditBackClick();
+        }
+
+        async function performProfileSave() {
+            const btn = document.getElementById('save-profile-btn');
+            const saveBtn = document.getElementById('unsaved-save-btn');
+            btn.disabled = true;
+            if (saveBtn) saveBtn.disabled = true;
+            btn.innerText = 'Saving...';
+
+            try {
+                const fd = new FormData();
+                const nextDisplayName = document.getElementById('edit-display-name').value.trim();
+                const nextUsername = document.getElementById('edit-username').value.trim();
+                const nextBio = document.getElementById('edit-bio').value.trim();
+
+                fd.append('displayName', nextDisplayName);
+                fd.append('username', nextUsername);
+                fd.append('bio', nextBio);
+
+                if (_pfpCropState.hasUploadedImage) {
+                    const croppedFile = await exportCroppedPfpFile();
+                    if (croppedFile) {
+                        fd.append('pfp', croppedFile);
+                    } else {
+                        const pfpInput = document.getElementById('edit-pfp-file');
+                        if (pfpInput && pfpInput.files && pfpInput.files[0]) {
+                            const compressed = await compressImage(pfpInput.files[0], 512, 0.85);
+                            fd.append('pfp', compressed);
+                        }
+                    }
+                }
+
+                const res = await fetch(`${WORKER_ORIGIN}/api/profile/update`, {
+                    method: 'POST',
+                    headers: authHeaders(),
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to update profile');
+
+                if (data.user) {
+                    setSessionUser({ ...(sessionUser || {}), ...data.user }, data.token);
+                }
+                forceCloseEditDrawer();
+                showToast('Profile updated');
+                await loadProfilePage();
+            } catch (err) {
+                showToast(err.message);
+            } finally {
+                btn.disabled = false;
+                if (saveBtn) saveBtn.disabled = false;
+                btn.innerText = 'Save';
+            }
+        }
+
+        async function saveProfileEdit(e) {
+            e.preventDefault();
+            await performProfileSave();
+        }
+
+        // Bind drag-to-pan and zoom slider for PFP cropper
+        (function initPfpCropperEvents() {
+            const viewport = document.getElementById('pfp-crop-viewport');
+            const slider = document.getElementById('pfp-zoom-slider');
+
+            if (slider) {
+                slider.addEventListener('input', (e) => {
+                    if (!_pfpCropState.hasUploadedImage) return;
+                    _pfpCropState.zoom = Math.max(1, Math.min(3, parseFloat(e.target.value) || 1));
+                    renderPfpCropTransform();
+                });
+            }
+
+            if (viewport) {
+                viewport.addEventListener('pointerdown', (e) => {
+                    if (!_pfpCropState.hasUploadedImage) return;
+                    _pfpCropState.dragging = true;
+                    _pfpCropState.lastPointerX = e.clientX;
+                    _pfpCropState.lastPointerY = e.clientY;
+                    try { viewport.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+
+                viewport.addEventListener('pointermove', (e) => {
+                    if (!_pfpCropState.dragging || !_pfpCropState.hasUploadedImage) return;
+                    const dx = e.clientX - _pfpCropState.lastPointerX;
+                    const dy = e.clientY - _pfpCropState.lastPointerY;
+                    _pfpCropState.lastPointerX = e.clientX;
+                    _pfpCropState.lastPointerY = e.clientY;
+                    _pfpCropState.offsetX += dx;
+                    _pfpCropState.offsetY += dy;
+                    renderPfpCropTransform();
+                });
+
+                const endDrag = () => {
+                    _pfpCropState.dragging = false;
+                };
+                viewport.addEventListener('pointerup', endDrag);
+                viewport.addEventListener('pointercancel', endDrag);
+            }
+        })();
+
+        // ===== EXISTING PROFILE PAGE LOGIC =====
         function resolvePfp(url) {
             const s = String(url || "").trim();
             return s ? s : DEFAULT_PFP;
@@ -503,58 +1049,6 @@
             if (drawer) {
                 drawer.classList.remove('open');
                 drawer.setAttribute('aria-hidden', 'true');
-            }
-        }
-
-        function openEditModal() {
-            if (!profileData || !profileData.user) return;
-            document.getElementById('edit-display-name').value = getDisplayName(profileData.user, profileData.user.username);
-            document.getElementById('edit-username').value = profileData.user.username || '';
-            document.getElementById('edit-bio').value = profileData.user.bio || '';
-            document.getElementById('edit-pfp-file').value = '';
-            document.getElementById('edit-profile-modal').style.display = 'flex';
-        }
-
-        function closeEditModal() {
-            document.getElementById('edit-profile-modal').style.display = 'none';
-        }
-
-        async function saveProfileEdit(e) {
-            e.preventDefault();
-            const btn = document.getElementById('save-profile-btn');
-            btn.disabled = true;
-            btn.innerText = 'Saving...';
-
-            try {
-                const fd = new FormData();
-                fd.append('displayName', document.getElementById('edit-display-name').value.trim());
-                fd.append('username', document.getElementById('edit-username').value.trim());
-                fd.append('bio', document.getElementById('edit-bio').value.trim());
-                const pfpInput = document.getElementById('edit-pfp-file');
-                if (pfpInput && pfpInput.files && pfpInput.files[0]) {
-                    const compressed = await compressImage(pfpInput.files[0], 512, 0.85);
-                    fd.append('pfp', compressed);
-                }
-
-                const res = await fetch(`${WORKER_ORIGIN}/api/profile/update`, {
-                    method: 'POST',
-                    headers: authHeaders(),
-                    body: fd
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to update profile');
-
-                if (data.user) {
-                    setSessionUser({ ...(sessionUser || {}), ...data.user }, data.token);
-                }
-                closeEditModal();
-                showToast('Profile updated');
-                await loadProfilePage();
-            } catch (err) {
-                showToast(err.message);
-            } finally {
-                btn.disabled = false;
-                btn.innerText = 'Save';
             }
         }
 
