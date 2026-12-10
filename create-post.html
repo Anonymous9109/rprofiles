@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -518,6 +517,9 @@
         const MAX_MEDIA_BYTES = 60 * 1024 * 1024;
         let _previewBlobUrl = null;
         let _selectedDuration = null;
+        let _cachedMediaBlob = null;
+        let _cachedMediaName = '';
+        let _cachedMediaType = '';
 
         (function initTheme() {
             const saved = localStorage.getItem('nv_theme');
@@ -744,6 +746,9 @@
 
             hideError();
             _selectedDuration = null;
+            _cachedMediaBlob = null;
+            _cachedMediaName = '';
+            _cachedMediaType = '';
 
             if (file.size > MAX_MEDIA_BYTES) {
                 removeMedia();
@@ -761,8 +766,27 @@
                 _previewBlobUrl = null;
             }
 
-            if (isLikelyVideoFile(file)) {
-                const duration = await getVideoDurationSeconds(file);
+            const isVid = isLikelyVideoFile(file);
+            const isImg = isLikelyImageFile(file);
+
+            if (!isVid && !isImg) {
+                removeMedia();
+                showError('Unsupported format. Please select an image or video.');
+                return;
+            }
+
+            try {
+                const buf = await file.arrayBuffer();
+                const mime = file.type || (isVid ? 'video/mp4' : 'image/jpeg');
+                _cachedMediaBlob = new Blob([buf], { type: mime });
+                _cachedMediaName = file.name || (isVid ? 'video.mp4' : 'photo.jpg');
+                _cachedMediaType = mime;
+            } catch (_) {
+                _cachedMediaBlob = null;
+            }
+
+            if (isVid) {
+                const duration = await getVideoDurationSeconds(_cachedMediaBlob || file);
                 _selectedDuration = duration;
                 if (duration !== null && duration > MAX_VIDEO_SECONDS) {
                     removeMedia();
@@ -775,7 +799,7 @@
                 imgEl.style.display = 'none';
                 imgEl.removeAttribute('src');
 
-                _previewBlobUrl = URL.createObjectURL(file);
+                _previewBlobUrl = URL.createObjectURL(_cachedMediaBlob || file);
                 vidEl.src = _previewBlobUrl;
                 vidEl.currentTime = 0;
                 document.getElementById('scrubber-fill').style.width = '0%';
@@ -787,26 +811,22 @@
                 wrapEl.classList.add('active');
                 typeBadge.innerText = 'VIDEO';
                 selectedLabel.innerText = 'Video selected';
-            } else if (isLikelyImageFile(file)) {
+            } else {
                 vidEl.pause();
                 vidEl.removeAttribute('src');
                 playerBox.style.display = 'none';
 
-                _previewBlobUrl = URL.createObjectURL(file);
+                _previewBlobUrl = URL.createObjectURL(_cachedMediaBlob || file);
                 imgEl.src = _previewBlobUrl;
                 imgEl.style.display = 'block';
                 dropzone.classList.add('hidden');
                 wrapEl.classList.add('active');
                 typeBadge.innerText = 'PHOTO';
                 selectedLabel.innerText = 'Photo selected';
-            } else {
-                removeMedia();
-                showError('Unsupported format. Please select an image or video.');
-                return;
             }
 
-            document.getElementById('file-name').innerText = file.name || 'video.mp4';
-            document.getElementById('file-meta-size').innerText = formatBytes(file.size);
+            document.getElementById('file-name').innerText = _cachedMediaName || file.name || 'media';
+            document.getElementById('file-meta-size').innerText = formatBytes(_cachedMediaBlob ? _cachedMediaBlob.size : file.size);
         }
 
         function removeMedia() {
@@ -815,6 +835,10 @@
 
             input.value = '';
             _selectedDuration = null;
+            _cachedMediaBlob = null;
+            _cachedMediaName = '';
+            _cachedMediaType = '';
+
             imgEl.removeAttribute('src');
             imgEl.style.display = 'none';
 
@@ -877,7 +901,7 @@
             return clean;
         }
 
-        function uploadFormDataWithRetry(url, formData, headers, onProgress, maxRetries = 2) {
+        function uploadFormDataWithRetry(url, createFormData, headers, onProgress, maxRetries = 2) {
             return new Promise((resolve, reject) => {
                 let attempt = 0;
 
@@ -930,7 +954,7 @@
                         }
                     };
 
-                    xhr.send(formData);
+                    xhr.send(createFormData());
                 };
 
                 sendAttempt();
@@ -954,8 +978,9 @@
 
             const text = document.getElementById('post-text').value.trim();
             const media = document.getElementById('post-media').files[0];
+            const sourceBlob = _cachedMediaBlob || media;
 
-            if (!text && !media) {
+            if (!text && !sourceBlob) {
                 showError('Add a caption, photo, or video before publishing.');
                 return;
             }
@@ -971,15 +996,20 @@
             try {
                 let toUpload = null;
 
-                if (media) {
-                    if (media.size > MAX_MEDIA_BYTES) {
+                if (sourceBlob) {
+                    if (sourceBlob.size > MAX_MEDIA_BYTES) {
                         throw new Error('File exceeds the 60MB limit.');
                     }
 
                     if (!vidEl.paused) vidEl.pause();
 
-                    if (isLikelyVideoFile(media)) {
-                        const dur = _selectedDuration !== null ? _selectedDuration : await getVideoDurationSeconds(media);
+                    const metaProbe = {
+                        name: _cachedMediaName || (media && media.name) || 'upload.jpg',
+                        type: _cachedMediaType || (media && media.type) || ''
+                    };
+
+                    if (isLikelyVideoFile(metaProbe)) {
+                        const dur = _selectedDuration !== null ? _selectedDuration : await getVideoDurationSeconds(sourceBlob);
                         if (dur !== null && dur > MAX_VIDEO_SECONDS) {
                             throw new Error('Videos cannot exceed 2 minutes (2:00).');
                         }
@@ -988,29 +1018,35 @@
                         setPublishStep('Optimizing photo...', 15);
                     }
 
-                    toUpload = await prepareMediaForUpload(media);
+                    const candidateFile = new File([sourceBlob], metaProbe.name, {
+                        type: metaProbe.type || (isLikelyVideoFile(metaProbe) ? 'video/mp4' : 'image/jpeg')
+                    });
+
+                    toUpload = await prepareMediaForUpload(candidateFile);
 
                     if (!toUpload || toUpload.size === 0) {
                         throw new Error('Selected media file could not be read. Please re-select it.');
                     }
                 }
 
-                const formData = new FormData();
-                formData.append('content', text);
-                if (toUpload) {
-                    const fallbackType = isLikelyVideoFile(media) ? 'video/mp4' : (media.type || 'application/octet-stream');
-                    const uploadFile = toUpload instanceof File && toUpload.type
-                        ? toUpload
-                        : new File([toUpload], toUpload.name || media.name || 'upload.mp4', { type: toUpload.type || fallbackType });
-                    formData.append('media', uploadFile, uploadFile.name);
-                }
+                const createFormData = () => {
+                    const fd = new FormData();
+                    fd.append('content', text);
+                    if (toUpload) {
+                        const fallbackType = isLikelyVideoFile(toUpload) ? 'video/mp4' : (toUpload.type || 'application/octet-stream');
+                        const fname = toUpload.name || _cachedMediaName || (media && media.name) || 'upload.jpg';
+                        const freshFile = new File([toUpload], fname, { type: toUpload.type || fallbackType });
+                        fd.append('media', freshFile, fname);
+                    }
+                    return fd;
+                };
 
                 setButtonsDisabled(true, 'Uploading...');
                 setPublishStep('Uploading to Nvaritia...', 20);
 
                 await uploadFormDataWithRetry(
                     `${WORKER_ORIGIN}/api/posts/create`,
-                    formData,
+                    createFormData,
                     buildUploadHeaders(),
                     (ratio, attempt) => {
                         const pct = 20 + ratio * 75;
