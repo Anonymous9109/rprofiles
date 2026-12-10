@@ -94,7 +94,45 @@
         .pfp-container { position: relative; width: 86px; height: 86px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
         .story-ring-wrapper { position: relative; width: 82px; height: 82px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .story-ring-wrapper.has-story { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af, #515bd4, #22c55e, #facc15, #f58529); background-size: 240% 240%; animation: nvRainbowSpin 5s ease infinite; padding: 3px; }
-        .profile-pfp-img { width: 100%; height: 100%; border-radius: 50%; border: 2px solid #e5e5e5; object-fit: cover; display: block; background: #262626; }
+        .profile-pfp-img { width: 100%; height: 100%; border-radius: 50%; border: 2px solid #e5e5e5; object-fit: cover; display: block; background: #262626; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+
+        /* Long-Press PFP Preview Overlay */
+        .pfp-preview-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 4000;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            cursor: pointer;
+        }
+        .pfp-preview-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .pfp-preview-img {
+            width: min(74vw, 280px);
+            height: min(74vw, 280px);
+            border-radius: 50%;
+            object-fit: cover;
+            background: #262626;
+            border: 3px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+            transform: scale(0.85);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        .pfp-preview-overlay.open .pfp-preview-img {
+            transform: scale(1);
+        }
 
         .section-title { font-size: 14px; font-weight: 700; padding: 10px 0; border-bottom: 1px solid #e5e5e5; margin-bottom: 8px; }
         .post-box { border-top: 1px solid #e5e5e5; padding: 12px 0; }
@@ -469,6 +507,11 @@
                 <button type="button" class="btn-app-secondary" onclick="closeUnsavedDialog()">Keep Editing</button>
             </div>
         </div>
+    </div>
+
+    <!-- Long-Press PFP Preview Overlay -->
+    <div id="pfp-preview-overlay" class="pfp-preview-overlay" aria-hidden="true" onclick="closePfpPreview()">
+        <img id="pfp-preview-img" class="pfp-preview-img" src="" alt="Profile picture preview">
     </div>
 
     <footer>
@@ -1346,6 +1389,81 @@
                 document.getElementById('profile-posts').innerHTML = `<p style="color:#ef4444;padding:12px;">${escapeHtml(err.message)}</p>`;
             }
         }
+
+        // ===== LONG-PRESS PFP PREVIEW =====
+        function openPfpPreview() {
+            const pfpEl = document.getElementById('profile-pfp');
+            const overlay = document.getElementById('pfp-preview-overlay');
+            const previewImg = document.getElementById('pfp-preview-img');
+            if (!pfpEl || !overlay || !previewImg) return;
+
+            previewImg.src = pfpEl.src || DEFAULT_PFP;
+            applyPfpFallback(previewImg, DEFAULT_PFP);
+            overlay.setAttribute('aria-hidden', 'false');
+            overlay.classList.add('open');
+        }
+
+        function closePfpPreview() {
+            const overlay = document.getElementById('pfp-preview-overlay');
+            if (!overlay) return;
+            overlay.classList.remove('open');
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+
+        (function initPfpLongPress() {
+            const ring = document.getElementById('story-ring');
+            if (!ring) return;
+
+            const LONG_PRESS_MS = 450;
+            const MOVE_THRESHOLD = 10;
+            let pressTimer = null;
+            let longPressTriggered = false;
+            let startX = 0;
+            let startY = 0;
+
+            function cancelPress() {
+                if (pressTimer) {
+                    clearTimeout(pressTimer);
+                    pressTimer = null;
+                }
+            }
+
+            ring.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                longPressTriggered = false;
+                startX = e.clientX;
+                startY = e.clientY;
+                cancelPress();
+                pressTimer = setTimeout(() => {
+                    longPressTriggered = true;
+                    openPfpPreview();
+                }, LONG_PRESS_MS);
+            });
+
+            ring.addEventListener('pointermove', (e) => {
+                if (!pressTimer) return;
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > MOVE_THRESHOLD) {
+                    cancelPress();
+                }
+            });
+
+            ring.addEventListener('pointerup', cancelPress);
+            ring.addEventListener('pointercancel', cancelPress);
+
+            ring.addEventListener('click', (e) => {
+                if (longPressTriggered) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    longPressTriggered = false;
+                }
+            }, true);
+
+            ring.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closePfpPreview();
+            });
+        })();
 
         loadProfilePage();
     </script>
