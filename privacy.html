@@ -3,47 +3,164 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy - Nvaritia</title>
+    <title>Privacy Policy / 隐私政策 - Nvaritia</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { background: #ffffff; color: #111; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; line-height: 1.6; padding: 20px 16px; max-width: 720px; margin: 0 auto; }
-        header { border-bottom: 1px solid #e5e5e5; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        body {
+            background: #ffffff;
+            color: #111;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            font-size: 14px;
+            line-height: 1.65;
+            padding: 20px 16px;
+            max-width: 760px;
+            margin: 0 auto;
+        }
+        header {
+            border-bottom: 1px solid #e5e5e5;
+            padding-bottom: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
         .brand { font-size: 20px; font-weight: 800; color: #000; text-decoration: none; }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .lang-switch { display: inline-flex; background: #f0f0f3; border-radius: 8px; padding: 2px; }
+        .lang-btn { border: none; background: transparent; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #555; cursor: pointer; }
+        .lang-btn.active { background: #fff; color: #000; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+        .back-link { color: #000; font-weight: 600; text-decoration: underline; font-size: 13px; }
+        .meta-box {
+            background: #f8f8fa;
+            border: 1px solid #e5e5ea;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            font-size: 13px;
+        }
+        .meta-box p { margin-bottom: 4px; }
+        .meta-box p:last-child { margin-bottom: 0; }
         h1 { font-size: 22px; margin-bottom: 6px; }
-        .updated { color: #666; font-size: 12px; margin-bottom: 20px; }
+        .updated { color: #666; font-size: 12px; margin-bottom: 16px; }
         h2 { font-size: 16px; margin-top: 20px; margin-bottom: 8px; color: #000; }
         p, ul { margin-bottom: 12px; color: #333; }
         ul { padding-left: 20px; }
         li { margin-bottom: 6px; }
-        .back-link { color: #000; font-weight: 600; text-decoration: underline; font-size: 13px; }
+        .section-lang { display: none; }
+        .section-lang.active { display: block; }
     </style>
 </head>
 <body>
     <header>
         <a href="index.html" class="brand">Nvaritia</a>
-        <a href="javascript:history.back()" class="back-link">← Back</a>
+        <div class="header-right">
+            <div class="lang-switch" role="group" aria-label="Language">
+                <button type="button" class="lang-btn active" id="btn-en" onclick="switchLang('en')">English</button>
+                <button type="button" class="lang-btn" id="btn-zh" onclick="switchLang('zh')">简体中文</button>
+            </div>
+            <a href="javascript:history.back()" class="back-link">← Back / 返回</a>
+        </div>
     </header>
-    <h1>Privacy Policy</h1>
-    <p class="updated">Last Updated: November 2026</p>
-    <p>Nvaritia ("we," "our," or "us") operates the Nvaritia mobile application and website (<strong>nvaritia.online</strong>). This Privacy Policy explains how we collect, use, store, and protect your information.</p>
-    <h2>1. Information We Collect</h2>
-    <ul>
-        <li><strong>Account Information:</strong> When you register, we collect your email address, chosen username, and password, along with optional profile details such as your bio and profile picture.</li>
-        <li><strong>User-Generated Content:</strong> We store the posts, comments, reactions, direct messages, friend connections, and temporary 12-hour video stories you create or send on the platform.</li>
-        <li><strong>Feed Personalization Data:</strong> To tailor your home feed, we process post view durations and interaction history.</li>
-        <li><strong>Device Push Tokens:</strong> If you enable notifications on Android, we collect a device push token via Google Firebase Cloud Messaging (FCM) to deliver alerts for direct messages, friend requests, story replies, and mentions.</li>
-    </ul>
-    <h2>2. Data Security & Retention</h2>
-    <ul>
-        <li><strong>Encryption & Storage:</strong> All data transmitted between the app and our servers is encrypted in transit using HTTPS. Your account data and media are hosted securely on protected cloud servers.</li>
-        <li><strong>Automatic Expiration:</strong> Stories automatically expire after 12 hours and are permanently deleted from our servers. Activity notifications older than 24 hours are automatically purged.</li>
-        <li><strong>No Data Selling:</strong> We do not sell, rent, or share your personal information or private messages with third-party advertisers.</li>
-    </ul>
-    <h2>3. User Safety & Moderation</h2>
-    <p>We enforce a zero-tolerance policy against abusive content. Users can report objectionable posts and block other accounts at any time. Blocking a user immediately removes their content from your feed, inbox, and connections.</p>
-    <h2>4. Account & Data Deletion</h2>
-    <p>You can permanently delete your account at any time inside the app by going to <strong>Profile → Settings → Delete Account & Data</strong>. Deleting your account immediately and permanently erases your profile, posts, comments, direct messages, active stories, uploaded media, and notification tokens.</p>
-    <h2>5. Contact Us</h2>
-    <p>If you have questions about this Privacy Policy or data deletion requests, contact us at: <strong>support@nvaritia.online</strong></p>
+
+    <!-- ENGLISH VERSION -->
+    <article class="section-lang active" id="doc-en">
+        <h1>Privacy Policy</h1>
+        <p class="updated">Last Updated: December 2026</p>
+
+        <div class="meta-box">
+            <p><strong>App Name:</strong> Nvaritia (Package: com.nvaritia)</p>
+            <p><strong>Developer / Operator:</strong> [Your Developer Name]</p>
+            <p><strong>Website & Contact:</strong> nvaritia.online | support@nvaritia.online</p>
+        </div>
+
+        <p><strong>Nvaritia</strong> ("we," "our," or "us"), operated by <strong>[Your Developer Name]</strong>, provides the Nvaritia mobile application and website (<strong>nvaritia.online</strong>). This Privacy Policy explains how we collect, use, store, and protect your personal information.</p>
+
+        <h2>1. Information We Collect</h2>
+        <ul>
+            <li><strong>Account Information:</strong> When you register, we collect your email address, chosen username, and password, along with optional profile details such as your display name, bio, and profile picture.</li>
+            <li><strong>User-Generated Content:</strong> We store the posts, comments, reactions, direct messages, friend connections, and temporary 12-hour stories you create or send on the platform.</li>
+            <li><strong>Feed Personalization Data:</strong> To tailor your feed, we process post view durations and interaction history.</li>
+            <li><strong>Device Push Tokens:</strong> If you enable notifications, we collect a device push token to deliver alerts for messages, friend requests, story replies, and mentions.</li>
+        </ul>
+
+        <h2>2. How We Use & Share Information</h2>
+        <ul>
+            <li><strong>Service Delivery:</strong> We use your data to authenticate your account, display your profile and posts, deliver messages and notifications, and keep the community safe.</li>
+            <li><strong>No Selling of Personal Data:</strong> We do not sell, rent, or trade your personal information or private messages with third-party advertisers.</li>
+            <li><strong>Security & Legal Compliance:</strong> We may disclose information only where required by applicable law or to protect user safety and platform security.</li>
+        </ul>
+
+        <h2>3. Data Security & Retention</h2>
+        <ul>
+            <li><strong>Encryption & Storage:</strong> Data in transit between the app and our servers is protected using HTTPS encryption.</li>
+            <li><strong>Automatic Expiration:</strong> Temporary stories automatically expire after 12 hours, and activity notifications older than 24 hours are purged.</li>
+        </ul>
+
+        <h2>4. Your Rights & Account Deletion</h2>
+        <p>You can access, update, or permanently delete your account inside the app via <strong>Profile → Settings → Delete Account & Data</strong>. Deleting your account permanently removes your profile, posts, comments, messages, stories, uploaded media, and push tokens.</p>
+
+        <h2>5. Contact Us</h2>
+        <p>For questions about this Privacy Policy or data requests regarding <strong>Nvaritia</strong> (Developer: <strong>[Your Developer Name]</strong>), contact us at: <strong>support@nvaritia.online</strong></p>
+    </article>
+
+    <!-- SIMPLIFIED CHINESE VERSION -->
+    <article class="section-lang" id="doc-zh">
+        <h1>隐私政策</h1>
+        <p class="updated">最近更新：2026年12月</p>
+
+        <div class="meta-box">
+            <p><strong>应用名称：</strong>Nvaritia（包名：com.nvaritia）</p>
+            <p><strong>开发者名称：</strong>[Your Developer Name]</p>
+            <p><strong>官方网站与联系方式：</strong>nvaritia.online | support@nvaritia.online</p>
+        </div>
+
+        <p><strong>Nvaritia</strong>（以下简称“我们”）由开发者 <strong>[Your Developer Name]</strong> 运营，提供 Nvaritia 移动应用及网站（<strong>nvaritia.online</strong>）服务。本隐私政策旨在向您说明我们如何收集、使用、存储和保护您的个人信息。</p>
+
+        <h2>一、我们收集的信息</h2>
+        <ul>
+            <li><strong>账号信息：</strong>当您注册或登录账号时，我们会收集您的电子邮箱、用户名、密码，以及您自愿填写的昵称、个人简介和头像等资料。</li>
+            <li><strong>用户发布内容：</strong>我们会存储您在平台内发布的帖子、评论、互动反应、私信、好友关系以及有时效性（12小时）的动态故事。</li>
+            <li><strong>内容推荐与浏览数据：</strong>为向您展示相关内容，我们可能会处理帖子浏览时长与互动记录。</li>
+            <li><strong>设备推送标识：</strong>当您开启通知功能时，我们会收集设备推送标识以向您发送消息、好友请求、故事回复和提及提醒。</li>
+        </ul>
+
+        <h2>二、我们如何使用与共享信息</h2>
+        <ul>
+            <li><strong>提供核心服务：</strong>用于账号登录验证、展示个人主页与内容、收发消息与通知，以及维护社区安全。</li>
+            <li><strong>不出售个人信息：</strong>我们不会向第三方广告商出售、出租或交易您的个人信息或私信内容。</li>
+            <li><strong>合规与安全：</strong>仅在法律法规要求或为保障用户安全与平台合法权益的必要情况下依法处理相关信息。</li>
+        </ul>
+
+        <h2>三、信息安全与存储期限</h2>
+        <ul>
+            <li><strong>传输安全：</strong>应用与服务器之间的数据传输采用 HTTPS 加密保护。</li>
+            <li><strong>自动清理机制：</strong>限时故事将在 12 小时后自动过期删除，超过 24 小时的活动通知会自动清理。</li>
+        </ul>
+
+        <h2>四、您的权利与账号注销/删除</h2>
+        <p>您可在应用内通过 <strong>“个人资料 → 设置 → 删除账号与数据”</strong> 随时永久删除您的账号及相关数据。删除账号后，您的个人资料、帖子、评论、私信、故事、上传媒体及推送标识将被永久清除。</p>
+
+        <h2>五、联系我们</h2>
+        <p>如您对本隐私政策或 <strong>Nvaritia</strong>（开发者：<strong>[Your Developer Name]</strong>）的个人信息保护有任何疑问、建议或投诉，请通过以下方式联系我们：<strong>support@nvaritia.online</strong></p>
+    </article>
+
+    <script>
+        function switchLang(lang) {
+            const isZh = lang === 'zh';
+            document.documentElement.lang = isZh ? 'zh-CN' : 'en';
+            document.getElementById('btn-en').classList.toggle('active', !isZh);
+            document.getElementById('btn-zh').classList.toggle('active', isZh);
+            document.getElementById('doc-en').classList.toggle('active', !isZh);
+            document.getElementById('doc-zh').classList.toggle('active', isZh);
+            try { localStorage.setItem('nvaritia_lang', isZh ? 'zh' : 'en'); } catch (e) {}
+        }
+
+        try {
+            const saved = localStorage.getItem('nvaritia_lang');
+            if (saved === 'zh') switchLang('zh');
+        } catch (e) {}
+    </script>
 </body>
 </html>
