@@ -22,6 +22,15 @@ function getAvatarSrc(pfpUrl, seed = "") {
     return `${WORKER_ORIGIN}/${s}`;
 }
 
+function getBannerSrc(bannerUrl = "") {
+    if (bannerUrl === null || bannerUrl === undefined) return "";
+    const s = String(bannerUrl).trim();
+    if (!s || s.toLowerCase() === "null" || s.toLowerCase() === "undefined") return "";
+    if (/^https?:\/\//i.test(s) || /^data:image\//i.test(s)) return s;
+    if (s.startsWith("/")) return `${WORKER_ORIGIN}${s}`;
+    return `${WORKER_ORIGIN}/${s}`;
+}
+
 function applyAvatarFallback(imgEl, seed = "") {
     if (!imgEl) return;
     const step = Number(imgEl.dataset.pfpFallbackStep || "0");
@@ -38,6 +47,7 @@ function applyAvatarFallback(imgEl, seed = "") {
 
 window.getDefaultPfpUrl = getDefaultPfpUrl;
 window.getAvatarSrc = getAvatarSrc;
+window.getBannerSrc = getBannerSrc;
 window.getFallbackSvgDataUri = getFallbackSvgDataUri;
 window.applyAvatarFallback = applyAvatarFallback;
 
