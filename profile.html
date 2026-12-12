@@ -13,7 +13,7 @@
         .header-left-actions, .header-right-actions { display: inline-flex; align-items: center; gap: 6px; min-width: 32px; }
         .header-icon-btn { background: none; border: none; color: #111; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border-radius: 50%; text-decoration: none; transition: background 0.15s ease; }
         .header-icon-btn:hover { background: #f4f4f5; }
-        .wrapper { width: 100%; max-width: 680px; margin: 0 auto; padding: 8px 16px 16px; flex-grow: 1; }
+        .wrapper { width: 100%; max-width: 680px; margin: 0 auto; padding: 0 16px 16px; flex-grow: 1; }
         .footer-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; text-decoration: none; font-size: 10px; font-weight: 600; gap: 2px; background: none; border: none; cursor: pointer; }
         .footer-tab.active { color: #000; }
         .footer-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -21,8 +21,114 @@
         .footer-tab.active .footer-icon { stroke: #000; }
         .footer-tab.active .footer-icon.icon-filled { fill: #000; stroke: none; }
 
+        /* TikTok-style profile banner */
+        .tiktok-banner-wrap {
+            position: relative;
+            width: calc(100% + 32px);
+            margin-left: -16px;
+            margin-right: -16px;
+            height: 156px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #f4f4f5 0%, #e4e4e7 100%);
+            cursor: pointer;
+            margin-bottom: -24px;
+        }
+        .tiktok-banner-wrap::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 54px;
+            background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #ffffff);
+            pointer-events: none;
+            z-index: 2;
+        }
+        .tiktok-banner-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            display: block;
+        }
+        .tiktok-banner-empty {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: #71717a;
+            padding-bottom: 18px;
+        }
+        .tiktok-banner-chip {
+            position: absolute;
+            right: 12px;
+            top: 10px;
+            z-index: 4;
+            background: rgba(0, 0, 0, 0.58);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            padding: 5px 11px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+        }
+        .tiktok-banner-chip:active {
+            transform: scale(0.96);
+        }
+        .banner-preview-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 4100;
+            background: rgba(0, 0, 0, 0.88);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            cursor: pointer;
+        }
+        .banner-preview-overlay.open {
+            display: flex;
+        }
+        .banner-preview-img {
+            width: 100%;
+            max-width: 780px;
+            max-height: 76vh;
+            object-fit: contain;
+            border-radius: 10px;
+        }
+        .edit-banner-box {
+            width: 100%;
+            height: 124px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #ccc;
+            background: #f4f4f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .edit-banner-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .edit-banner-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
         /* Frameless profile section: PFP on the right, name + @username + stats + bio below */
         .profile-header-section {
+            position: relative;
+            z-index: 3;
             display: flex;
             flex-direction: row;
             align-items: flex-start;
@@ -362,6 +468,10 @@
         .friendship-stat-number { font-size: 26px; font-weight: 800; color: #111; line-height: 1.15; letter-spacing: -0.02em; }
         .friendship-stat-label { font-size: 12px; font-weight: 600; color: #666; }
 
+        html.dark .tiktok-banner-wrap { background: linear-gradient(135deg, #18181b 0%, #09090b 100%); }
+        html.dark .tiktok-banner-wrap::after { background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000000); }
+        html.dark .tiktok-banner-empty { color: #a1a1aa; }
+        html.dark .edit-banner-box { background: #18181b; border-color: #333; }
         html.dark .profile-display-name { color: #fff; }
         html.dark .profile-username-sub { color: #9ca3af; }
         html.dark .profile-stats-row { color: #ccc; }
@@ -402,6 +512,12 @@
     </header>
 
     <div class="wrapper">
+        <div id="tiktok-banner-wrap" class="tiktok-banner-wrap" style="display:none;" onclick="handleProfileBannerClick()">
+            <img id="tiktok-banner-img" class="tiktok-banner-img" src="" alt="Profile banner" style="display:none;">
+            <div id="tiktok-banner-empty" class="tiktok-banner-empty" style="display:none;">Tap to add banner</div>
+            <button type="button" id="tiktok-banner-chip" class="tiktok-banner-chip" style="display:none;" onclick="event.stopPropagation(); openEditModal();">Change banner</button>
+        </div>
+
         <div id="profile-section" class="profile-header-section">
             <div class="profile-info-left">
                 <div class="profile-name-row">
@@ -492,6 +608,19 @@
                 <textarea id="edit-bio" rows="3" maxlength="250"></textarea>
             </div>
 
+            <div class="edit-field-group">
+                <label>Profile Banner</label>
+                <div id="edit-banner-box" class="edit-banner-box">
+                    <img id="edit-banner-img" src="" alt="Banner preview" style="display:none;">
+                    <span id="edit-banner-empty" style="font-size:12px;color:#71717a;">No banner set</span>
+                </div>
+                <input type="file" id="edit-banner-file" accept="image/*" style="display:none;" onchange="handleBannerFileChange(this)">
+                <div class="edit-banner-actions">
+                    <button type="button" class="btn-app-secondary" onclick="document.getElementById('edit-banner-file').click()">Upload Banner</button>
+                    <button type="button" class="btn-app-secondary" id="edit-remove-banner-btn" style="display:none;color:#ef4444;" onclick="removeBannerSelection()">Remove Banner</button>
+                </div>
+            </div>
+
             <button type="submit" class="btn-app edit-save-submit-btn" id="save-profile-btn">Save</button>
         </form>
     </div>
@@ -500,7 +629,7 @@
     <div id="unsaved-changes-dialog" class="unsaved-backdrop" role="dialog" aria-modal="true" aria-labelledby="unsaved-dialog-title">
         <div class="unsaved-card">
             <div id="unsaved-dialog-title" class="unsaved-title">Unsaved changes</div>
-            <div id="unsaved-dialog-desc" class="unsaved-desc">You uploaded a profile picture or made changes that haven't been saved yet. Do you want to save them or discard your changes?</div>
+            <div id="unsaved-dialog-desc" class="unsaved-desc">You made profile changes that haven't been saved yet. Do you want to save them or discard your changes?</div>
             <div class="unsaved-actions">
                 <button type="button" class="btn-app" id="unsaved-save-btn" onclick="confirmSaveAndCloseEdit()">Save Changes</button>
                 <button type="button" class="btn-app-secondary" id="unsaved-discard-btn" style="color:#ef4444;border-color:#fca5a5;" onclick="confirmDiscardAndCloseEdit()">Discard Changes</button>
@@ -512,6 +641,11 @@
     <!-- Long-Press PFP Preview Overlay -->
     <div id="pfp-preview-overlay" class="pfp-preview-overlay" aria-hidden="true" onclick="closePfpPreview()">
         <img id="pfp-preview-img" class="pfp-preview-img" src="" alt="Profile picture preview">
+    </div>
+
+    <!-- Banner Preview Overlay -->
+    <div id="banner-preview-overlay" class="banner-preview-overlay" aria-hidden="true" onclick="closeBannerPreview()">
+        <img id="banner-preview-img" class="banner-preview-img" src="" alt="Profile banner full preview">
     </div>
 
     <footer>
@@ -548,7 +682,7 @@
         let activeFriendsSince = null;
         let viewerFollowingSet = new Set();
 
-        // ===== EDIT PROFILE DRAWER + PFP CROPPER STATE =====
+        // ===== EDIT PROFILE DRAWER + PFP CROPPER + BANNER STATE =====
         const CROP_VIEW_SIZE = 176;
         let _pfpCropState = {
             hasUploadedImage: false,
@@ -563,6 +697,11 @@
             lastPointerX: 0,
             lastPointerY: 0
         };
+        let _bannerState = {
+            hasNewFile: false,
+            removed: false,
+            objectUrl: null
+        };
         let _initialEditSnapshot = {
             displayName: '',
             username: '',
@@ -573,6 +712,84 @@
             if (_pfpCropState.objectUrl) {
                 URL.revokeObjectURL(_pfpCropState.objectUrl);
                 _pfpCropState.objectUrl = null;
+            }
+        }
+
+        function clearBannerObjectUrl() {
+            if (_bannerState.objectUrl) {
+                URL.revokeObjectURL(_bannerState.objectUrl);
+                _bannerState.objectUrl = null;
+            }
+        }
+
+        function setEditBannerPreview(src, hasImg) {
+            const img = document.getElementById('edit-banner-img');
+            const emptyEl = document.getElementById('edit-banner-empty');
+            const remBtn = document.getElementById('edit-remove-banner-btn');
+            if (!img || !emptyEl || !remBtn) return;
+
+            if (hasImg && src) {
+                img.src = src;
+                img.style.display = 'block';
+                emptyEl.style.display = 'none';
+                remBtn.style.display = 'inline-block';
+            } else {
+                img.removeAttribute('src');
+                img.style.display = 'none';
+                emptyEl.style.display = 'inline';
+                remBtn.style.display = 'none';
+            }
+        }
+
+        function handleBannerFileChange(input) {
+            const file = input && input.files && input.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select an image file for the banner.');
+                input.value = '';
+                return;
+            }
+            clearBannerObjectUrl();
+            const url = URL.createObjectURL(file);
+            _bannerState.objectUrl = url;
+            _bannerState.hasNewFile = true;
+            _bannerState.removed = false;
+            setEditBannerPreview(url, true);
+        }
+
+        function removeBannerSelection() {
+            clearBannerObjectUrl();
+            const inp = document.getElementById('edit-banner-file');
+            if (inp) inp.value = '';
+            _bannerState.hasNewFile = false;
+            _bannerState.removed = true;
+            setEditBannerPreview('', false);
+        }
+
+        function openBannerPreview(src) {
+            if (!src) return;
+            const overlay = document.getElementById('banner-preview-overlay');
+            const img = document.getElementById('banner-preview-img');
+            if (!overlay || !img) return;
+            img.src = src;
+            overlay.setAttribute('aria-hidden', 'false');
+            overlay.classList.add('open');
+        }
+
+        function closeBannerPreview() {
+            const overlay = document.getElementById('banner-preview-overlay');
+            if (!overlay) return;
+            overlay.classList.remove('open');
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+
+        function handleProfileBannerClick() {
+            const u = profileData && profileData.user;
+            const src = getBannerSrc(u && (u.banner_url || u.bannerUrl));
+            if (src) {
+                openBannerPreview(src);
+            } else if (sessionUser && u && u.email && sessionUser.email.toLowerCase() === u.email.toLowerCase()) {
+                openEditModal();
             }
         }
 
@@ -730,7 +947,7 @@
         }
 
         function hasUnsavedProfileChanges() {
-            if (_pfpCropState.hasUploadedImage) return true;
+            if (_pfpCropState.hasUploadedImage || _bannerState.hasNewFile || _bannerState.removed) return true;
             const curName = (document.getElementById('edit-display-name')?.value || '').trim();
             const curUsername = (document.getElementById('edit-username')?.value || '').trim();
             const curBio = (document.getElementById('edit-bio')?.value || '').trim();
@@ -760,8 +977,13 @@
             }
             const fileInput = document.getElementById('edit-pfp-file');
             if (fileInput) fileInput.value = '';
+            const bannerInput = document.getElementById('edit-banner-file');
+            if (bannerInput) bannerInput.value = '';
             clearUploadedPfpObjectUrl();
+            clearBannerObjectUrl();
             _pfpCropState.hasUploadedImage = false;
+            _bannerState.hasNewFile = false;
+            _bannerState.removed = false;
         }
 
         function handleEditBackClick() {
@@ -797,6 +1019,7 @@
             document.getElementById('edit-username').value = usernameVal;
             document.getElementById('edit-bio').value = bioVal;
             document.getElementById('edit-pfp-file').value = '';
+            document.getElementById('edit-banner-file').value = '';
 
             _initialEditSnapshot = {
                 displayName: nameVal.trim(),
@@ -805,6 +1028,12 @@
             };
 
             clearUploadedPfpObjectUrl();
+            clearBannerObjectUrl();
+            _bannerState.hasNewFile = false;
+            _bannerState.removed = false;
+
+            const existingBanner = getBannerSrc(u.banner_url || u.bannerUrl);
+            setEditBannerPreview(existingBanner, !!existingBanner);
             setCropPreviewSource(resolvePfp(u.pfp_url), false);
 
             const drawer = document.getElementById('edit-profile-drawer');
@@ -846,6 +1075,16 @@
                             fd.append('pfp', compressed);
                         }
                     }
+                }
+
+                if (_bannerState.hasNewFile) {
+                    const bannerInput = document.getElementById('edit-banner-file');
+                    if (bannerInput && bannerInput.files && bannerInput.files[0]) {
+                        const compressedBanner = await compressImage(bannerInput.files[0], 1600, 0.85);
+                        fd.append('banner', compressedBanner);
+                    }
+                } else if (_bannerState.removed) {
+                    fd.append('removeBanner', 'true');
                 }
 
                 const res = await fetch(`${WORKER_ORIGIN}/api/profile/update`, {
@@ -1242,21 +1481,19 @@
 
                     const infoLink = document.createElement('div');
                     infoLink.className = 'follow-user-link';
-                    infoLink.onclick = () => { window.location.href = url; };
+                    infoLink.onclick = () => goToProfile(url);
 
-                    const avatar = document.createElement('img');
-                    avatar.className = 'follow-list-avatar';
-                    avatar.src = resolvePfp(u.pfp_url);
-                    avatar.alt = '';
-                    applyPfpFallback(avatar, DEFAULT_PFP);
+                    const av = document.createElement('img');
+                    av.className = 'follow-list-avatar';
+                    av.src = resolvePfp(u.pfp_url);
+                    av.alt = name;
+                    applyPfpFallback(av, DEFAULT_PFP);
 
                     const textWrap = document.createElement('div');
-                    textWrap.innerHTML = `
-                        <div style="font-weight:700;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div>
-                        <div style="color:#666;font-size:11px;">@${escapeHtml(u.username)}</div>
-                    `;
+                    textWrap.style.minWidth = '0';
+                    textWrap.innerHTML = `<div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div><div style="color:#666;font-size:11px;">@${escapeHtml(u.username || '')}</div>`;
 
-                    infoLink.appendChild(avatar);
+                    infoLink.appendChild(av);
                     infoLink.appendChild(textWrap);
                     row.appendChild(infoLink);
 
@@ -1267,7 +1504,7 @@
                         btn.textContent = isFollowing ? 'Following' : 'Follow';
                         btn.onclick = (ev) => {
                             ev.stopPropagation();
-                            toggleFollowUser(u.email, viewerFollowingSet.has(uEmail), { btnEl: btn, skipReload: true });
+                            toggleFollowUser(u.email, isFollowing, { btnEl: btn, skipReload: true });
                         };
                         row.appendChild(btn);
                     }
@@ -1275,7 +1512,7 @@
                     body.appendChild(row);
                 });
             } catch (err) {
-                body.innerHTML = `<p style="text-align:center;color:#ef4444;padding:16px;">Failed to load list.</p>`;
+                body.innerHTML = `<p style="color:#ef4444;text-align:center;padding:16px;">${escapeHtml(err.message)}</p>`;
             }
         }
 
@@ -1287,118 +1524,15 @@
             }
         }
 
-        async function loadProfilePage() {
-            renderFriendshipBar('none');
-            const targetId = getTargetIdentifier();
-            const pfpEl = document.getElementById('profile-pfp');
-            applyPfpFallback(pfpEl, DEFAULT_PFP);
-
-            if (!targetId) {
-                document.getElementById('profile-display-name').innerText = 'Guest';
-                pfpEl.src = DEFAULT_PFP;
-                document.getElementById('profile-posts').innerHTML = '<p style="color:#666;padding:12px;">Sign in to view your profile.</p>';
-                return;
-            }
-
-            const viewerParam = sessionUser && sessionUser.email ? `?viewer=${encodeURIComponent(sessionUser.email)}` : '';
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(targetId)}${viewerParam}`);
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'User not found');
-
-                profileData = data;
-                await syncViewerFollowingSet(data);
-
-                const u = data.user;
-                const displayName = getDisplayName(u, u.username);
-                const isOwn = !!(sessionUser && sessionUser.email && u.email.toLowerCase() === sessionUser.email.toLowerCase());
-
-                document.getElementById('profile-display-name').innerText = displayName;
-                document.getElementById('profile-verified-badge').innerHTML = renderVerifiedBadge(u.verified);
-                document.getElementById('profile-username-sub').innerText = `@${u.username}`;
-                document.getElementById('profile-bio').innerText = u.bio || '';
-                applyPfpFallback(pfpEl, DEFAULT_PFP);
-                pfpEl.src = resolvePfp(u.pfp_url);
-
-                const ring = document.getElementById('story-ring');
-                ring.classList.toggle('has-story', !!data.story);
-
-                const plusBtn = document.getElementById('story-plus-btn');
-                plusBtn.style.display = isOwn ? 'inline-flex' : 'none';
-
-                ring.onclick = () => {
-                    if (data.story) {
-                        viewUserStory(u.email, data.story.created_at, u);
-                    } else if (isOwn) {
-                        triggerStoryPicker();
-                    }
-                };
-
-                renderProfileStats(data);
-
-                const actionsEl = document.getElementById('profile-actions');
-                const headerLeftEl = document.getElementById('header-left-actions');
-                const headerRightEl = document.getElementById('header-right-actions');
-
-                const settingsBtnHtml = `
-                    <a href="settings.html" class="header-icon-btn" aria-label="Settings" title="Settings">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                    </a>
-                `;
-
-                if (isOwn) {
-                    actionsEl.innerHTML = '';
-                    headerLeftEl.innerHTML = `
-                        <button type="button" class="header-icon-btn" aria-label="Edit Profile" title="Edit Profile" onclick="openEditModal()">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                        </button>
-                    `;
-                    headerRightEl.innerHTML = settingsBtnHtml;
-                } else {
-                    headerLeftEl.innerHTML = '';
-                    headerRightEl.innerHTML = settingsBtnHtml;
-                    let friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="sendFriendReq('${escapeHtml(u.email)}')">Add Friend</button>`;
-                    if (sessionUser && sessionUser.email) {
-                        try {
-                            const fRes = await fetch(`${WORKER_ORIGIN}/api/friends/status?viewer=${encodeURIComponent(sessionUser.email)}&target=${encodeURIComponent(u.email)}`);
-                            if (fRes.ok) {
-                                const fData = await fRes.json();
-                                if (fData.status === 'friends') {
-                                    friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="window.location.href='messages.html?peer=${encodeURIComponent(u.email)}'">Message</button>`;
-                                    renderFriendshipBar('friends', fData.friendsSince || null);
-                                } else if (fData.status === 'sent') {
-                                    friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Request Sent</button>`;
-                                }
-                            }
-                        } catch (e) {}
-                    }
-                    actionsEl.innerHTML = `
-                        <button type="button" class="btn-app" onclick="toggleFollowUser('${escapeHtml(u.email)}', ${!!data.is_following})">${data.is_following ? 'Following' : 'Follow'}</button>
-                        ${friendBtnHtml}
-                    `;
-                }
-
-                const postsContainer = document.getElementById('profile-posts');
-                const authorWithStory = { ...u, pfp_url: resolvePfp(u.pfp_url), has_story: !!data.story };
-                await renderPosts(data.posts || [], postsContainer, { fallbackAuthor: authorWithStory });
-                postsContainer.querySelectorAll('img.post-avatar').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
-                if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(postsContainer);
-            } catch (err) {
-                document.getElementById('profile-display-name').innerText = 'Not Found';
-                pfpEl.src = DEFAULT_PFP;
-                document.getElementById('profile-posts').innerHTML = `<p style="color:#ef4444;padding:12px;">${escapeHtml(err.message)}</p>`;
-            }
-        }
-
-        // ===== LONG-PRESS PFP PREVIEW =====
-        function openPfpPreview() {
-            const pfpEl = document.getElementById('profile-pfp');
+        function openPfpPreview(src) {
             const overlay = document.getElementById('pfp-preview-overlay');
             const previewImg = document.getElementById('pfp-preview-img');
-            if (!pfpEl || !overlay || !previewImg) return;
-
-            previewImg.src = pfpEl.src || DEFAULT_PFP;
-            applyPfpFallback(previewImg, DEFAULT_PFP);
+            if (!overlay || !previewImg) return;
+            previewImg.onerror = () => {
+                previewImg.onerror = null;
+                previewImg.src = DEFAULT_PFP;
+            };
+            previewImg.src = src || DEFAULT_PFP;
             overlay.setAttribute('aria-hidden', 'false');
             overlay.classList.add('open');
         }
@@ -1410,60 +1544,224 @@
             overlay.setAttribute('aria-hidden', 'true');
         }
 
-        (function initPfpLongPress() {
-            const ring = document.getElementById('story-ring');
-            if (!ring) return;
-
-            const LONG_PRESS_MS = 450;
-            const MOVE_THRESHOLD = 10;
-            let pressTimer = null;
-            let longPressTriggered = false;
+        function attachLongPressPfpPreview(ringEl, pfpEl, getSrcFn) {
+            let timer = null;
+            let triggered = false;
             let startX = 0;
             let startY = 0;
 
-            function cancelPress() {
-                if (pressTimer) {
-                    clearTimeout(pressTimer);
-                    pressTimer = null;
+            const clearTimer = () => {
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
                 }
-            }
+            };
 
-            ring.addEventListener('pointerdown', (e) => {
-                if (e.button !== 0 && e.pointerType === 'mouse') return;
-                longPressTriggered = false;
+            ringEl.addEventListener('pointerdown', (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                triggered = false;
                 startX = e.clientX;
                 startY = e.clientY;
-                cancelPress();
-                pressTimer = setTimeout(() => {
-                    longPressTriggered = true;
-                    openPfpPreview();
-                }, LONG_PRESS_MS);
+                clearTimer();
+                timer = setTimeout(() => {
+                    triggered = true;
+                    openPfpPreview(getSrcFn());
+                }, 380);
             });
 
-            ring.addEventListener('pointermove', (e) => {
-                if (!pressTimer) return;
-                if (Math.hypot(e.clientX - startX, e.clientY - startY) > MOVE_THRESHOLD) {
-                    cancelPress();
+            ringEl.addEventListener('pointermove', (e) => {
+                if (!timer) return;
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+                    clearTimer();
                 }
             });
 
-            ring.addEventListener('pointerup', cancelPress);
-            ring.addEventListener('pointercancel', cancelPress);
-
-            ring.addEventListener('click', (e) => {
-                if (longPressTriggered) {
-                    e.preventDefault();
-                    e.stopImmediatePropagation();
-                    longPressTriggered = false;
-                }
-            }, true);
-
-            ring.addEventListener('contextmenu', (e) => e.preventDefault());
-
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closePfpPreview();
+            ringEl.addEventListener('pointerup', clearTimer);
+            ringEl.addEventListener('pointercancel', clearTimer);
+            ringEl.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                triggered = true;
+                openPfpPreview(getSrcFn());
             });
-        })();
+
+            if (pfpEl) {
+                pfpEl.addEventListener('dragstart', (e) => e.preventDefault());
+            }
+
+            return () => triggered;
+        }
+
+        function renderHeaderActions(isOwn, u) {
+            const leftEl = document.getElementById('header-left-actions');
+            const rightEl = document.getElementById('header-right-actions');
+            if (!leftEl || !rightEl) return;
+
+            leftEl.innerHTML = `
+                <button type="button" class="header-icon-btn" onclick="history.back()" title="Back" aria-label="Back">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+            `;
+
+            if (isOwn) {
+                rightEl.innerHTML = `
+                    <a href="settings.html" class="header-icon-btn" title="Settings" aria-label="Settings">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    </a>
+                `;
+            } else if (u && u.email) {
+                const label = getDisplayName(u, u.username);
+                rightEl.innerHTML = `
+                    <button type="button" class="header-icon-btn" onclick="blockUser('${escapeHtml(u.email)}', '${escapeHtml(label)}', () => window.location.href='feed.html')" title="Block User" aria-label="Block User">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                    </button>
+                `;
+            } else {
+                rightEl.innerHTML = '';
+            }
+        }
+
+        async function loadProfilePage() {
+            const target = getTargetIdentifier();
+            if (!target) {
+                window.location.href = 'index.html';
+                return;
+            }
+            const viewerParam = sessionUser && sessionUser.email ? `?viewer=${encodeURIComponent(sessionUser.email)}` : '';
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(target)}${viewerParam}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'User not found');
+
+                profileData = data;
+                const u = data.user;
+                const isOwn = !!(sessionUser && sessionUser.email && u.email && sessionUser.email.toLowerCase() === u.email.toLowerCase());
+                const displayName = getDisplayName(u, u.username);
+
+                renderHeaderActions(isOwn, u);
+
+                const bannerWrap = document.getElementById('tiktok-banner-wrap');
+                const bannerImg = document.getElementById('tiktok-banner-img');
+                const bannerEmpty = document.getElementById('tiktok-banner-empty');
+                const bannerChip = document.getElementById('tiktok-banner-chip');
+                const bannerUrl = getBannerSrc(u.banner_url || u.bannerUrl);
+
+                if (bannerWrap && bannerImg && bannerEmpty && bannerChip) {
+                    if (bannerUrl) {
+                        bannerImg.src = bannerUrl;
+                        bannerImg.style.display = 'block';
+                        bannerEmpty.style.display = 'none';
+                        bannerChip.style.display = isOwn ? 'inline-block' : 'none';
+                        bannerWrap.style.display = 'block';
+                    } else if (isOwn) {
+                        bannerImg.removeAttribute('src');
+                        bannerImg.style.display = 'none';
+                        bannerEmpty.style.display = 'flex';
+                        bannerChip.style.display = 'none';
+                        bannerWrap.style.display = 'block';
+                    } else {
+                        bannerWrap.style.display = 'none';
+                    }
+                }
+
+                document.getElementById('profile-display-name').innerText = displayName;
+                document.getElementById('profile-verified-badge').innerHTML = renderVerifiedBadge(u.verified);
+                document.getElementById('profile-username-sub').innerText = u.username ? `@${u.username}` : '';
+                document.getElementById('profile-bio').innerText = u.bio || '';
+
+                await syncViewerFollowingSet(data);
+                renderProfileStats(data);
+
+                const pfpEl = document.getElementById('profile-pfp');
+                const pfpSrc = resolvePfp(u.pfp_url);
+                pfpEl.src = pfpSrc;
+                pfpEl.alt = `${displayName}'s profile picture`;
+                applyPfpFallback(pfpEl, DEFAULT_PFP);
+
+                const plusBtn = document.getElementById('story-plus-btn');
+                if (plusBtn) {
+                    plusBtn.style.display = isOwn ? 'inline-flex' : 'none';
+                }
+
+                const storyRing = document.getElementById('story-ring');
+                const hasActiveStory = Boolean(data.has_story || u.has_story);
+                const storyCreatedAt = data.story_created_at || u.story_created_at || '';
+
+                if (storyRing) {
+                    storyRing.classList.toggle('has-story', hasActiveStory);
+                    storyRing.title = hasActiveStory ? 'Tap to view story • Hold to preview photo' : 'Hold to preview photo';
+
+                    const wasLongPress = attachLongPressPfpPreview(storyRing, pfpEl, () => pfpSrc);
+
+                    storyRing.onclick = (e) => {
+                        e.stopPropagation();
+                        if (wasLongPress()) return;
+                        if (hasActiveStory && typeof viewUserStory === 'function') {
+                            viewUserStory(u.email, storyCreatedAt, {
+                                email: u.email,
+                                username: u.username,
+                                display_name: displayName,
+                                pfp_url: pfpSrc
+                            });
+                        }
+                    };
+                }
+
+                const actionsEl = document.getElementById('profile-actions');
+                if (isOwn) {
+                    actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="openEditModal()">Edit Profile</button>`;
+                    renderFriendshipBar('none');
+                } else if (!sessionUser || !sessionUser.email) {
+                    actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="promptSignup('follow users')">Follow</button>`;
+                    renderFriendshipBar('none');
+                } else {
+                    const followBtnText = data.is_following ? 'Following' : 'Follow';
+                    const followBtnClass = data.is_following ? 'btn-app-secondary' : 'btn-app';
+                    let friendBtnHtml = '';
+                    if (data.friend_status === 'friends') {
+                        friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Friends ✓</button>`;
+                    } else if (data.friend_status === 'request_sent') {
+                        friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Request Sent</button>`;
+                    } else if (data.friend_status === 'request_received') {
+                        friendBtnHtml = `<button type="button" class="btn-app" onclick="sendFriendReq('${escapeHtml(u.email)}')">Accept Friend Request</button>`;
+                    } else {
+                        friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="sendFriendReq('${escapeHtml(u.email)}')">Add Friend</button>`;
+                    }
+                    actionsEl.innerHTML = `
+                        <button type="button" class="${followBtnClass}" onclick="toggleFollowUser('${escapeHtml(u.email)}', ${Boolean(data.is_following)})">${followBtnText}</button>
+                        ${friendBtnHtml}
+                        <a href="messages.html?peer=${encodeURIComponent(u.username)}" class="btn-app-secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Message</a>
+                    `;
+                    renderFriendshipBar(data.friend_status, data.friends_since || null);
+                }
+
+                const postsContainer = document.getElementById('profile-posts');
+                const authorForPosts = {
+                    email: u.email,
+                    username: u.username,
+                    display_name: displayName,
+                    pfp_url: pfpSrc,
+                    verified: u.verified,
+                    has_story: hasActiveStory,
+                    story_created_at: storyCreatedAt
+                };
+                await renderPosts(data.posts || [], postsContainer, {
+                    clear: true,
+                    fallbackAuthor: authorForPosts
+                });
+            } catch (err) {
+                document.getElementById('profile-display-name').innerText = 'Error';
+                document.getElementById('profile-bio').innerText = err.message;
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('app-toast');
+            if (!t) return;
+            t.innerText = msg;
+            t.classList.add('show');
+            clearTimeout(t._timer);
+            t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+        }
 
         loadProfilePage();
     </script>
