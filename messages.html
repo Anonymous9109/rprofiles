@@ -912,7 +912,7 @@
             replyingToMsg = {
                 id: msgId,
                 senderName: senderName || "User",
-                content: formatMessagePreview(rawContent || "")
+                content: String(rawContent || "").trim()
             };
             updateComposerBanner();
             const input = document.getElementById("dm-input");
@@ -1131,8 +1131,8 @@
                     if (didReply) {
                         const msgId = row.getAttribute("data-msg-id") || "";
                         const senderName = row.getAttribute("data-sender-name") || "User";
-                        const preview = row.getAttribute("data-preview") || "";
-                        startReplyToMessage(msgId, senderName, preview);
+                        const rawContent = row.getAttribute("data-raw-content") || row.getAttribute("data-preview") || "";
+                        startReplyToMessage(msgId, senderName, rawContent);
                     }
                 };
 
@@ -1779,7 +1779,10 @@
             const chatContainer = document.getElementById('chat-messages');
             try {
                 pollPeerTyping();
-                const res = await fetch(`${WORKER_ORIGIN}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`);
+                const res = await fetch(
+                    `${WORKER_ORIGIN}/api/messages/thread?user1=${encodeURIComponent(currentUser.email)}&user2=${encodeURIComponent(peerAtRequest.email)}`,
+                    { headers: authHeaders() }
+                );
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error);
                 if (activePeer !== peerAtRequest) return;
@@ -1894,7 +1897,7 @@
                         }
 
                         return `
-                            <div class="msg-row ${isSent ? 'sent' : 'received'}" data-msg-id="${escapeHtml(msgId)}" data-sender-name="${escapeHtml(senderLabel)}" data-preview="${escapeHtml(previewText)}" data-editable="${editable ? '1' : '0'}">
+                            <div class="msg-row ${isSent ? 'sent' : 'received'}" data-msg-id="${escapeHtml(msgId)}" data-sender-name="${escapeHtml(senderLabel)}" data-preview="${escapeHtml(previewText)}" data-raw-content="${escapeHtml(rawContent)}" data-editable="${editable ? '1' : '0'}">
                                 <div class="reply-swipe-cue" aria-hidden="true">↩</div>
                                 <div class="msg-main-line">
                                     ${peerAvatarHtml}
