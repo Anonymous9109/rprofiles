@@ -1155,7 +1155,7 @@
             }
         })();
 
-        // ===== EXISTING PROFILE PAGE LOGIC =====
+        // ===== PROFILE PAGE LOGIC =====
         function resolvePfp(url) {
             const s = String(url || "").trim();
             return s ? s : DEFAULT_PFP;
@@ -1239,10 +1239,19 @@
             requestAnimationFrame(tick);
         }
 
+        function normalizeFriendStatus(rawStatus) {
+            const s = String(rawStatus || '').toLowerCase();
+            if (s === 'friends' || s === 'accepted') return 'friends';
+            if (s === 'request_sent' || s === 'sent' || s === 'pending_sent') return 'request_sent';
+            if (s === 'request_received' || s === 'received' || s === 'pending_received') return 'request_received';
+            return 'none';
+        }
+
         function renderFriendshipBar(status, friendsSince = null) {
+            const norm = normalizeFriendStatus(status);
             const fBar = document.getElementById('friendship-bar');
             if (!fBar) return;
-            if (status === 'friends') {
+            if (norm === 'friends') {
                 activeFriendsSince = friendsSince || new Date().toISOString();
                 fBar.innerHTML = `
                     <span class="friendship-bar-text">Friends since ${escapeHtml(formatFriendshipDate(activeFriendsSince))}</span>
@@ -1256,6 +1265,51 @@
                 activeFriendsSince = null;
                 fBar.style.display = 'none';
                 fBar.innerHTML = '';
+            }
+        }
+
+        function applyOtherUserActions(u, status, friendsSince = null) {
+            const actionsEl = document.getElementById('profile-actions');
+            if (!actionsEl || !u || !sessionUser || !sessionUser.email) return;
+
+            const norm = normalizeFriendStatus(status);
+            const followBtnText = (profileData && profileData.is_following) ? 'Following' : 'Follow';
+            const followBtnClass = (profileData && profileData.is_following) ? 'btn-app-secondary' : 'btn-app';
+
+            let friendBtnHtml = '';
+            if (norm === 'friends') {
+                friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Friends ✓</button>`;
+            } else if (norm === 'request_sent') {
+                friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Request Sent</button>`;
+            } else if (norm === 'request_received') {
+                friendBtnHtml = `<button type="button" class="btn-app" onclick="sendFriendReq('${escapeHtml(u.email)}')">Accept Friend Request</button>`;
+            } else {
+                friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="sendFriendReq('${escapeHtml(u.email)}')">Add Friend</button>`;
+            }
+
+            actionsEl.innerHTML = `
+                <button type="button" class="${followBtnClass}" onclick="toggleFollowUser('${escapeHtml(u.email)}', ${Boolean(profileData && profileData.is_following)})">${followBtnText}</button>
+                ${friendBtnHtml}
+                <a href="messages.html?peer=${encodeURIComponent(u.username)}" class="btn-app-secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Message</a>
+            `;
+
+            renderFriendshipBar(norm, friendsSince);
+        }
+
+        async function fetchLiveFriendStatus(viewerEmail, targetEmail) {
+            if (!viewerEmail || !targetEmail) return { status: 'none', friendsSince: null };
+            try {
+                const res = await fetch(
+                    `${WORKER_ORIGIN}/api/friends/status?viewer=${encodeURIComponent(viewerEmail)}&target=${encodeURIComponent(targetEmail)}&_t=${Date.now()}`
+                );
+                if (!res.ok) return { status: 'none', friendsSince: null };
+                const data = await res.json();
+                return {
+                    status: normalizeFriendStatus(data.status),
+                    friendsSince: data.friendsSince || null
+                };
+            } catch (e) {
+                return { status: 'none', friendsSince: null };
             }
         }
 
@@ -1407,7 +1461,18 @@
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Failed to send request');
-                showToast(data.status === 'friends' ? 'You are now friends' : 'Friend request sent');
+
+                const nextStatus = normalizeFriendStatus(data.status || (data.status === 'friends' ? 'friends' : 'request_sent'));
+                const nextSince = data.friendsSince || (nextStatus === 'friends' ? new Date().toISOString() : null);
+
+                showToast(nextStatus === 'friends' ? 'You are now friends' : 'Friend request sent');
+
+                if (profileData && profileData.user) {
+                    profileData.friend_status = nextStatus;
+                    if (nextSince) profileData.friends_since = nextSince;
+                    applyOtherUserActions(profileData.user, nextStatus, nextSince);
+                }
+
                 await loadProfilePage();
             } catch (err) {
                 showToast(err.message);
@@ -1714,24 +1779,18 @@
                     actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="promptSignup('follow users')">Follow</button>`;
                     renderFriendshipBar('none');
                 } else {
-                    const followBtnText = data.is_following ? 'Following' : 'Follow';
-                    const followBtnClass = data.is_following ? 'btn-app-secondary' : 'btn-app';
-                    let friendBtnHtml = '';
-                    if (data.friend_status === 'friends') {
-                        friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Friends ✓</button>`;
-                    } else if (data.friend_status === 'request_sent') {
-                        friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Request Sent</button>`;
-                    } else if (data.friend_status === 'request_received') {
-                        friendBtnHtml = `<button type="button" class="btn-app" onclick="sendFriendReq('${escapeHtml(u.email)}')">Accept Friend Request</button>`;
-                    } else {
-                        friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="sendFriendReq('${escapeHtml(u.email)}')">Add Friend</button>`;
+                    let resolvedStatus = normalizeFriendStatus(data.friend_status);
+                    let resolvedSince = data.friends_since || null;
+
+                    if (resolvedStatus === 'none') {
+                        const liveStatus = await fetchLiveFriendStatus(sessionUser.email, u.email);
+                        resolvedStatus = liveStatus.status;
+                        if (liveStatus.friendsSince) resolvedSince = liveStatus.friendsSince;
                     }
-                    actionsEl.innerHTML = `
-                        <button type="button" class="${followBtnClass}" onclick="toggleFollowUser('${escapeHtml(u.email)}', ${Boolean(data.is_following)})">${followBtnText}</button>
-                        ${friendBtnHtml}
-                        <a href="messages.html?peer=${encodeURIComponent(u.username)}" class="btn-app-secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Message</a>
-                    `;
-                    renderFriendshipBar(data.friend_status, data.friends_since || null);
+
+                    profileData.friend_status = resolvedStatus;
+                    profileData.friends_since = resolvedSince;
+                    applyOtherUserActions(u, resolvedStatus, resolvedSince);
                 }
 
                 const postsContainer = document.getElementById('profile-posts');
