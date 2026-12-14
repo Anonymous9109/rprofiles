@@ -50,6 +50,7 @@
             object-fit: cover;
             object-position: center;
             display: block;
+            transform-origin: center center;
         }
         .tiktok-banner-empty {
             width: 100%;
@@ -101,22 +102,92 @@
             object-fit: contain;
             border-radius: 10px;
         }
+
+        /* Interactive Banner Editor inside Edit Profile */
         .edit-banner-box {
+            position: relative;
             width: 100%;
-            height: 124px;
+            aspect-ratio: 680 / 156;
             border-radius: 10px;
             overflow: hidden;
-            border: 1px solid #ccc;
+            border: 1.5px solid #ccc;
             background: #f4f4f5;
             display: flex;
             align-items: center;
             justify-content: center;
+            touch-action: none;
+            user-select: none;
+        }
+        .edit-banner-box.interactive {
+            border-color: #111;
+            cursor: grab;
+        }
+        .edit-banner-box.interactive:active {
+            cursor: grabbing;
         }
         .edit-banner-box img {
+            position: absolute;
+            top: 50%;
+            left: 50%;
             width: 100%;
             height: 100%;
             object-fit: cover;
-            display: block;
+            transform: translate(-50%, -50%);
+            transform-origin: center center;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        .banner-edit-hint {
+            position: absolute;
+            bottom: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.62);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 999px;
+            pointer-events: none;
+            white-space: nowrap;
+            backdrop-filter: blur(4px);
+            z-index: 2;
+        }
+        .banner-gif-badge {
+            position: absolute;
+            top: 6px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.72);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            padding: 2px 7px;
+            border-radius: 4px;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .banner-crop-controls {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .banner-zoom-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #555;
+        }
+        .banner-zoom-row input[type="range"] {
+            flex: 1;
+            accent-color: #000;
+            cursor: pointer;
         }
         .edit-banner-actions {
             display: flex;
@@ -472,6 +543,9 @@
         html.dark .tiktok-banner-wrap::after { background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000000); }
         html.dark .tiktok-banner-empty { color: #a1a1aa; }
         html.dark .edit-banner-box { background: #18181b; border-color: #333; }
+        html.dark .edit-banner-box.interactive { border-color: #fff; }
+        html.dark .banner-zoom-row { color: #a1a1aa; }
+        html.dark .banner-zoom-row input[type="range"] { accent-color: #fff; }
         html.dark .profile-display-name { color: #fff; }
         html.dark .profile-username-sub { color: #9ca3af; }
         html.dark .profile-stats-row { color: #ccc; }
@@ -613,10 +687,20 @@
                 <div id="edit-banner-box" class="edit-banner-box">
                     <img id="edit-banner-img" src="" alt="Banner preview" style="display:none;">
                     <span id="edit-banner-empty" style="font-size:12px;color:#71717a;">No banner set</span>
+                    <span id="banner-gif-badge" class="banner-gif-badge" style="display:none;">GIF</span>
+                    <span id="banner-edit-hint" class="banner-edit-hint" style="display:none;">Drag to reposition</span>
                 </div>
                 <input type="file" id="edit-banner-file" accept="image/*" style="display:none;" onchange="handleBannerFileChange(this)">
+                <div class="banner-crop-controls" id="banner-crop-controls" style="display:none;">
+                    <div class="banner-zoom-row">
+                        <span>Zoom</span>
+                        <input type="range" id="banner-zoom-slider" min="1" max="3" step="0.02" value="1">
+                        <span id="banner-zoom-value">1.0×</span>
+                    </div>
+                </div>
                 <div class="edit-banner-actions">
                     <button type="button" class="btn-app-secondary" onclick="document.getElementById('edit-banner-file').click()">Upload Banner</button>
+                    <button type="button" class="btn-app-secondary" id="banner-reset-crop-btn" style="display:none;" onclick="resetBannerCrop()">Reset Framing</button>
                     <button type="button" class="btn-app-secondary" id="edit-remove-banner-btn" style="display:none;color:#ef4444;" onclick="removeBannerSelection()">Remove Banner</button>
                 </div>
             </div>
@@ -682,7 +766,7 @@
         let activeFriendsSince = null;
         let viewerFollowingSet = new Set();
 
-        // ===== EDIT PROFILE DRAWER + PFP CROPPER + BANNER STATE =====
+        // ===== EDIT PROFILE DRAWER + PFP CROPPER + BANNER EDITOR STATE =====
         const CROP_VIEW_SIZE = 176;
         let _pfpCropState = {
             hasUploadedImage: false,
@@ -697,16 +781,63 @@
             lastPointerX: 0,
             lastPointerY: 0
         };
+
         let _bannerState = {
             hasNewFile: false,
+            isAnimatedGif: false,
             removed: false,
-            objectUrl: null
+            objectUrl: null,
+            naturalWidth: 0,
+            naturalHeight: 0,
+            baseScale: 1,
+            zoom: 1,
+            offsetX: 0,
+            offsetY: 0,
+            dragging: false,
+            lastPointerX: 0,
+            lastPointerY: 0
         };
+
         let _initialEditSnapshot = {
             displayName: '',
             username: '',
             bio: ''
         };
+
+        // Helper to detect GIF URLs or files and extract any optional #framing hash
+        function parseBannerUrlWithFraming(rawUrl) {
+            const str = String(rawUrl || '').trim();
+            if (!str) return { cleanUrl: '', framing: null };
+            const hashIdx = str.indexOf('#nvbanner=');
+            if (hashIdx === -1) return { cleanUrl: str, framing: null };
+            const cleanUrl = str.slice(0, hashIdx);
+            const params = new URLSearchParams(str.slice(hashIdx + 10));
+            return {
+                cleanUrl,
+                framing: {
+                    zoom: Math.max(1, Math.min(3, parseFloat(params.get('z')) || 1)),
+                    rx: Math.max(-1, Math.min(1, parseFloat(params.get('rx')) || 0)),
+                    ry: Math.max(-1, Math.min(1, parseFloat(params.get('ry')) || 0))
+                }
+            };
+        }
+
+        function isGifSource(url) {
+            return /\.gif(?:$|[?#])/i.test(String(url || '').trim()) || /^data:image\/gif/i.test(String(url || '').trim());
+        }
+
+        function applySavedBannerFraming(imgEl, framing) {
+            if (!imgEl) return;
+            if (!framing || (framing.zoom === 1 && framing.rx === 0 && framing.ry === 0)) {
+                imgEl.style.objectPosition = 'center center';
+                imgEl.style.transform = '';
+                return;
+            }
+            const posX = 50 - framing.rx * 50;
+            const posY = 50 - framing.ry * 50;
+            imgEl.style.objectPosition = `${posX.toFixed(1)}% ${posY.toFixed(1)}%`;
+            imgEl.style.transform = framing.zoom > 1 ? `scale(${framing.zoom})` : '';
+        }
 
         function clearUploadedPfpObjectUrl() {
             if (_pfpCropState.objectUrl) {
@@ -722,13 +853,104 @@
             }
         }
 
-        function setEditBannerPreview(src, hasImg) {
+        function getBannerBoxDimensions() {
+            const box = document.getElementById('edit-banner-box');
+            if (box && box.clientWidth > 0 && box.clientHeight > 0) {
+                return { w: box.clientWidth, h: box.clientHeight };
+            }
+            return { w: 520, h: Math.round(520 * (156 / 680)) };
+        }
+
+        function clampBannerOffsets() {
+            const natW = _bannerState.naturalWidth;
+            const natH = _bannerState.naturalHeight;
+            if (!natW || !natH) {
+                _bannerState.offsetX = 0;
+                _bannerState.offsetY = 0;
+                return;
+            }
+            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+            const scale = _bannerState.baseScale * _bannerState.zoom;
+            const drawnW = natW * scale;
+            const drawnH = natH * scale;
+            const maxX = Math.max(0, (drawnW - viewW) / 2);
+            const maxY = Math.max(0, (drawnH - viewH) / 2);
+            _bannerState.offsetX = Math.max(-maxX, Math.min(maxX, _bannerState.offsetX));
+            _bannerState.offsetY = Math.max(-maxY, Math.min(maxY, _bannerState.offsetY));
+        }
+
+        function renderBannerCropTransform() {
+            const img = document.getElementById('edit-banner-img');
+            const slider = document.getElementById('banner-zoom-slider');
+            const zoomLabel = document.getElementById('banner-zoom-value');
+            if (!img) return;
+
+            if (!_bannerState.hasNewFile) {
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'cover';
+                img.style.transform = 'translate(-50%, -50%)';
+                return;
+            }
+
+            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+            if (_bannerState.naturalWidth && _bannerState.naturalHeight) {
+                _bannerState.baseScale = Math.max(viewW / _bannerState.naturalWidth, viewH / _bannerState.naturalHeight);
+                clampBannerOffsets();
+                const scale = _bannerState.baseScale * _bannerState.zoom;
+                img.style.width = `${_bannerState.naturalWidth}px`;
+                img.style.height = `${_bannerState.naturalHeight}px`;
+                img.style.objectFit = 'fill';
+                img.style.transform = `translate(-50%, -50%) translate(${_bannerState.offsetX}px, ${_bannerState.offsetY}px) scale(${scale})`;
+            }
+
+            if (slider) slider.value = String(_bannerState.zoom);
+            if (zoomLabel) zoomLabel.innerText = `${_bannerState.zoom.toFixed(1)}×`;
+        }
+
+        function resetBannerCrop() {
+            _bannerState.zoom = 1;
+            _bannerState.offsetX = 0;
+            _bannerState.offsetY = 0;
+            renderBannerCropTransform();
+        }
+
+        function setEditBannerPreview(src, hasImg, isEditable = false, isGif = false) {
+            const box = document.getElementById('edit-banner-box');
             const img = document.getElementById('edit-banner-img');
             const emptyEl = document.getElementById('edit-banner-empty');
             const remBtn = document.getElementById('edit-remove-banner-btn');
+            const controls = document.getElementById('banner-crop-controls');
+            const resetBtn = document.getElementById('banner-reset-crop-btn');
+            const hintEl = document.getElementById('banner-edit-hint');
+            const gifBadge = document.getElementById('banner-gif-badge');
             if (!img || !emptyEl || !remBtn) return;
 
+            if (box) box.classList.toggle('interactive', isEditable);
+            if (controls) controls.style.display = isEditable ? 'flex' : 'none';
+            if (resetBtn) resetBtn.style.display = isEditable ? 'inline-block' : 'none';
+            if (hintEl) hintEl.style.display = isEditable ? 'inline-block' : 'none';
+            if (gifBadge) gifBadge.style.display = (hasImg && isGif) ? 'inline-block' : 'none';
+
+            _bannerState.zoom = 1;
+            _bannerState.offsetX = 0;
+            _bannerState.offsetY = 0;
+
             if (hasImg && src) {
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'cover';
+                img.style.transform = 'translate(-50%, -50%)';
+
+                img.onload = () => {
+                    const { w: viewW, h: viewH } = getBannerBoxDimensions();
+                    const natW = img.naturalWidth || viewW;
+                    const natH = img.naturalHeight || viewH;
+                    _bannerState.naturalWidth = natW;
+                    _bannerState.naturalHeight = natH;
+                    _bannerState.baseScale = isEditable ? Math.max(viewW / natW, viewH / natH) : 1;
+                    renderBannerCropTransform();
+                };
                 img.src = src;
                 img.style.display = 'block';
                 emptyEl.style.display = 'none';
@@ -745,16 +967,18 @@
             const file = input && input.files && input.files[0];
             if (!file) return;
             if (!file.type.startsWith('image/')) {
-                showToast('Please select an image file for the banner.');
+                showToast('Please select an image or GIF file for the banner.');
                 input.value = '';
                 return;
             }
             clearBannerObjectUrl();
             const url = URL.createObjectURL(file);
+            const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
             _bannerState.objectUrl = url;
             _bannerState.hasNewFile = true;
+            _bannerState.isAnimatedGif = isGif;
             _bannerState.removed = false;
-            setEditBannerPreview(url, true);
+            setEditBannerPreview(url, true, true, isGif);
         }
 
         function removeBannerSelection() {
@@ -762,16 +986,64 @@
             const inp = document.getElementById('edit-banner-file');
             if (inp) inp.value = '';
             _bannerState.hasNewFile = false;
+            _bannerState.isAnimatedGif = false;
             _bannerState.removed = true;
-            setEditBannerPreview('', false);
+            setEditBannerPreview('', false, false, false);
+        }
+
+        async function exportEditedBannerFile(originalFile) {
+            if (!_bannerState.hasNewFile || !originalFile) return null;
+
+            // Keep animated GIFs intact so they continue moving!
+            if (_bannerState.isAnimatedGif || originalFile.type === 'image/gif') {
+                return originalFile;
+            }
+
+            const img = document.getElementById('edit-banner-img');
+            if (!img || !img.complete || !_bannerState.naturalWidth) {
+                return await compressImage(originalFile, 1600, 0.86);
+            }
+
+            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+            const outW = 1600;
+            const outH = Math.round(outW * (156 / 680)); // Matches exact 680x156 banner proportions
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+
+            const ratio = outW / viewW;
+            const scale = _bannerState.baseScale * _bannerState.zoom;
+            const drawnW = _bannerState.naturalWidth * scale * ratio;
+            const drawnH = _bannerState.naturalHeight * scale * ratio;
+            const centerX = outW / 2 + _bannerState.offsetX * ratio;
+            const centerY = outH / 2 + _bannerState.offsetY * ratio;
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, outW, outH);
+            ctx.drawImage(
+                img,
+                centerX - drawnW / 2,
+                centerY - drawnH / 2,
+                drawnW,
+                drawnH
+            );
+
+            return new Promise((resolve) => {
+                canvas.toBlob((blob) => {
+                    if (!blob) return resolve(null);
+                    resolve(new File([blob], `banner-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+                }, 'image/jpeg', 0.88);
+            });
         }
 
         function openBannerPreview(src) {
             if (!src) return;
+            const { cleanUrl } = parseBannerUrlWithFraming(src);
             const overlay = document.getElementById('banner-preview-overlay');
             const img = document.getElementById('banner-preview-img');
             if (!overlay || !img) return;
-            img.src = src;
+            img.src = cleanUrl;
             overlay.setAttribute('aria-hidden', 'false');
             overlay.classList.add('open');
         }
@@ -983,6 +1255,7 @@
             clearBannerObjectUrl();
             _pfpCropState.hasUploadedImage = false;
             _bannerState.hasNewFile = false;
+            _bannerState.isAnimatedGif = false;
             _bannerState.removed = false;
         }
 
@@ -1030,10 +1303,18 @@
             clearUploadedPfpObjectUrl();
             clearBannerObjectUrl();
             _bannerState.hasNewFile = false;
+            _bannerState.isAnimatedGif = false;
             _bannerState.removed = false;
 
-            const existingBanner = getBannerSrc(u.banner_url || u.bannerUrl);
-            setEditBannerPreview(existingBanner, !!existingBanner);
+            const rawBanner = getBannerSrc(u.banner_url || u.bannerUrl);
+            const { cleanUrl, framing } = parseBannerUrlWithFraming(rawBanner);
+            setEditBannerPreview(cleanUrl, !!cleanUrl, false, isGifSource(cleanUrl));
+            if (cleanUrl && framing) {
+                requestAnimationFrame(() => {
+                    applySavedBannerFraming(document.getElementById('edit-banner-img'), framing);
+                });
+            }
+
             setCropPreviewSource(resolvePfp(u.pfp_url), false);
 
             const drawer = document.getElementById('edit-profile-drawer');
@@ -1077,11 +1358,27 @@
                     }
                 }
 
+                let gifFramingHash = '';
                 if (_bannerState.hasNewFile) {
                     const bannerInput = document.getElementById('edit-banner-file');
-                    if (bannerInput && bannerInput.files && bannerInput.files[0]) {
-                        const compressedBanner = await compressImage(bannerInput.files[0], 1600, 0.85);
-                        fd.append('banner', compressedBanner);
+                    const rawBannerFile = bannerInput && bannerInput.files && bannerInput.files[0];
+                    if (rawBannerFile) {
+                        const processedBanner = await exportEditedBannerFile(rawBannerFile);
+                        if (processedBanner) {
+                            fd.append('banner', processedBanner);
+                        }
+                        // Preserve zoom & pan framing for animated GIFs without breaking animation
+                        if (_bannerState.isAnimatedGif || rawBannerFile.type === 'image/gif') {
+                            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+                            const scale = _bannerState.baseScale * _bannerState.zoom;
+                            const maxX = Math.max(1, (_bannerState.naturalWidth * scale - viewW) / 2);
+                            const maxY = Math.max(1, (_bannerState.naturalHeight * scale - viewH) / 2);
+                            const rx = Math.max(-1, Math.min(1, _bannerState.offsetX / maxX));
+                            const ry = Math.max(-1, Math.min(1, _bannerState.offsetY / maxY));
+                            if (_bannerState.zoom !== 1 || Math.abs(rx) > 0.005 || Math.abs(ry) > 0.005) {
+                                gifFramingHash = `#nvbanner=z=${_bannerState.zoom.toFixed(2)}&rx=${rx.toFixed(3)}&ry=${ry.toFixed(3)}`;
+                            }
+                        }
                     }
                 } else if (_bannerState.removed) {
                     fd.append('removeBanner', 'true');
@@ -1096,6 +1393,9 @@
                 if (!res.ok) throw new Error(data.error || 'Failed to update profile');
 
                 if (data.user) {
+                    if (gifFramingHash && data.user.banner_url && !data.user.banner_url.includes('#nvbanner=')) {
+                        data.user.banner_url = `${data.user.banner_url}${gifFramingHash}`;
+                    }
                     setSessionUser({ ...(sessionUser || {}), ...data.user }, data.token);
                 }
                 forceCloseEditDrawer();
@@ -1152,6 +1452,46 @@
                 };
                 viewport.addEventListener('pointerup', endDrag);
                 viewport.addEventListener('pointercancel', endDrag);
+            }
+        })();
+
+        (function initBannerCropperEvents() {
+            const box = document.getElementById('edit-banner-box');
+            const slider = document.getElementById('banner-zoom-slider');
+
+            if (slider) {
+                slider.addEventListener('input', (e) => {
+                    if (!_bannerState.hasNewFile) return;
+                    _bannerState.zoom = Math.max(1, Math.min(3, parseFloat(e.target.value) || 1));
+                    renderBannerCropTransform();
+                });
+            }
+
+            if (box) {
+                box.addEventListener('pointerdown', (e) => {
+                    if (!_bannerState.hasNewFile) return;
+                    _bannerState.dragging = true;
+                    _bannerState.lastPointerX = e.clientX;
+                    _bannerState.lastPointerY = e.clientY;
+                    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+
+                box.addEventListener('pointermove', (e) => {
+                    if (!_bannerState.dragging || !_bannerState.hasNewFile) return;
+                    const dx = e.clientX - _bannerState.lastPointerX;
+                    const dy = e.clientY - _bannerState.lastPointerY;
+                    _bannerState.lastPointerX = e.clientX;
+                    _bannerState.lastPointerY = e.clientY;
+                    _bannerState.offsetX += dx;
+                    _bannerState.offsetY += dy;
+                    renderBannerCropTransform();
+                });
+
+                const endDrag = () => {
+                    _bannerState.dragging = false;
+                };
+                box.addEventListener('pointerup', endDrag);
+                box.addEventListener('pointercancel', endDrag);
             }
         })();
 
@@ -1708,11 +2048,13 @@
                 const bannerImg = document.getElementById('tiktok-banner-img');
                 const bannerEmpty = document.getElementById('tiktok-banner-empty');
                 const bannerChip = document.getElementById('tiktok-banner-chip');
-                const bannerUrl = getBannerSrc(u.banner_url || u.bannerUrl);
+                const rawBannerUrl = getBannerSrc(u.banner_url || u.bannerUrl);
+                const { cleanUrl: bannerUrl, framing: bannerFraming } = parseBannerUrlWithFraming(rawBannerUrl);
 
                 if (bannerWrap && bannerImg && bannerEmpty && bannerChip) {
                     if (bannerUrl) {
                         bannerImg.src = bannerUrl;
+                        applySavedBannerFraming(bannerImg, bannerFraming);
                         bannerImg.style.display = 'block';
                         bannerEmpty.style.display = 'none';
                         bannerChip.style.display = isOwn ? 'inline-block' : 'none';
