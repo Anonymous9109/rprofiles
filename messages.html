@@ -1262,10 +1262,11 @@
         }
 
         function openStoryItem(s, onDeletedCb) {
-            if (!s || !s.user_email) return;
+            const ownerRef = String((s && (s.username || s.user_email)) || "").trim();
+            if (!s || !ownerRef) return;
             markStoryWatched(s.id);
             if (typeof viewUserStory === "function") {
-                viewUserStory(s.user_email, s.created_at || "", {
+                viewUserStory(ownerRef, s.created_at || "", {
                     username: s.username || "",
                     display_name: getUserDisplayName(s, s.username),
                     pfp_url: resolvePfp(s.pfp_url)
@@ -1349,7 +1350,7 @@
             attachAvatarFallbacks(tray);
         }
 
-        async function hydrateStoryRings(rootEl = document) {
+                async function hydrateStoryRings(rootEl = document) {
             const wrappers = Array.from(rootEl.querySelectorAll('.story-ring-wrapper[data-story-user]'));
             const uniqueUsers = [...new Set(wrappers.map(w => w.getAttribute('data-story-user')).filter(Boolean))];
             const watchedSet = getWatchedStoryIds();
@@ -1358,14 +1359,16 @@
                 const key = identifier.toLowerCase();
                 if (!storyCache.has(key)) {
                     try {
-                        const url = identifier.includes('@')
-                            ? `${WORKER_ORIGIN}/api/stories/get?email=${encodeURIComponent(identifier)}`
-                            : `${WORKER_ORIGIN}/api/profile/${encodeURIComponent(identifier)}`;
-                        const res = await fetch(url);
-                        const data = await res.json();
-                        const story = res.ok && data.story ? data.story : null;
-                        const ownerEmail = (data.user && data.user.email) || (identifier.includes('@') ? identifier : '');
-                        storyCache.set(key, story ? { ...story, ownerEmail } : null);
+                        if (identifier.includes('@')) {
+                            storyCache.set(key, null);
+                        } else {
+                            const url = `${WORKER_ORIGIN}/api/profile/${encodeURIComponent(identifier)}`;
+                            const res = await fetch(url);
+                            const data = await res.json();
+                            const story = res.ok && data.story ? data.story : null;
+                            const username = (data.user && data.user.username) || identifier;
+                            storyCache.set(key, story ? { ...story, username } : null);
+                        }
                     } catch (e) {
                         storyCache.set(key, null);
                     }
@@ -1381,7 +1384,8 @@
                         w.title = 'View Story';
                         w.onclick = (e) => {
                             e.stopPropagation();
-                            openStoryItem({ ...story, user_email: story.ownerEmail || identifier }, () => {
+                            const ownerRef = story.username || (!identifier.includes('@') ? identifier : '');
+                            openStoryItem({ ...story, username: ownerRef, user_email: ownerRef }, () => {
                                 storyCache.delete(key);
                                 w.classList.remove('has-story', 'watched');
                                 w.onclick = null;
