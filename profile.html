@@ -766,6 +766,156 @@
         let activeFriendsSince = null;
         let viewerFollowingSet = new Set();
 
+        // ===== SHARE PROFILE TO FRIENDS =====
+        const PROFILE_SHARE_PREFIX = "__NVARITIA_PROFILE__:";
+        const SHARE_ICON_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`;
+        let _shareProfileFriends = [];
+
+        function buildProfileSharePayload(u) {
+            return {
+                username: u.username || '',
+                displayName: getDisplayName(u, u.username),
+                bio: String(u.bio || '').slice(0, 120),
+                pfpUrl: u.pfp_url || '',
+                verified: Number(u.verified) || 0
+            };
+        }
+
+        function ensureShareProfileModal() {
+            let overlay = document.getElementById('share-profile-overlay');
+            if (overlay) return overlay;
+
+            overlay = document.createElement('div');
+            overlay.id = 'share-profile-overlay';
+            overlay.className = 'ugc-overlay';
+            overlay.innerHTML = `
+                <div class="ugc-dialog-box">
+                    <div class="ugc-dialog-head">
+                        <span>Share Profile</span>
+                        <span style="cursor:pointer;" id="share-profile-close">✕</span>
+                    </div>
+                    <div class="ugc-dialog-body">
+                        <div id="share-profile-summary" class="share-post-preview"></div>
+                        <input type="text" id="share-profile-search" placeholder="Search friends..." style="padding:8px 10px; border:1px solid #ccc; border-radius:6px; font-size:13px;">
+                        <div id="share-profile-list" class="share-friends-list">
+                            <div style="text-align:center; padding:14px; color:#666;">Loading friends...</div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+                            <button type="button" id="share-profile-copy-btn" class="ugc-btn ugc-btn-cancel">Copy Link</button>
+                            <button type="button" id="share-profile-done-btn" class="ugc-btn ugc-btn-cancel">Done</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const closeModal = () => { overlay.style.display = 'none'; };
+            document.getElementById('share-profile-close').addEventListener('click', closeModal);
+            document.getElementById('share-profile-done-btn').addEventListener('click', closeModal);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+
+            document.getElementById('share-profile-search').addEventListener('input', (e) => {
+                renderShareProfileFriends(e.target.value.trim().toLowerCase());
+            });
+
+            document.getElementById('share-profile-copy-btn').addEventListener('click', () => {
+                const u = profileData && profileData.user;
+                if (!u) return;
+                const handle = u.username || u.email;
+                const base = window.location.href.split('?')[0].split('#')[0];
+                copyPostLinkFallback(`${base}?user=${encodeURIComponent(handle)}`);
+            });
+
+            return overlay;
+        }
+
+        function renderShareProfileFriends(filterText = '') {
+            const listEl = document.getElementById('share-profile-list');
+            const u = profileData && profileData.user;
+            if (!listEl || !u) return;
+
+            const profileEmail = String(u.email || '').toLowerCase();
+            const friends = (Array.isArray(_shareProfileFriends) ? _shareProfileFriends : [])
+                .filter(f => String(f.email || '').toLowerCase() !== profileEmail);
+
+            const filtered = filterText
+                ? friends.filter(f =>
+                    getDisplayName(f).toLowerCase().includes(filterText) ||
+                    (f.username || '').toLowerCase().includes(filterText) ||
+                    (f.email || '').toLowerCase().includes(filterText)
+                )
+                : friends;
+
+            if (!filtered.length) {
+                listEl.innerHTML = `<p style="color:#666; text-align:center; padding:12px;">${friends.length ? 'No matching friends.' : 'No friends to share with yet. Add friends first.'}</p>`;
+                return;
+            }
+
+            listEl.innerHTML = '';
+            for (const friend of filtered) {
+                const friendLabel = getDisplayName(friend, friend.email);
+                const friendSeed = friend.username || friend.email || friendLabel;
+                const friendAvatarSrc = getAvatarSrc(friend.pfp_url, friendSeed);
+                const row = document.createElement('div');
+                row.className = 'share-friend-row';
+                row.innerHTML = `
+                    <div class="share-friend-meta">
+                        <img class="share-friend-avatar" src="${escapeHtml(friendAvatarSrc)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(friendSeed)}');">
+                        <span class="share-friend-name">${escapeHtml(friendLabel)}${renderVerifiedBadge(friend.verified)}</span>
+                    </div>
+                    <button type="button" class="share-friend-send-btn">Send</button>
+                `;
+                const btn = row.querySelector('.share-friend-send-btn');
+                btn.addEventListener('click', async () => {
+                    const target = profileData && profileData.user;
+                    if (!target) return;
+                    btn.disabled = true;
+                    btn.innerText = 'Sending...';
+                    try {
+                        const content = PROFILE_SHARE_PREFIX + JSON.stringify(buildProfileSharePayload(target));
+                        const res = await fetch(`${WORKER_ORIGIN}/api/messages/send`, {
+                            method: 'POST',
+                            headers: authHeaders({ 'Content-Type': 'application/json' }),
+                            body: JSON.stringify({ receiverEmail: friend.email, content })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Could not share profile');
+                        btn.innerText = 'Sent ✓';
+                        showToast(`Profile shared with ${friendLabel}`);
+                    } catch (err) {
+                        btn.disabled = false;
+                        btn.innerText = 'Send';
+                        showToast(err.message);
+                    }
+                });
+                listEl.appendChild(row);
+            }
+        }
+
+        async function openShareProfileModal() {
+            if (!sessionUser || !sessionUser.email) return promptSignup('share profiles with friends');
+            const u = profileData && profileData.user;
+            if (!u) return;
+
+            const modal = ensureShareProfileModal();
+            const summaryEl = document.getElementById('share-profile-summary');
+            const searchEl = document.getElementById('share-profile-search');
+            const listEl = document.getElementById('share-profile-list');
+
+            const name = getDisplayName(u, u.username);
+            summaryEl.innerHTML = `<strong>${escapeHtml(name)}</strong>${u.username ? ` <span style="opacity:0.7;">@${escapeHtml(u.username)}</span>` : ''}`;
+            searchEl.value = '';
+            listEl.innerHTML = `<div style="text-align:center; padding:14px; color:#666;">Loading friends...</div>`;
+            modal.style.display = 'flex';
+
+            try {
+                _shareProfileFriends = await ensureFriendsLoaded(true);
+                renderShareProfileFriends('');
+            } catch (err) {
+                listEl.innerHTML = `<p style="color:#ef4444; text-align:center; padding:12px;">${escapeHtml(err.message || 'Failed to load friends')}</p>`;
+            }
+        }
+
         // ===== EDIT PROFILE DRAWER + PFP CROPPER + BANNER EDITOR STATE =====
         const CROP_VIEW_SIZE = 176;
         let _pfpCropState = {
@@ -2007,8 +2157,15 @@
                 </button>
             `;
 
+            const shareBtnHtml = `
+                <button type="button" class="header-icon-btn" onclick="openShareProfileModal()" title="Share profile" aria-label="Share profile">
+                    ${SHARE_ICON_SVG}
+                </button>
+            `;
+
             if (isOwn) {
                 rightEl.innerHTML = `
+                    ${shareBtnHtml}
                     <a href="settings.html" class="header-icon-btn" title="Settings" aria-label="Settings">
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                     </a>
@@ -2016,6 +2173,7 @@
             } else if (u && u.email) {
                 const label = getDisplayName(u, u.username);
                 rightEl.innerHTML = `
+                    ${shareBtnHtml}
                     <button type="button" class="header-icon-btn" onclick="blockUser('${escapeHtml(u.email)}', '${escapeHtml(label)}', () => window.location.href='feed.html')" title="Block User" aria-label="Block User">
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
                     </button>
