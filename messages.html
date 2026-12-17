@@ -134,6 +134,7 @@
 
         .msg-row.highlight .chat-bubble,
         .msg-row.highlight .shared-post-card,
+        .msg-row.highlight .shared-profile-card,
         .msg-row.highlight .shared-video-card {
             outline: 2px solid #2563eb;
             outline-offset: 2px;
@@ -333,6 +334,31 @@
         .shared-post-caption { font-size: 13px; line-height: 1.35; padding: 8px 12px; white-space: pre-wrap; word-break: break-word; }
         .shared-post-cta { font-size: 11px; font-weight: 600; padding: 6px 12px 10px; opacity: 0.75; }
 
+        /* Shared Profile Card in Chat */
+        .shared-profile-card {
+            display: block;
+            width: min(76vw, 310px);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid #e4e4e7;
+            background: #ffffff;
+            color: #111111;
+            cursor: pointer;
+            text-align: left;
+            transition: opacity 0.15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+        .shared-profile-card:hover { opacity: 0.96; }
+        .shared-profile-card:active { transform: scale(0.99); }
+        .shared-profile-card.sent { background: #141416; color: #ffffff; border-color: #27272a; }
+        .shared-profile-card.received { background: #ffffff; color: #111111; border-color: #e4e4e7; }
+        .shared-profile-body { display: flex; align-items: center; gap: 12px; padding: 6px 12px 8px; }
+        .shared-profile-pfp { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; background: #262626; border: 1px solid rgba(128, 128, 128, 0.3); flex-shrink: 0; }
+        .shared-profile-text { min-width: 0; flex: 1; }
+        .shared-profile-name { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .shared-profile-handle { font-size: 12px; opacity: 0.7; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .shared-profile-bio { font-size: 12px; line-height: 1.35; padding: 0 12px 4px; opacity: 0.85; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
         /* Shared Video Reel Card in Chat */
         .shared-video-card {
             position: relative;
@@ -470,6 +496,10 @@
         html.dark .shared-post-card,
         html.dark .shared-post-card.received { background: #141414; color: #f5f5f5; border-color: #2e2e2e; }
         html.dark .shared-post-card.sent { background: #1c1c1e; color: #ffffff; border-color: #3a3a3c; }
+
+        html.dark .shared-profile-card,
+        html.dark .shared-profile-card.received { background: #141414; color: #f5f5f5; border-color: #2e2e2e; }
+        html.dark .shared-profile-card.sent { background: #1c1c1e; color: #ffffff; border-color: #3a3a3c; }
 
         html.dark .drawer-activity-item { background: #121212; border-color: #262626; color: #f5f5f5; }
         html.dark .drawer-activity-item:hover { background: #1a1a1a; }
@@ -609,6 +639,8 @@
             ? SHARED_POST_PREFIX
             : "__NVARITIA_POST__:";
 
+        const PROFILE_SHARE_PREFIX = "__NVARITIA_PROFILE__:";
+
         const AVATAR_PLACEHOLDER = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
             `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" fill="#262626"/><circle cx="32" cy="24" r="11" fill="#737373"/><path d="M13 55c0-10.5 8.5-19 19-19s19 8.5 19 19" fill="#737373"/></svg>`
         );
@@ -619,7 +651,7 @@
         }
 
         function attachAvatarFallbacks(rootEl = document) {
-            rootEl.querySelectorAll('img.avatar, img.msg-peer-avatar').forEach(img => {
+            rootEl.querySelectorAll('img.avatar, img.msg-peer-avatar, img.shared-profile-pfp').forEach(img => {
                 img.onerror = () => {
                     img.onerror = null;
                     img.src = AVATAR_PLACEHOLDER;
@@ -684,6 +716,49 @@
             }
         }
 
+        // ===== SHARED PROFILE HELPERS =====
+        function parseSharedProfile(raw) {
+            if (typeof raw !== "string") return null;
+            const trimmed = raw.trim();
+            if (!trimmed.startsWith(PROFILE_SHARE_PREFIX)) return null;
+            const parsed = extractJsonAfterPrefix(trimmed);
+            if (!parsed || typeof parsed !== "object") {
+                return { username: "", displayName: "Profile", bio: "", pfpUrl: "", verified: 0 };
+            }
+            const username = String(parsed.username || "").trim();
+            const displayName = String(parsed.displayName || parsed.display_name || username || "Profile").trim();
+            return {
+                username,
+                displayName,
+                bio: String(parsed.bio || "").trim(),
+                pfpUrl: String(parsed.pfpUrl || parsed.pfp_url || "").trim(),
+                verified: Number(parsed.verified) || 0
+            };
+        }
+
+        function renderSharedProfileCard(profile, isSent) {
+            const bioHtml = profile.bio
+                ? `<div class="shared-profile-bio">${escapeHtml(profile.bio)}</div>`
+                : "";
+            const handleHtml = profile.username
+                ? `<div class="shared-profile-handle">@${escapeHtml(profile.username)}</div>`
+                : "";
+            return `
+                <div class="shared-profile-card ${isSent ? 'sent' : 'received'}" data-profile-user="${escapeHtml(profile.username)}">
+                    <div class="shared-post-badge">Shared Profile</div>
+                    <div class="shared-profile-body">
+                        <img class="shared-profile-pfp" src="${escapeHtml(resolvePfp(profile.pfpUrl))}" alt="">
+                        <div class="shared-profile-text">
+                            <div class="shared-profile-name">${escapeHtml(profile.displayName || profile.username || "Profile")}${renderVerifiedBadge(profile.verified)}</div>
+                            ${handleHtml}
+                        </div>
+                    </div>
+                    ${bioHtml}
+                    <div class="shared-post-cta">Tap to view profile →</div>
+                </div>
+            `;
+        }
+
         function normalizeSharedPost(obj) {
             if (!obj) return null;
             if (typeof obj === "string") {
@@ -739,6 +814,9 @@
             if (typeof raw !== "string") return null;
 
             const trimmed = raw.trim();
+            // Profile shares use a similar __NVARITIA_ prefix, so they must never be treated as posts
+            if (trimmed.startsWith(PROFILE_SHARE_PREFIX)) return null;
+
             if (trimmed.includes("__NVARITIA_POST__") || trimmed.startsWith("__NVARITIA_")) {
                 const parsed = extractJsonAfterPrefix(trimmed);
                 if (parsed) return normalizeSharedPost(parsed);
@@ -789,6 +867,11 @@
         }
 
         function formatMessagePreview(raw) {
+            const sharedProfile = parseSharedProfile(raw);
+            if (sharedProfile) {
+                const label = sharedProfile.displayName || (sharedProfile.username ? `@${sharedProfile.username}` : "");
+                return label && label !== "Profile" ? `Shared ${label}'s profile` : "Shared a profile";
+            }
             const shared = parseSharedPost(raw);
             if (shared) {
                 if (shared.mediaUrl && isVideoUrl(shared.mediaUrl)) {
@@ -925,8 +1008,8 @@
             const me = currentUser.email.toLowerCase();
             if (String(msg.sender_email || "").toLowerCase() !== me) return;
             const rawContent = typeof msg.content === "string" ? msg.content : "";
-            if (parseSharedPost(rawContent)) {
-                showToast("Shared posts cannot be edited");
+            if (parseSharedPost(rawContent) || parseSharedProfile(rawContent)) {
+                showToast("Shared posts and profiles cannot be edited");
                 return;
             }
             const sentMs = new Date(msg.created_at).getTime();
@@ -957,7 +1040,7 @@
         function canEditMessage(msg, me) {
             if (!msg || String(msg.sender_email || "").toLowerCase() !== me) return false;
             const rawContent = typeof msg.content === "string" ? msg.content : "";
-            if (parseSharedPost(rawContent) || extractDirectVideoUrl(rawContent)) return false;
+            if (parseSharedPost(rawContent) || parseSharedProfile(rawContent) || extractDirectVideoUrl(rawContent)) return false;
             const sentMs = new Date(msg.created_at).getTime();
             return Number.isFinite(sentMs) && (Date.now() - sentMs) <= EDIT_WINDOW_MS;
         }
@@ -996,6 +1079,18 @@
                 card.addEventListener("click", () => {
                     const href = card.getAttribute("data-post-href");
                     if (href) window.location.href = href;
+                });
+            });
+
+            container.querySelectorAll(".shared-profile-card").forEach(card => {
+                card.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    const handle = (card.getAttribute("data-profile-user") || "").trim();
+                    if (!handle) {
+                        showToast("This profile link is no longer available");
+                        return;
+                    }
+                    window.location.href = `profile.html?user=${encodeURIComponent(handle)}`;
                 });
             });
 
@@ -1055,7 +1150,7 @@
 
                 draggable.addEventListener("pointerdown", (e) => {
                     if (e.pointerType === "mouse" && e.button !== 0) return;
-                    if (e.target.closest("button, a, video, img, .quoted-reply, .shared-post-card, .shared-video-card")) return;
+                    if (e.target.closest("button, a, video, img, .quoted-reply, .shared-post-card, .shared-profile-card, .shared-video-card")) return;
 
                     closeAllEditMenus(row);
                     tracking = true;
@@ -1834,8 +1929,9 @@
                         const senderLabel = isSent ? senderDisplayName : peerName;
                         const rawContent = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
                         const previewText = formatMessagePreview(rawContent);
-                        const shared = parseSharedPost(rawContent);
-                        const directVideoUrl = !shared ? extractDirectVideoUrl(rawContent) : "";
+                        const sharedProfile = parseSharedProfile(rawContent);
+                        const shared = !sharedProfile ? parseSharedPost(rawContent) : null;
+                        const directVideoUrl = (!shared && !sharedProfile) ? extractDirectVideoUrl(rawContent) : "";
                         const replyMeta = normalizeReplyMeta(m);
 
                         let quoteHtml = "";
@@ -1852,7 +1948,9 @@
                         }
 
                         let bodyHtml;
-                        if (shared) {
+                        if (sharedProfile) {
+                            bodyHtml = renderSharedProfileCard(sharedProfile, isSent);
+                        } else if (shared) {
                             bodyHtml = renderSharedPostCard(shared, isSent);
                         } else if (directVideoUrl) {
                             bodyHtml = renderSharedVideoCard(directVideoUrl, senderLabel, "", "", isSent);
