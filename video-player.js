@@ -192,6 +192,10 @@
 
         const onSeeked = () => {
             videoEl.removeEventListener('seeked', onSeeked);
+            if (videoEl.dataset.userPlayed === '1') {
+                if (wrap) wrap.classList.add('is-frame-ready');
+                return;
+            }
             try {
                 if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
                     const canvas = document.createElement('canvas');
@@ -204,6 +208,7 @@
                     videoEl.setAttribute('poster', canvas.toDataURL('image/jpeg', 0.78));
                 }
             } catch (_) {}
+            videoEl.dataset.nvPosterSeeked = '1';
             if (wrap) wrap.classList.add('is-frame-ready');
         };
 
@@ -221,20 +226,19 @@
 
         const tryCapture = () => {
             if (!videoEl.paused || videoEl.dataset.userPlayed === '1') return;
-            if (videoEl.readyState >= 1 && isFinite(videoEl.duration) && videoEl.duration > 0.4) {
+            if (videoEl.readyState >= 2 && isFinite(videoEl.duration) && videoEl.duration > 0.4) {
                 captureRandomFramePoster(videoEl, wrap);
             } else if (videoEl.readyState >= 2 && wrap) {
                 wrap.classList.add('is-frame-ready');
             }
         };
 
-        videoEl.addEventListener('loadedmetadata', tryCapture, { once: true });
         videoEl.addEventListener('loadeddata', tryCapture, { once: true });
         videoEl.addEventListener('playing', () => {
             if (wrap) wrap.classList.add('is-frame-ready');
         }, { once: true });
 
-        if (videoEl.readyState >= 1) {
+        if (videoEl.readyState >= 2) {
             tryCapture();
         }
     }
@@ -291,6 +295,7 @@
             const rect = hitEl.getBoundingClientRect();
             if (!rect.width) return;
             const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+            video.dataset.nvPosterSeeked = '';
             video.currentTime = ratio * dur;
             syncProgress();
         };
@@ -299,6 +304,13 @@
             if (video.paused || video.ended) {
                 video.dataset.userPlayed = '1';
                 unmuteVideo(video);
+
+                // Always start from the beginning after a random-frame poster seek or replay
+                if (video.ended || video.dataset.nvPosterSeeked === '1') {
+                    video.dataset.nvPosterSeeked = '';
+                    try { video.currentTime = 0; } catch (_) {}
+                }
+
                 const p = video.play();
                 if (p && typeof p.then === 'function') {
                     p.then(() => {
@@ -307,7 +319,6 @@
                     }).catch(() => {});
                 }
             } else {
-                video.dataset.userPlayed = '';
                 video.pause();
             }
         };
@@ -377,15 +388,7 @@
         wrap.addEventListener('click', (e) => {
             e.stopPropagation();
             if (isScrubbing) return;
-            if (video.paused || video.ended) {
-                togglePlay();
-                return;
-            }
-            if (wrap.classList.contains('show-hud')) {
-                togglePlay();
-            } else {
-                pulseHud();
-            }
+            togglePlay();
         });
 
         primeRandomFrame(video, wrap);
