@@ -15,6 +15,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
+                width: 100%;
                 max-width: 100%;
                 border-radius: 10px;
                 border: 1px solid #222222;
@@ -58,14 +59,17 @@
             .nv-video-center-btn,
             .nv-video-play-overlay {
                 position: absolute;
-                inset: 0;
+                top: 0;
+                right: 0;
+                bottom: 0;
+                left: 0;
                 width: 100%;
                 height: 100%;
                 margin: 0;
                 padding: 0;
-                display: flex;
-                align-items: center;
-                justify-content: center;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
                 background: transparent;
                 border: none;
                 cursor: pointer;
@@ -73,7 +77,7 @@
                 visibility: visible;
                 pointer-events: auto;
                 transition: opacity 0.2s ease, visibility 0.2s ease;
-                z-index: 2;
+                z-index: 4;
             }
             .nv-video-wrap.is-playing:not(.show-hud) .nv-video-center-btn,
             .nv-video-wrap.is-playing:not(.show-hud) .nv-video-play-overlay {
@@ -82,29 +86,33 @@
                 pointer-events: none;
             }
             .nv-video-play-badge {
-                width: 54px;
-                height: 54px;
+                position: relative;
+                flex: 0 0 auto;
+                width: 56px;
+                height: 56px;
+                min-width: 56px;
+                min-height: 56px;
                 border-radius: 50%;
-                background: rgba(0, 0, 0, 0.72);
-                display: flex;
-                align-items: center;
-                justify-content: center;
+                background: rgba(0, 0, 0, 0.78);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
                 pointer-events: none;
                 transition: background 0.15s ease, transform 0.15s ease;
             }
             .nv-video-play-overlay:hover .nv-video-play-badge,
             .nv-video-center-btn:hover .nv-video-play-badge {
-                background: rgba(0, 0, 0, 0.88);
+                background: rgba(0, 0, 0, 0.92);
                 transform: scale(1.06);
             }
             .nv-video-play-badge svg {
+                display: block;
                 width: 24px;
                 height: 24px;
                 fill: #ffffff;
                 margin-left: 3px;
             }
-
-            /* Idle / paused bottom-left duration badge */
             .nv-video-duration-badge {
                 position: absolute;
                 left: 10px;
@@ -117,15 +125,13 @@
                 font-weight: 600;
                 line-height: 1.2;
                 pointer-events: none;
-                z-index: 3;
+                z-index: 5;
                 transition: opacity 0.2s ease, visibility 0.2s ease;
             }
             .nv-video-wrap.is-playing .nv-video-duration-badge {
                 opacity: 0;
                 visibility: hidden;
             }
-
-            /* Playing HUD with progress bar */
             .nv-video-hud {
                 position: absolute;
                 left: 0;
@@ -140,7 +146,7 @@
                 visibility: hidden;
                 pointer-events: none;
                 transition: opacity 0.2s ease, visibility 0.2s ease;
-                z-index: 3;
+                z-index: 5;
             }
             .nv-video-wrap.is-playing.show-hud .nv-video-hud {
                 opacity: 1;
@@ -187,6 +193,22 @@
             video.insertAdjacentElement('afterend', cover);
         }
         return cover;
+    }
+
+    function ensurePlayOverlay(wrap) {
+        if (!wrap) return null;
+        let overlay = wrap.querySelector('.nv-video-play-overlay, .nv-video-center-btn');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.className = 'nv-video-play-overlay';
+            overlay.innerHTML = `
+                <div class="nv-video-play-badge">
+                    <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                </div>
+            `;
+            wrap.appendChild(overlay);
+        }
+        return overlay;
     }
 
     function ensureDurationBadge(wrap, hud) {
@@ -291,6 +313,7 @@
         wrap.dataset.nvBound = '1';
         injectStyles();
         ensureBlackCover(wrap, video);
+        ensurePlayOverlay(wrap);
         const hud = wrap.querySelector('.nv-video-hud');
         const durationBadge = ensureDurationBadge(wrap, hud);
 
