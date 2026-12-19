@@ -76,8 +76,7 @@
                 z-index: 2;
             }
             .nv-video-wrap.is-playing:not(.show-hud) .nv-video-center-btn,
-            .nv-video-wrap.is-playing:not(.show-hud) .nv-video-play-overlay,
-            .nv-video-wrap.is-playing:not(.show-hud) .nv-video-hud {
+            .nv-video-wrap.is-playing:not(.show-hud) .nv-video-play-overlay {
                 opacity: 0;
                 visibility: hidden;
                 pointer-events: none;
@@ -104,6 +103,29 @@
                 fill: #ffffff;
                 margin-left: 3px;
             }
+
+            /* Idle / paused bottom-left duration badge */
+            .nv-video-duration-badge {
+                position: absolute;
+                left: 10px;
+                bottom: 10px;
+                padding: 3px 7px;
+                border-radius: 6px;
+                background: rgba(0, 0, 0, 0.72);
+                color: #ffffff;
+                font-size: 11px;
+                font-weight: 600;
+                line-height: 1.2;
+                pointer-events: none;
+                z-index: 3;
+                transition: opacity 0.2s ease, visibility 0.2s ease;
+            }
+            .nv-video-wrap.is-playing .nv-video-duration-badge {
+                opacity: 0;
+                visibility: hidden;
+            }
+
+            /* Playing HUD with progress bar */
             .nv-video-hud {
                 position: absolute;
                 left: 0;
@@ -114,11 +136,16 @@
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
+                opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
+                transition: opacity 0.2s ease, visibility 0.2s ease;
+                z-index: 3;
+            }
+            .nv-video-wrap.is-playing.show-hud .nv-video-hud {
                 opacity: 1;
                 visibility: visible;
                 pointer-events: auto;
-                transition: opacity 0.2s ease, visibility 0.2s ease;
-                z-index: 3;
             }
             .nv-video-timer-row {
                 display: flex;
@@ -160,6 +187,22 @@
             video.insertAdjacentElement('afterend', cover);
         }
         return cover;
+    }
+
+    function ensureDurationBadge(wrap, hud) {
+        if (!wrap) return null;
+        let badge = wrap.querySelector('.nv-video-duration-badge');
+        if (!badge) {
+            badge = document.createElement('div');
+            badge.className = 'nv-video-duration-badge';
+            badge.textContent = '0:00';
+            if (hud) {
+                hud.insertAdjacentElement('beforebegin', badge);
+            } else {
+                wrap.appendChild(badge);
+            }
+        }
+        return badge;
     }
 
     function formatTime(sec) {
@@ -248,6 +291,8 @@
         wrap.dataset.nvBound = '1';
         injectStyles();
         ensureBlackCover(wrap, video);
+        const hud = wrap.querySelector('.nv-video-hud');
+        const durationBadge = ensureDurationBadge(wrap, hud);
 
         let hideTimer = null;
         let isScrubbing = false;
@@ -279,8 +324,12 @@
         const syncProgress = () => {
             const cur = video.currentTime || 0;
             const dur = isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+            const durText = formatTime(dur);
+            if (durationBadge) {
+                durationBadge.textContent = durText;
+            }
             if (timerEl) {
-                timerEl.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+                timerEl.textContent = `${formatTime(cur)} / ${durText}`;
             }
             if (fillEl) {
                 const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
@@ -305,7 +354,6 @@
                 video.dataset.userPlayed = '1';
                 unmuteVideo(video);
 
-                // Always start from the beginning after a random-frame poster seek or replay
                 if (video.ended || video.dataset.nvPosterSeeked === '1') {
                     video.dataset.nvPosterSeeked = '';
                     try { video.currentTime = 0; } catch (_) {}
@@ -422,6 +470,10 @@
             </div>
         `;
 
+        const durationBadge = document.createElement('div');
+        durationBadge.className = 'nv-video-duration-badge';
+        durationBadge.textContent = '0:00';
+
         const hud = document.createElement('div');
         hud.className = 'nv-video-hud';
         hud.innerHTML = `
@@ -438,6 +490,7 @@
         wrap.appendChild(video);
         wrap.appendChild(blackCover);
         wrap.appendChild(overlay);
+        wrap.appendChild(durationBadge);
         wrap.appendChild(hud);
         bindPlayerToWrap(wrap, video);
         return wrap;
