@@ -834,36 +834,7 @@
         }
 
         function extractDirectVideoUrl(raw) {
-            if (typeof raw !== "string") return "";
-            const trimmed = raw.trim();
-            if (!trimmed || /\s/.test(trimmed)) return "";
-            if (isVideoUrl(trimmed)) return trimmed;
             return "";
-        }
-
-        function buildClipsUrl(postId, videoUrl = "") {
-            const cleanId = String(postId || "").trim();
-            const cleanUrl = String(videoUrl || "").trim();
-            if (cleanId && cleanUrl) {
-                return `clips.html?post=${encodeURIComponent(cleanId)}&video=${encodeURIComponent(cleanUrl)}`;
-            }
-            if (cleanId) {
-                return `clips.html?post=${encodeURIComponent(cleanId)}`;
-            }
-            if (cleanUrl) {
-                return `clips.html?video=${encodeURIComponent(cleanUrl)}`;
-            }
-            return "clips.html";
-        }
-
-        function openClipInReels(postId, videoUrl) {
-            const cleanId = String(postId || "").trim();
-            const cleanUrl = String(videoUrl || "").trim();
-            try {
-                if (cleanId) sessionStorage.setItem("nvaritia_target_clip_id", cleanId);
-                if (cleanUrl) sessionStorage.setItem("nvaritia_target_clip_url", cleanUrl);
-            } catch (e) {}
-            window.location.href = buildClipsUrl(cleanId, cleanUrl);
         }
 
         function formatMessagePreview(raw) {
@@ -874,17 +845,9 @@
             }
             const shared = parseSharedPost(raw);
             if (shared) {
-                if (shared.mediaUrl && isVideoUrl(shared.mediaUrl)) {
-                    return shared.author && shared.author !== "Shared Post"
-                        ? `Sent ${shared.author}'s video`
-                        : "Sent a video clip";
-                }
                 if (shared.author && shared.content) return `Shared ${shared.author}'s post: ${shared.content}`;
                 if (shared.author && shared.author !== "Shared Post") return `Shared ${shared.author}'s post`;
                 return shared.content ? `Shared post: ${shared.content}` : "Shared a post";
-            }
-            if (extractDirectVideoUrl(raw)) {
-                return "Sent a video clip";
             }
             return raw || "";
         }
@@ -893,43 +856,7 @@
             return /\.(mp4|webm|mov|m4v|ogg|3gp)(\?|#|$)/i.test(String(u || "")) || String(u || "").startsWith("data:video/");
         }
 
-        function renderSharedVideoCard(videoUrl, uploaderName, postId, captionText, isSent) {
-            const safeUrl = escapeHtml(videoUrl);
-            const safeUploader = escapeHtml(uploaderName || "Creator");
-            const safePostId = escapeHtml(String(postId || ""));
-            const thumbSrc = videoUrl.includes("#") ? videoUrl : `${videoUrl}#t=0.1`;
-
-            let html = `
-                <div class="shared-video-card ${isSent ? 'sent' : 'received'}" data-clip-post-id="${safePostId}" data-clip-video-url="${safeUrl}">
-                    <video
-                        class="shared-video-thumb"
-                        src="${escapeHtml(thumbSrc)}"
-                        preload="metadata"
-                        muted
-                        playsinline
-                    ></video>
-                    <div class="shared-video-scrim"></div>
-                    <div class="shared-video-uploader">${safeUploader}</div>
-                </div>
-            `;
-
-            if (captionText) {
-                html += `<div class="shared-video-caption ${isSent ? 'sent' : 'received'}">${escapeHtml(captionText)}</div>`;
-            }
-            return html;
-        }
-
         function renderSharedPostCard(shared, isSent) {
-            if (shared.mediaUrl && isVideoUrl(shared.mediaUrl)) {
-                return renderSharedVideoCard(
-                    shared.mediaUrl,
-                    shared.author || "Creator",
-                    shared.postId || "",
-                    shared.content || "",
-                    isSent
-                );
-            }
-
             const postHref = shared.postId
                 ? `feed.html?post=${encodeURIComponent(shared.postId)}`
                 : `feed.html`;
@@ -937,7 +864,12 @@
             let mediaHtml = "";
             if (shared.mediaUrl) {
                 const safeUrl = escapeHtml(shared.mediaUrl);
-                mediaHtml = `<img class="shared-post-media" src="${safeUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`;
+                if (isVideoUrl(shared.mediaUrl)) {
+                    const thumbSrc = shared.mediaUrl.includes("#") ? shared.mediaUrl : `${shared.mediaUrl}#t=0.1`;
+                    mediaHtml = `<video class="shared-post-media" src="${escapeHtml(thumbSrc)}" preload="metadata" muted playsinline></video>`;
+                } else {
+                    mediaHtml = `<img class="shared-post-media" src="${safeUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`;
+                }
             }
 
             const bodyText = shared.content || (!shared.mediaUrl ? "Open shared post" : "");
@@ -1097,10 +1029,10 @@
             container.querySelectorAll(".shared-video-card").forEach(card => {
                 card.addEventListener("click", (e) => {
                     e.stopPropagation();
-                    openClipInReels(
-                        card.getAttribute("data-clip-post-id") || "",
-                        card.getAttribute("data-clip-video-url") || ""
-                    );
+                    const postId = (card.getAttribute("data-clip-post-id") || "").trim();
+                    window.location.href = postId
+                        ? `feed.html?post=${encodeURIComponent(postId)}`
+                        : "feed.html";
                 });
             });
 
@@ -1350,7 +1282,7 @@
             attachAvatarFallbacks(tray);
         }
 
-                async function hydrateStoryRings(rootEl = document) {
+        async function hydrateStoryRings(rootEl = document) {
             const wrappers = Array.from(rootEl.querySelectorAll('.story-ring-wrapper[data-story-user]'));
             const uniqueUsers = [...new Set(wrappers.map(w => w.getAttribute('data-story-user')).filter(Boolean))];
             const watchedSet = getWatchedStoryIds();
@@ -1935,7 +1867,6 @@
                         const previewText = formatMessagePreview(rawContent);
                         const sharedProfile = parseSharedProfile(rawContent);
                         const shared = !sharedProfile ? parseSharedPost(rawContent) : null;
-                        const directVideoUrl = (!shared && !sharedProfile) ? extractDirectVideoUrl(rawContent) : "";
                         const replyMeta = normalizeReplyMeta(m);
 
                         let quoteHtml = "";
@@ -1956,8 +1887,6 @@
                             bodyHtml = renderSharedProfileCard(sharedProfile, isSent);
                         } else if (shared) {
                             bodyHtml = renderSharedPostCard(shared, isSent);
-                        } else if (directVideoUrl) {
-                            bodyHtml = renderSharedVideoCard(directVideoUrl, senderLabel, "", "", isSent);
                         } else {
                             bodyHtml = `<div class="chat-bubble ${isSent ? 'sent' : 'received'}">${quoteHtml}<span class="chat-bubble-body">${escapeHtml(rawContent)}</span></div>`;
                         }
