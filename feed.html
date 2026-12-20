@@ -758,6 +758,19 @@
             return [...map.values()];
         }
 
+        function isSimilarText(a, b) {
+            const s1 = String(a || '').toLowerCase().trim();
+            const s2 = String(b || '').toLowerCase().trim();
+            if (!s1 || !s2) return false;
+            if (s1 === s2 || s1.includes(s2) || s2.includes(s1)) return true;
+            const tokens = s2.split(/\s+/).filter(Boolean);
+            return tokens.some(t => t.length >= 2 && s1.includes(t));
+        }
+
+        function getPostAuthorKey(p) {
+            return String(p.username || p.author_username || '').trim().toLowerCase();
+        }
+
         function getPostEngagement(p) {
             const likes = Number(p.likes_count || p.likes || 0);
             const comments = Number(p.comments_count || p.comments || 0);
@@ -767,17 +780,18 @@
             return (likes * 3) + (comments * 4) + (shares * 5) + (views * 0.2) + verifiedBonus;
         }
 
-        function scorePost(p, rawQuery) {
+        function scorePost(p, rawQuery, matchedUserKeys = new Set()) {
             const q = String(rawQuery || '').trim().toLowerCase();
             const engagement = getPostEngagement(p);
             if (!q) return engagement;
 
             const tokens = q.split(/\s+/).filter(Boolean);
             const text = String(p.content || p.text || p.caption || p.title || '').toLowerCase();
-            const user = String(p.username || p.author_username || '').toLowerCase();
+            const user = getPostAuthorKey(p);
             const display = String(p.display_name || p.author_display_name || '').toLowerCase();
 
             let accuracy = 0;
+            if (matchedUserKeys.has(user)) accuracy += 95;
             if (text.includes(q)) accuracy += 60;
             if (user === q || display === q) accuracy += 120;
             else if (user.startsWith(q) || display.startsWith(q)) accuracy += 80;
@@ -905,15 +919,37 @@
 
             if (reqId !== searchRequestSeq) return;
 
-            const rankedPosts = dedupePosts(apiPosts).sort((a, b) => scorePost(b, trimmed) - scorePost(a, trimmed));
-            let finalPosts = rankedPosts;
+            // 1. Find exact & similar matching users (from API + cached feed users)
+            const localSimilarUsers = trimmed
+                ? extractUsersFromPosts(fallbackPool).filter(u =>
+                    isSimilarText(u.username, trimmed) || isSimilarText(u.display_name, trimmed)
+                  )
+                : [];
+
+            const matchedUsers = dedupeUsers([...apiUsers, ...localSimilarUsers])
+                .sort((a, b) => scoreUser(b, trimmed) - scoreUser(a, trimmed));
+
+            const matchedUserKeys = new Set(
+                matchedUsers.map(u => String(u.username || '').trim().toLowerCase()).filter(Boolean)
+            );
+
+            // 2. Pull in posts authored by any matched user
+            const postsFromMatchedUsers = matchedUserKeys.size
+                ? fallbackPool.filter(p => matchedUserKeys.has(getPostAuthorKey(p)))
+                : [];
+
+            // 3. Combine API posts + matched users' posts, ranked by accuracy + author match + engagement
+            const combinedPosts = dedupePosts([...apiPosts, ...postsFromMatchedUsers])
+                .sort((a, b) => scorePost(b, trimmed, matchedUserKeys) - scorePost(a, trimmed, matchedUserKeys));
+
+            let finalPosts = combinedPosts;
             if (!finalPosts.length && fallbackPool.length) {
                 usedFallbackPosts = Boolean(trimmed);
-                finalPosts = dedupePosts(fallbackPool).sort((a, b) => scorePost(b, trimmed) - scorePost(a, trimmed));
+                finalPosts = dedupePosts(fallbackPool)
+                    .sort((a, b) => scorePost(b, trimmed, matchedUserKeys) - scorePost(a, trimmed, matchedUserKeys));
             }
 
-            const rankedUsers = dedupeUsers(apiUsers).sort((a, b) => scoreUser(b, trimmed) - scoreUser(a, trimmed));
-            let finalUsers = rankedUsers;
+            let finalUsers = matchedUsers;
             if (!finalUsers.length) {
                 usedFallbackUsers = Boolean(trimmed);
                 finalUsers = dedupeUsers([
