@@ -44,13 +44,17 @@
         .search-drawer.open { right: 0; }
         .search-drawer-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #e5e5e5; }
         .search-back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; padding: 4px; color: inherit; }
-        .search-drawer-input { flex-grow: 1; border: none; font-size: 14px; outline: none; background: transparent; }
+        .search-drawer-input { flex-grow: 1; border: none; font-size: 14px; outline: none; background: transparent; color: inherit; }
 
         .search-filters { display: flex; border-bottom: 1px solid #e5e5e5; background: #fafafa; }
         .filter-tab { flex: 1; text-align: center; padding: 10px; font-weight: 600; font-size: 12px; color: #666; cursor: pointer; border-bottom: 2px solid transparent; user-select: none; }
         .filter-tab.active { color: #000; border-bottom-color: #000; background: #fff; }
 
         .search-results-body { flex-grow: 1; overflow-y: auto; padding: 16px; }
+        .search-section-header { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #666; padding: 6px 0 8px; margin-top: 8px; }
+        .search-section-header:first-child { margin-top: 0; }
+        .search-fallback-note { font-size: 11px; color: #666; background: #f4f4f5; border: 1px solid #e5e5e5; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; }
+        html.dark .search-fallback-note { background: #1e1e1e; border-color: #333; color: #aaa; }
 
         /* Activity & Notifications Slide-in Page Styles */
         .activity-drawer { position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background: #ffffff; z-index: 2100; display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform 0.3s ease, visibility 0s 0.3s; }
@@ -167,11 +171,12 @@
             <input type="text" id="drawer-search-input" class="search-drawer-input" placeholder="Search Nvaritia..." oninput="handleSearch(this.value)">
         </div>
         <div class="search-filters">
-            <div class="filter-tab active" id="filter-posts-tab" onclick="setSearchFilter('posts')">Posts</div>
+            <div class="filter-tab active" id="filter-all-tab" onclick="setSearchFilter('all')">All</div>
+            <div class="filter-tab" id="filter-posts-tab" onclick="setSearchFilter('posts')">Posts</div>
             <div class="filter-tab" id="filter-users-tab" onclick="setSearchFilter('users')">Users</div>
         </div>
         <div class="search-results-body" id="search-results-container">
-            <p style="color: #666; text-align: center; padding-top: 20px;">Type something to search...</p>
+            <div class="loading-spinner">Loading top results...</div>
         </div>
     </div>
 
@@ -202,11 +207,13 @@
     <script src="video-player.js?v=3"></script>
     <script>
         const currentUser = requireAuth(true);
-        let currentSearchFilter = 'posts';
+        let currentSearchFilter = 'all';
         let lastSearchQuery = '';
+        let searchRequestSeq = 0;
         let isActivityDrawerOpen = false;
         let cachedNotifications = [];
         let cachedFriendRequests = [];
+        let cachedFeedPosts = [];
 
         const FEED_PAGE_SIZE = 15;
         let feedSeed = '';
@@ -487,6 +494,7 @@
         function openSearchDrawer() {
             document.getElementById('search-drawer').classList.add('open');
             document.getElementById('drawer-search-input').focus();
+            handleSearch(lastSearchQuery || '');
         }
 
         function closeSearchDrawer() {
@@ -495,11 +503,10 @@
 
         function setSearchFilter(filter) {
             currentSearchFilter = filter;
+            document.getElementById('filter-all-tab').className = `filter-tab ${filter === 'all' ? 'active' : ''}`;
             document.getElementById('filter-posts-tab').className = `filter-tab ${filter === 'posts' ? 'active' : ''}`;
             document.getElementById('filter-users-tab').className = `filter-tab ${filter === 'users' ? 'active' : ''}`;
-            if (lastSearchQuery.trim()) {
-                handleSearch(lastSearchQuery);
-            }
+            handleSearch(lastSearchQuery || '');
         }
 
         const activeViewTimers = new Map();
@@ -614,6 +621,7 @@
                 if (data.seed) feedSeed = String(data.seed);
                 const posts = Array.isArray(data.posts) ? data.posts : [];
 
+                cachedFeedPosts = posts.slice();
                 posts.forEach(p => loadedFeedPostIds.add(p.id));
                 feedOffset = posts.length;
                 hasMorePosts = posts.length > 0;
@@ -629,7 +637,9 @@
                 try { localStorage.removeItem('rprofiles_cached_feed'); } catch (e3) {}
                 const cached = localStorage.getItem('rprofiles_cached_feed');
                 if (cached) {
-                    await renderPosts(JSON.parse(cached), container, { clear: true, highlightPostId, observer: postObserver });
+                    const parsed = JSON.parse(cached);
+                    cachedFeedPosts = Array.isArray(parsed) ? parsed : [];
+                    await renderPosts(cachedFeedPosts, container, { clear: true, highlightPostId, observer: postObserver });
                     attachAvatarFallbacks(container);
                     if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
                 } else {
@@ -672,7 +682,12 @@
                     return;
                 }
 
-                newPosts.forEach(p => loadedFeedPostIds.add(p.id));
+                newPosts.forEach(p => {
+                    loadedFeedPostIds.add(p.id);
+                    if (!cachedFeedPosts.some(cp => cp.id === p.id)) {
+                        cachedFeedPosts.push(p);
+                    }
+                });
                 feedOffset += incoming.length;
                 hasMorePosts = data.hasMore !== false || incoming.length > 0;
 
@@ -707,62 +722,272 @@
         }
         window.addEventListener('scroll', checkBottomScrollFallback, { passive: true });
 
+        /* --- Search Accuracy + Engagement Ranking & Fallbacks --- */
+        function getFallbackPostsPool() {
+            if (cachedFeedPosts && cachedFeedPosts.length) return cachedFeedPosts.slice();
+            try {
+                const cached = JSON.parse(localStorage.getItem('rprofiles_cached_feed') || '[]');
+                if (Array.isArray(cached) && cached.length) return cached;
+            } catch (e) {}
+            return [];
+        }
+
+        function extractUsersFromPosts(posts) {
+            const map = new Map();
+            for (const p of posts || []) {
+                const key = String(p.username || p.author_username || p.email || '').trim().toLowerCase();
+                if (!key) continue;
+                const existing = map.get(key) || {
+                    username: p.username || p.author_username || '',
+                    display_name: p.display_name || p.author_display_name || p.username || '',
+                    pfp_url: p.pfp_url || p.author_pfp || '',
+                    email: p.email || p.author_email || '',
+                    verified: Boolean(p.verified || p.author_verified),
+                    has_story: Boolean(p.has_story),
+                    story_created_at: p.story_created_at || '',
+                    followers_count: Number(p.followers_count || 0),
+                    _engagement: 0
+                };
+                existing._engagement +=
+                    (Number(p.likes_count || p.likes || 0) * 3) +
+                    (Number(p.comments_count || p.comments || 0) * 4) +
+                    (Number(p.shares_count || p.shares || 0) * 5) +
+                    (Number(p.views_count || p.views || 0) * 0.2);
+                map.set(key, existing);
+            }
+            return [...map.values()];
+        }
+
+        function getPostEngagement(p) {
+            const likes = Number(p.likes_count || p.likes || 0);
+            const comments = Number(p.comments_count || p.comments || 0);
+            const shares = Number(p.shares_count || p.shares || 0);
+            const views = Number(p.views_count || p.views || 0);
+            const verifiedBonus = (p.verified || p.author_verified) ? 10 : 0;
+            return (likes * 3) + (comments * 4) + (shares * 5) + (views * 0.2) + verifiedBonus;
+        }
+
+        function scorePost(p, rawQuery) {
+            const q = String(rawQuery || '').trim().toLowerCase();
+            const engagement = getPostEngagement(p);
+            if (!q) return engagement;
+
+            const tokens = q.split(/\s+/).filter(Boolean);
+            const text = String(p.content || p.text || p.caption || p.title || '').toLowerCase();
+            const user = String(p.username || p.author_username || '').toLowerCase();
+            const display = String(p.display_name || p.author_display_name || '').toLowerCase();
+
+            let accuracy = 0;
+            if (text.includes(q)) accuracy += 60;
+            if (user === q || display === q) accuracy += 120;
+            else if (user.startsWith(q) || display.startsWith(q)) accuracy += 80;
+            else if (user.includes(q) || display.includes(q)) accuracy += 40;
+
+            for (const t of tokens) {
+                if (text.includes(t)) accuracy += 18;
+                if (user.includes(t) || display.includes(t)) accuracy += 25;
+            }
+            return (accuracy * 1.5) + Math.min(engagement, 150);
+        }
+
+        function scoreUser(u, rawQuery) {
+            const q = String(rawQuery || '').trim().toLowerCase();
+            const followers = Number(u.followers_count || u.followers || 0);
+            const verifiedBonus = u.verified ? 20 : 0;
+            const engagement = Number(u._engagement || 0) + (followers * 0.5) + verifiedBonus;
+            if (!q) return engagement;
+
+            const tokens = q.split(/\s+/).filter(Boolean);
+            const un = String(u.username || '').toLowerCase();
+            const dn = String(u.display_name || u.displayName || '').toLowerCase();
+
+            let accuracy = 0;
+            if (un === q || dn === q) accuracy += 150;
+            else if (un.startsWith(q) || dn.startsWith(q)) accuracy += 100;
+            else if (un.includes(q) || dn.includes(q)) accuracy += 55;
+
+            for (const t of tokens) {
+                if (un.includes(t)) accuracy += 25;
+                if (dn.includes(t)) accuracy += 20;
+            }
+            return (accuracy * 1.8) + Math.min(engagement, 150);
+        }
+
+        function dedupePosts(list) {
+            const seen = new Set();
+            const out = [];
+            for (const p of list || []) {
+                if (!p) continue;
+                const key = p.id !== undefined && p.id !== null ? String(p.id) : `${p.username}:${p.content || p.text || ''}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                out.push(p);
+            }
+            return out;
+        }
+
+        function dedupeUsers(list) {
+            const seen = new Set();
+            const out = [];
+            for (const u of list || []) {
+                if (!u) continue;
+                const key = String(u.username || u.email || '').trim().toLowerCase();
+                if (!key || seen.has(key)) continue;
+                seen.add(key);
+                out.push(u);
+            }
+            return out;
+        }
+
+        function renderUserResultElement(u) {
+            const profileUrl = `profile.html?user=${encodeURIComponent(u.username || '')}`;
+            const userDisplayName = resolveUserLabel(u, u.username);
+            const safePfp = resolvePfp(u.pfp_url);
+            const avatarClickAttr = u.has_story
+                ? `onclick="event.stopPropagation(); window.viewUserStory('${escapeHtml(u.email || '')}', '${escapeHtml(u.story_created_at || '')}', { username: '${escapeHtml(u.username || '')}', display_name: '${escapeHtml(userDisplayName)}', pfp_url: '${escapeHtml(safePfp)}' })"`
+                : `onclick="goToProfile('${profileUrl}', event)"`;
+
+            const uEl = document.createElement('div');
+            uEl.className = 'user-result-box';
+            uEl.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div class="feed-avatar-container ${u.has_story ? 'has-story' : ''}" ${avatarClickAttr} title="${u.has_story ? 'View Story' : 'View Profile'}">
+                        <img class="post-avatar" src="${escapeHtml(safePfp)}" alt="">
+                    </div>
+                    <div>
+                        <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(userDisplayName)}</a>${renderVerifiedBadge(u.verified)}
+                        <div style="color:#666;font-size:11px;">@${escapeHtml(u.username || '')}</div>
+                    </div>
+                </div>
+            `;
+            return uEl;
+        }
+
         async function handleSearch(query) {
             lastSearchQuery = query;
+            const reqId = ++searchRequestSeq;
+            const trimmed = String(query || '').trim();
             const container = document.getElementById('search-results-container');
-            if (!query.trim()) {
-                container.innerHTML = '<p style="color: #666; text-align: center; padding-top: 20px;">Type something to search...</p>';
+            container.innerHTML = '<div class="loading-spinner">Searching...</div>';
+
+            let apiUsers = [];
+            let apiPosts = [];
+            let usedFallbackPosts = false;
+            let usedFallbackUsers = false;
+
+            if (trimmed) {
+                try {
+                    const viewerEmail = currentUser && currentUser.email ? encodeURIComponent(currentUser.email) : '';
+                    const res = await fetch(`${WORKER_ORIGIN}/api/search?q=${encodeURIComponent(trimmed)}&email=${viewerEmail}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        apiUsers = Array.isArray(data.users) ? data.users : [];
+                        apiPosts = Array.isArray(data.posts) ? data.posts : [];
+                    }
+                } catch (e) {}
+            }
+
+            if (reqId !== searchRequestSeq) return;
+
+            let fallbackPool = getFallbackPostsPool();
+            if (!fallbackPool.length && navigator.onLine) {
+                try {
+                    const res = await fetch(buildFeedUrl(0, '', []));
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (Array.isArray(data.posts) && data.posts.length) {
+                            fallbackPool = data.posts;
+                            cachedFeedPosts = data.posts.slice();
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (reqId !== searchRequestSeq) return;
+
+            const rankedPosts = dedupePosts(apiPosts).sort((a, b) => scorePost(b, trimmed) - scorePost(a, trimmed));
+            let finalPosts = rankedPosts;
+            if (!finalPosts.length && fallbackPool.length) {
+                usedFallbackPosts = Boolean(trimmed);
+                finalPosts = dedupePosts(fallbackPool).sort((a, b) => scorePost(b, trimmed) - scorePost(a, trimmed));
+            }
+
+            const rankedUsers = dedupeUsers(apiUsers).sort((a, b) => scoreUser(b, trimmed) - scoreUser(a, trimmed));
+            let finalUsers = rankedUsers;
+            if (!finalUsers.length) {
+                usedFallbackUsers = Boolean(trimmed);
+                finalUsers = dedupeUsers([
+                    ...extractUsersFromPosts(finalPosts),
+                    ...extractUsersFromPosts(fallbackPool)
+                ]).sort((a, b) => scoreUser(b, trimmed) - scoreUser(a, trimmed));
+            }
+
+            container.innerHTML = '';
+
+            if (currentSearchFilter === 'all') {
+                if (trimmed && usedFallbackPosts && usedFallbackUsers) {
+                    const note = document.createElement('div');
+                    note.className = 'search-fallback-note';
+                    note.textContent = `No exact matches for "${trimmed}" — showing top relevant and popular results.`;
+                    container.appendChild(note);
+                } else if (!trimmed) {
+                    const note = document.createElement('div');
+                    note.className = 'search-fallback-note';
+                    note.textContent = 'Top people and trending posts based on engagement.';
+                    container.appendChild(note);
+                }
+
+                if (finalUsers.length) {
+                    const usersHeader = document.createElement('div');
+                    usersHeader.className = 'search-section-header';
+                    usersHeader.textContent = usedFallbackUsers ? 'Suggested People' : 'People';
+                    container.appendChild(usersHeader);
+                    for (const u of finalUsers.slice(0, 5)) {
+                        container.appendChild(renderUserResultElement(u));
+                    }
+                }
+
+                if (finalPosts.length) {
+                    const postsHeader = document.createElement('div');
+                    postsHeader.className = 'search-section-header';
+                    postsHeader.textContent = usedFallbackPosts ? 'Popular Posts' : 'Posts';
+                    container.appendChild(postsHeader);
+                    const postsWrapper = document.createElement('div');
+                    container.appendChild(postsWrapper);
+                    await renderPosts(finalPosts.slice(0, 15), postsWrapper, { clear: true, observer: null });
+                    if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(postsWrapper);
+                }
+
+                attachAvatarFallbacks(container);
                 return;
             }
-            container.innerHTML = '<div class="loading-spinner">Searching...</div>';
-            try {
-                const viewerEmail = currentUser && currentUser.email ? encodeURIComponent(currentUser.email) : '';
-                const res = await fetch(`${WORKER_ORIGIN}/api/search?q=${encodeURIComponent(query)}&email=${viewerEmail}`);
-                const data = await res.json();
 
-                container.innerHTML = '';
-
-                if (currentSearchFilter === 'users') {
-                    if (!data.users || !data.users.length) {
-                        container.innerHTML = '<p style="color: #666; padding: 12px; text-align: center;">No users found.</p>';
-                        return;
-                    }
-                    for (const u of data.users) {
-                        const profileUrl = `profile.html?user=${encodeURIComponent(u.username || '')}`;
-                        const userDisplayName = resolveUserLabel(u, u.username);
-                        const safePfp = resolvePfp(u.pfp_url);
-                        const avatarClickAttr = u.has_story
-                            ? `onclick="event.stopPropagation(); window.viewUserStory('${escapeHtml(u.email || '')}', '${escapeHtml(u.story_created_at || '')}', { username: '${escapeHtml(u.username || '')}', display_name: '${escapeHtml(userDisplayName)}', pfp_url: '${escapeHtml(safePfp)}' })"`
-                            : `onclick="goToProfile('${profileUrl}', event)"`;
-
-                        const uEl = document.createElement('div');
-                        uEl.className = 'user-result-box';
-                        uEl.innerHTML = `
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <div class="feed-avatar-container ${u.has_story ? 'has-story' : ''}" ${avatarClickAttr} title="${u.has_story ? 'View Story' : 'View Profile'}">
-                                    <img class="post-avatar" src="${escapeHtml(safePfp)}" alt="">
-                                </div>
-                                <div>
-                                    <a href="${profileUrl}" class="post-meta" onclick="goToProfile('${profileUrl}', event)">${escapeHtml(userDisplayName)}</a>${renderVerifiedBadge(u.verified)}
-                                    <div style="color:#666;font-size:11px;">@${escapeHtml(u.username || '')}</div>
-                                </div>
-                            </div>
-                        `;
-                        container.appendChild(uEl);
-                    }
-                    attachAvatarFallbacks(container);
-                } else {
-                    if (!data.posts || !data.posts.length) {
-                        container.innerHTML = '<p style="color: #666; padding: 12px; text-align: center;">No posts found.</p>';
-                        return;
-                    }
-                    await renderPosts(data.posts, container, { clear: true, observer: null });
-                    attachAvatarFallbacks(container);
-                    if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
+            if (currentSearchFilter === 'users') {
+                if (trimmed && usedFallbackUsers) {
+                    const note = document.createElement('div');
+                    note.className = 'search-fallback-note';
+                    note.textContent = `No exact user matches for "${trimmed}" — showing suggested people.`;
+                    container.appendChild(note);
                 }
-            } catch (e) {
-                container.innerHTML = '<p style="color: #666; padding: 12px; text-align: center;">Search unavailable offline.</p>';
+                for (const u of finalUsers) {
+                    container.appendChild(renderUserResultElement(u));
+                }
+                attachAvatarFallbacks(container);
+                return;
             }
+
+            // currentSearchFilter === 'posts'
+            if (trimmed && usedFallbackPosts) {
+                const note = document.createElement('div');
+                note.className = 'search-fallback-note';
+                note.textContent = `No exact post matches for "${trimmed}" — showing top popular posts.`;
+                container.appendChild(note);
+            }
+            const postsWrapper = document.createElement('div');
+            container.appendChild(postsWrapper);
+            await renderPosts(finalPosts, postsWrapper, { clear: true, observer: null });
+            attachAvatarFallbacks(postsWrapper);
+            if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(postsWrapper);
         }
 
         loadFeed();
