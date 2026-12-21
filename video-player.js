@@ -1,5 +1,6 @@
 (function (global) {
     const HUD_HIDE_DELAY = 2200;
+    const reportedViews = new Set();
 
     function injectStyles() {
         if (document.getElementById('nv-video-player-styles')) return;
@@ -117,16 +118,23 @@
                 position: absolute;
                 left: 10px;
                 bottom: 10px;
-                padding: 3px 7px;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 3px 8px;
                 border-radius: 6px;
                 background: rgba(0, 0, 0, 0.72);
                 color: #ffffff;
                 font-size: 11px;
                 font-weight: 600;
                 line-height: 1.2;
+                font-variant-numeric: tabular-nums;
                 pointer-events: none;
                 z-index: 5;
                 transition: opacity 0.2s ease, visibility 0.2s ease;
+            }
+            .nv-video-duration-sep {
+                opacity: 0.6;
             }
             .nv-video-wrap.is-playing .nv-video-duration-badge {
                 opacity: 0;
@@ -160,6 +168,7 @@
                 color: #ffffff;
                 font-size: 11px;
                 font-weight: 600;
+                font-variant-numeric: tabular-nums;
             }
             .nv-video-progress-hit {
                 width: 100%;
@@ -182,6 +191,23 @@
             }
         `;
         document.head.appendChild(style);
+    }
+
+    function formatViews(count) {
+        const n = Math.max(0, Number(count) || 0);
+        if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+        if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}K`;
+        return String(n);
+    }
+
+    function resolveViewsCount(wrap, video) {
+        const postBox = wrap && wrap.closest ? wrap.closest('.post-box') : null;
+        const raw =
+            wrap?.dataset?.views ??
+            video?.dataset?.views ??
+            postBox?.dataset?.views ??
+            0;
+        return Math.max(0, Number(raw) || 0);
     }
 
     function ensureBlackCover(wrap, video) {
@@ -211,18 +237,29 @@
         return overlay;
     }
 
-    function ensureDurationBadge(wrap, hud) {
+    function ensureDurationBadge(wrap, hud, initialViews = 0) {
         if (!wrap) return null;
         let badge = wrap.querySelector('.nv-video-duration-badge');
         if (!badge) {
             badge = document.createElement('div');
             badge.className = 'nv-video-duration-badge';
-            badge.textContent = '0:00';
+            badge.innerHTML = `
+                <span class="nv-video-dur-text">0:00</span>
+                <span class="nv-video-duration-sep">•</span>
+                <span class="nv-video-views-text">${formatViews(initialViews)} views</span>
+            `;
             if (hud) {
                 hud.insertAdjacentElement('beforebegin', badge);
             } else {
                 wrap.appendChild(badge);
             }
+        } else if (!badge.querySelector('.nv-video-dur-text')) {
+            const currentText = (badge.textContent || '0:00').trim();
+            badge.innerHTML = `
+                <span class="nv-video-dur-text">${currentText}</span>
+                <span class="nv-video-duration-sep">•</span>
+                <span class="nv-video-views-text">${formatViews(initialViews)} views</span>
+            `;
         }
         return badge;
     }
@@ -314,8 +351,14 @@
         injectStyles();
         ensureBlackCover(wrap, video);
         ensurePlayOverlay(wrap);
+
+        const initialViews = resolveViewsCount(wrap, video);
+        wrap.dataset.views = String(initialViews);
+
         const hud = wrap.querySelector('.nv-video-hud');
-        const durationBadge = ensureDurationBadge(wrap, hud);
+        const durationBadge = ensureDurationBadge(wrap, hud, initialViews);
+        const durTextEl = durationBadge ? durationBadge.querySelector('.nv-video-dur-text') : null;
+        const viewsTextEl = durationBadge ? durationBadge.querySelector('.nv-video-views-text') : null;
 
         let hideTimer = null;
         let isScrubbing = false;
@@ -344,13 +387,22 @@
             scheduleHide();
         };
 
+        const syncViewsLabel = () => {
+            const count = resolveViewsCount(wrap, video);
+            wrap.dataset.views = String(count);
+            if (viewsTextEl) {
+                viewsTextEl.textContent = `${formatViews(count)} views`;
+            }
+        };
+
         const syncProgress = () => {
             const cur = video.currentTime || 0;
             const dur = isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
             const durText = formatTime(dur);
-            if (durationBadge) {
-                durationBadge.textContent = durText;
+            if (durTextEl) {
+                durTextEl.textContent = durText;
             }
+            syncViewsLabel();
             if (timerEl) {
                 timerEl.textContent = `${formatTime(cur)} / ${durText}`;
             }
@@ -400,11 +452,35 @@
                 unmuteVideo(video);
             }
             pulseHud();
+
+            const postBox = wrap.closest ? wrap.closest('.post-box') : null;
+            const postId = wrap.dataset.postId || postBox?.dataset?.postId || '';
+            if (postId && !reportedViews.has(postId)) {
+                reportedViews.add(postId);
+                const nextViews = resolveViewsCount(wrap, video) + 1;
+                wrap.dataset.views = String(nextViews);
+                syncViewsLabel();
+
+                if (typeof global.WORKER_ORIGIN === 'string' && typeof global.authHeaders === 'function') {
+                    const viewer = typeof global.getSessionUser === 'function' ? global.getSessionUser() : null;
+                    fetch(`${global.WORKER_ORIGIN}/api/posts/view`, {
+                        method: 'POST',
+                        headers: global.authHeaders({ 'Content-Type': 'application/json' }),
+                        body: JSON.stringify({
+                            postId,
+                            email: viewer?.email || '',
+                            watchMs: 0,
+                            completed: false
+                        })
+                    }).catch(() => {});
+                }
+            }
         });
 
         video.addEventListener('pause', () => {
             clearHideTimer();
             wrap.classList.remove('is-playing', 'show-hud');
+            syncViewsLabel();
         });
 
         video.addEventListener('ended', () => {
@@ -466,11 +542,14 @@
         syncProgress();
     }
 
-    function createVideoPlayer(src) {
+    function createVideoPlayer(src, options = {}) {
         injectStyles();
 
+        const viewsCount = Math.max(0, Number(options.views ?? options.views_count ?? options.view_count ?? 0) || 0);
         const wrap = document.createElement('div');
         wrap.className = 'nv-video-wrap';
+        wrap.dataset.views = String(viewsCount);
+        if (options.postId) wrap.dataset.postId = String(options.postId);
 
         const video = document.createElement('video');
         video.className = 'post-media nv-video-el';
@@ -495,7 +574,11 @@
 
         const durationBadge = document.createElement('div');
         durationBadge.className = 'nv-video-duration-badge';
-        durationBadge.textContent = '0:00';
+        durationBadge.innerHTML = `
+            <span class="nv-video-dur-text">0:00</span>
+            <span class="nv-video-duration-sep">•</span>
+            <span class="nv-video-views-text">${formatViews(viewsCount)} views</span>
+        `;
 
         const hud = document.createElement('div');
         hud.className = 'nv-video-hud';
@@ -537,7 +620,10 @@
             const src = img.getAttribute('src') || '';
             if (!isVideoMediaUrl(src)) return;
             img.dataset.videoHydrated = '1';
-            img.replaceWith(createVideoPlayer(src));
+            const postBox = img.closest ? img.closest('.post-box') : null;
+            const views = img.dataset.views || postBox?.dataset?.views || 0;
+            const postId = img.dataset.postId || postBox?.dataset?.postId || '';
+            img.replaceWith(createVideoPlayer(src, { views, postId }));
         });
 
         bindCustomVideoPlayers(container);
