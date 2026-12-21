@@ -190,9 +190,21 @@ html.dark .nv-video-wrap { border-color: #262626; }
 }
 .nv-video-timer-row {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
     padding: 0 10px 6px 10px;
     pointer-events: none;
+}
+.nv-video-views {
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    letter-spacing: 0.02em;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 }
 .nv-video-timer {
     color: #fff;
@@ -1099,15 +1111,26 @@ function formatVideoTime(sec) {
     return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function renderPostMediaHtml(mediaUrl) {
+function formatCompactViews(count) {
+    const n = Math.max(0, Number(count) || 0);
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+    if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}K`;
+    return String(n);
+}
+
+const _nvReportedVideoViews = new Set();
+
+function renderPostMediaHtml(mediaUrl, postId = "", viewsCount = 0) {
     if (!mediaUrl) return "";
     if (isVideoMediaUrl(mediaUrl)) {
+        const safeViews = Math.max(0, Number(viewsCount) || 0);
         return `
-            <div class="nv-video-wrap" onclick="event.stopPropagation()">
+            <div class="nv-video-wrap" data-post-id="${escapeHtml(postId)}" data-views="${safeViews}" onclick="event.stopPropagation()">
                 <video class="nv-video-el" src="${escapeHtml(mediaUrl)}" playsinline preload="metadata"></video>
                 <button type="button" class="nv-video-center-btn" aria-label="Play video">${NV_PLAY_SVG}</button>
                 <div class="nv-video-hud">
                     <div class="nv-video-timer-row">
+                        <span class="nv-video-views" data-views-count="${safeViews}">${formatCompactViews(safeViews)} views</span>
                         <span class="nv-video-timer">0:00 / 0:00</span>
                     </div>
                     <div class="nv-video-progress-hit" role="slider" aria-label="Seek video">
@@ -1171,6 +1194,30 @@ function bindCustomVideoPlayers(rootEl = document) {
             btn.innerHTML = NV_PAUSE_SVG;
             btn.setAttribute("aria-label", "Pause video");
             flashHud();
+
+            const postId = wrap.dataset.postId || "";
+            if (postId && !_nvReportedVideoViews.has(postId)) {
+                _nvReportedVideoViews.add(postId);
+                const viewsEl = wrap.querySelector(".nv-video-views");
+                const currentViews = (Number(viewsEl?.dataset.viewsCount) || Number(wrap.dataset.views) || 0) + 1;
+                wrap.dataset.views = String(currentViews);
+                if (viewsEl) {
+                    viewsEl.dataset.viewsCount = String(currentViews);
+                    viewsEl.textContent = `${formatCompactViews(currentViews)} views`;
+                }
+
+                const viewer = getSessionUser();
+                fetch(`${WORKER_ORIGIN}/api/posts/view`, {
+                    method: "POST",
+                    headers: authHeaders({ "Content-Type": "application/json" }),
+                    body: JSON.stringify({
+                        postId,
+                        email: viewer?.email || "",
+                        watchMs: 0,
+                        completed: false
+                    })
+                }).catch(() => {});
+            }
         });
 
         video.addEventListener("pause", () => {
@@ -1380,7 +1427,8 @@ async function renderPosts(posts, container, options = {}) {
             </div>
         `;
 
-        const mediaHtml = renderPostMediaHtml(post.media_url);
+        const postViews = post.views_count ?? post.view_count ?? post.viewsCount ?? 0;
+        const mediaHtml = renderPostMediaHtml(post.media_url, post.id, postViews);
 
         postEl.innerHTML = `
             ${authorRowHtml}
@@ -1916,7 +1964,7 @@ function renderFriendMentionDropdown() {
     const friends = Array.isArray(_friendsCache) ? _friendsCache : [];
     const q = _mentionActiveQuery.toLowerCase();
     _mentionMatches = friends.filter(f => {
-        const uname = (f && f.username ? String(f.username) : "").toLowerCase();
+        const uname = (f && f.username ? String(f) : "").toLowerCase();
         const dname = getDisplayName(f).toLowerCase();
         return uname.startsWith(q) || uname.includes(q) || dname.includes(q);
     });
