@@ -3497,3 +3497,150 @@ if (document.readyState === "loading") {
 } else {
     startTopMessageNotifier();
 }
+// ===== BAN DETECTION & APPEAL MODAL =====
+const NV_APPEAL_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/create`; // Match your Worker route
+const NV_APPEAL_STATUS_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/status`; // Optional if you have one
+let _nvAppealModalOpen = false;
+let _nvBanInfo = null;
+
+function isBanErrorResponse(status, data) {
+    const msg = String((data && (data.error || data.message || data.reason)) || '').toLowerCase();
+    const code = String((data && data.code) || '').toLowerCase();
+    if (code === 'banned' || code === 'account_banned' || code === 'suspended') return true;
+    if (data && data.banned === true) return true;
+    return (status === 403 || status === 423) && /\b(ban|banned|suspended|suspension)\b/.test(msg);
+}
+
+function ensureBanAppealModal() {
+    let overlay = document.getElementById('nv-ban-appeal-overlay');
+    if (overlay) return overlay;
+
+    overlay = document.createElement('div');
+    overlay.id = 'nv-ban-appeal-overlay';
+    overlay.className = 'ugc-overlay';
+    overlay.style.zIndex = '10050';
+    overlay.innerHTML = `
+        <div class="ugc-dialog-box">
+            <div class="ugc-dialog-head">
+                <span>Account Suspended</span>
+                <span style="cursor:pointer;" id="nv-ban-close-btn">✕</span>
+            </div>
+            <div class="ugc-dialog-body">
+                <p id="nv-ban-reason" style="color:#ef4444; font-weight:600; line-height:1.4;"></p>
+                <p style="color:#666; font-size:12px; line-height:1.4;">
+                    Your account is restricted from posting, reacting, or messaging. You can submit an appeal below.
+                </p>
+                <textarea id="nv-appeal-text" rows="4" maxlength="1000" placeholder="Explain why this ban should be reviewed..." style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font-size:13px; font-family:inherit; resize:vertical;"></textarea>
+                <div id="nv-appeal-status" style="font-size:12px; color:#666; min-height:16px;"></div>
+                <div style="display:flex; gap:8px; margin-top:6px; justify-content:flex-end;">
+                    <button type="button" id="nv-appeal-logout-btn" class="ugc-btn ugc-btn-cancel">Log Out</button>
+                    <button type="button" id="nv-appeal-submit-btn" class="ugc-btn" style="background:#000; color:#fff; border:1px solid #000;">Submit Appeal</button>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const closeModal = () => {
+        overlay.style.display = 'none';
+        _nvAppealModalOpen = false;
+    };
+
+    document.getElementById('nv-ban-close-btn').addEventListener('click', closeModal);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+    document.getElementById('nv-appeal-logout-btn').addEventListener('click', () => logout());
+
+    document.getElementById('nv-appeal-submit-btn').addEventListener('click', async () => {
+        const textarea = document.getElementById('nv-appeal-text');
+        const statusEl = document.getElementById('nv-appeal-status');
+        const btn = document.getElementById('nv-appeal-submit-btn');
+        const reasonText = (textarea && textarea.value.trim()) || '';
+
+        if (reasonText.length < 10) {
+            statusEl.style.color = '#ef4444';
+            statusEl.innerText = 'Please write at least 10 characters for your appeal.';
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = 'Submitting...';
+        statusEl.style.color = '#666';
+        statusEl.innerText = '';
+
+        try {
+            const user = getSessionUser();
+            const res = await fetch(NV_APPEAL_ENDPOINT, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({
+                    reason: reasonText,
+                    email: user && user.email ? user.email : '',
+                    banId: _nvBanInfo && _nvBanInfo.banId ? _nvBanInfo.banId : null
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Could not submit appeal');
+
+            statusEl.style.color = '#16a34a';
+            statusEl.innerText = data.message || 'Appeal submitted. We will review it soon.';
+            showToast('Appeal submitted');
+            btn.innerText = 'Submitted ✓';
+        } catch (err) {
+            btn.disabled = false;
+            btn.innerText = 'Submit Appeal';
+            statusEl.style.color = '#ef4444';
+            statusEl.innerText = err.message || 'Failed to submit appeal.';
+        }
+    });
+
+    return overlay;
+}
+
+function openBanAppealModal(info = {}) {
+    _nvBanInfo = info;
+    const overlay = ensureBanAppealModal();
+    const reasonEl = document.getElementById('nv-ban-reason');
+    const statusEl = document.getElementById('nv-appeal-status');
+    const btn = document.getElementById('nv-appeal-submit-btn');
+
+    reasonEl.innerText = info.message || 'Your account is currently banned.';
+    statusEl.style.color = '#666';
+    statusEl.innerText = info.existingAppeal
+        ? `Existing appeal status: ${info.existingAppeal}`
+        : '';
+    btn.disabled = false;
+    btn.innerText = 'Submit Appeal';
+
+    overlay.style.display = 'flex';
+    _nvAppealModalOpen = true;
+}
+
+window.openBanAppealModal = openBanAppealModal;
+
+// Intercept banned API responses globally so any action opens the appeal modal
+(function installBanFetchInterceptor() {
+    if (window.__nvBanFetchInstalled) return;
+    window.__nvBanFetchInstalled = true;
+
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async function (input, init) {
+        const res = await origFetch(input, init);
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+
+        if (url.startsWith(WORKER_ORIGIN) && !url.includes('/api/appeals/') && (res.status === 403 || res.status === 423)) {
+            try {
+                const clone = res.clone();
+                const data = await clone.json();
+                if (isBanErrorResponse(res.status, data) && !_nvAppealModalOpen) {
+                    openBanAppealModal({
+                        message: data.error || data.message || 'Your account is banned.',
+                        banId: data.banId || null,
+                        existingAppeal: data.appealStatus || null
+                    });
+                }
+            } catch (e) {}
+        }
+        return res;
+    };
+})();
+
