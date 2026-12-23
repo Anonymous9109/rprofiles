@@ -311,8 +311,46 @@
             transform: scale(1);
         }
 
-        .section-title { font-size: 14px; font-weight: 700; padding: 10px 0; border-bottom: 1px solid #e5e5e5; margin-bottom: 8px; }
+        /* Profile Content Tabs: Posts / Videos */
+        .profile-tabs {
+            display: flex;
+            border-bottom: 1px solid #e5e5e5;
+            margin-bottom: 8px;
+        }
+        .profile-tab-btn {
+            flex: 1;
+            background: none;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 11px 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #666;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: color 0.15s ease, border-color 0.15s ease;
+        }
+        .profile-tab-btn.active {
+            color: #111;
+            border-bottom-color: #111;
+        }
+        .profile-tab-count {
+            font-size: 11px;
+            font-weight: 700;
+            color: #71717a;
+        }
+        .profile-tab-panel {
+            display: none;
+        }
+        .profile-tab-panel.active {
+            display: block;
+        }
+
         .post-box { border-top: 1px solid #e5e5e5; padding: 12px 0; }
+        .post-box:first-child { border-top: none; }
         .post-header-line { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
         .post-avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e5e5e5; object-fit: cover; background: #262626; }
         .post-meta { font-weight: 600; color: #111; text-decoration: none; }
@@ -549,6 +587,10 @@
         html.dark .profile-display-name { color: #fff; }
         html.dark .profile-username-sub { color: #9ca3af; }
         html.dark .profile-stats-row { color: #ccc; }
+        html.dark .profile-tabs { border-bottom-color: #2a2a2a; }
+        html.dark .profile-tab-btn { color: #9ca3af; }
+        html.dark .profile-tab-btn.active { color: #fff; border-bottom-color: #fff; }
+        html.dark .post-box { border-top-color: #2a2a2a; }
         html.dark .header-icon-btn, html.dark .drawer-back-btn { color: #fff; }
         html.dark .header-icon-btn:hover, html.dark .drawer-back-btn:hover { background: #262626; }
         html.dark .follow-list-row { border-bottom-color: #262626; }
@@ -614,8 +656,24 @@
 
         <div id="friendship-bar" class="friendship-bar"></div>
 
-        <div class="section-title">Posts</div>
-        <div id="profile-posts"><p style="color:#666;padding:12px;">Loading posts...</p></div>
+        <div class="profile-tabs" role="tablist" aria-label="Profile content">
+            <button type="button" id="tab-posts-btn" class="profile-tab-btn active" role="tab" aria-selected="true" aria-controls="panel-posts" onclick="switchProfileTab('posts')">
+                <span>Posts</span>
+                <span id="posts-count-badge" class="profile-tab-count"></span>
+            </button>
+            <button type="button" id="tab-videos-btn" class="profile-tab-btn" role="tab" aria-selected="false" aria-controls="panel-videos" onclick="switchProfileTab('videos')">
+                <span>Videos</span>
+                <span id="videos-count-badge" class="profile-tab-count"></span>
+            </button>
+        </div>
+
+        <div id="panel-posts" class="profile-tab-panel active" role="tabpanel" aria-labelledby="tab-posts-btn">
+            <div id="profile-posts"><p style="color:#666;padding:12px;">Loading posts...</p></div>
+        </div>
+
+        <div id="panel-videos" class="profile-tab-panel" role="tabpanel" aria-labelledby="tab-videos-btn">
+            <div id="profile-videos"><p style="color:#666;padding:12px;">Loading videos...</p></div>
+        </div>
     </div>
 
     <!-- Followers / Following Slide-In Drawer from Right -->
@@ -765,6 +823,181 @@
         let profileData = null;
         let activeFriendsSince = null;
         let viewerFollowingSet = new Set();
+        let activeProfileTab = 'posts';
+        let videosTabLoaded = false;
+        let cachedAuthorForPosts = null;
+
+        // ===== STOP PLAYING VIDEOS WHEN SCROLLED PAST =====
+        const _observedVideos = new WeakSet();
+        let _videoObserver = null;
+
+        function pauseVideoElement(video) {
+            if (!video || video.tagName !== 'VIDEO') return;
+            try {
+                if (!video.paused) video.pause();
+            } catch (e) {}
+        }
+
+        function pauseAllVideos(exceptVideo = null) {
+            document.querySelectorAll('video').forEach(v => {
+                if (v !== exceptVideo) pauseVideoElement(v);
+            });
+        }
+
+        function isVideoMostlyVisible(video) {
+            if (!video || !video.isConnected) return false;
+            const style = window.getComputedStyle(video);
+            if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
+                return false;
+            }
+            const panel = video.closest('.profile-tab-panel');
+            if (panel && !panel.classList.contains('active')) return false;
+
+            const rect = video.getBoundingClientRect();
+            const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+            const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+            if (rect.width <= 0 || rect.height <= 0) return false;
+
+            const visibleH = Math.min(rect.bottom, vh) - Math.max(rect.top, 0);
+            const visibleW = Math.min(rect.right, vw) - Math.max(rect.left, 0);
+            return visibleH > rect.height * 0.25 && visibleW > 0;
+        }
+
+        function ensureVideoObserver() {
+            if (_videoObserver || typeof IntersectionObserver === 'undefined') return;
+            _videoObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    const video = entry.target;
+                    if (!entry.isIntersecting || entry.intersectionRatio < 0.25) {
+                        pauseVideoElement(video);
+                    }
+                });
+            }, {
+                threshold: [0, 0.25, 0.5]
+            });
+        }
+
+        function registerVideoAutoPause(root = document) {
+            ensureVideoObserver();
+            root.querySelectorAll('video').forEach(video => {
+                if (_observedVideos.has(video)) return;
+                _observedVideos.add(video);
+                if (_videoObserver) _videoObserver.observe(video);
+
+                video.addEventListener('play', () => {
+                    pauseAllVideos(video);
+                });
+            });
+        }
+
+        function syncVideosVisibilityOnScroll() {
+            document.querySelectorAll('video').forEach(video => {
+                if (!video.paused && !isVideoMostlyVisible(video)) {
+                    pauseVideoElement(video);
+                }
+            });
+        }
+
+        window.addEventListener('scroll', syncVideosVisibilityOnScroll, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) pauseAllVideos();
+        });
+
+        // Watch for videos injected dynamically by renderPosts / video-player.js
+        const _videoDomWatcher = new MutationObserver((mutations) => {
+            for (const m of mutations) {
+                for (const node of m.addedNodes) {
+                    if (node && node.nodeType === 1) {
+                        if (node.tagName === 'VIDEO') registerVideoAutoPause(node.parentElement || document);
+                        else if (node.querySelectorAll) registerVideoAutoPause(node);
+                    }
+                }
+            }
+        });
+        _videoDomWatcher.observe(document.body, { childList: true, subtree: true });
+
+        // ===== VIDEOS-ONLY FILTERING & TABS =====
+        function isVideoPost(post) {
+            if (!post || typeof post !== 'object') return false;
+            const kind = String(post.media_type || post.mediaType || post.type || post.post_type || '').toLowerCase();
+            if (kind === 'video' || kind.startsWith('video/')) return true;
+
+            const mime = String(post.mime_type || post.mimeType || post.content_type || '').toLowerCase();
+            if (mime.startsWith('video/')) return true;
+
+            const candidates = [
+                post.video_url,
+                post.videoUrl,
+                post.media_url,
+                post.mediaUrl,
+                post.url
+            ];
+            if (Array.isArray(post.media)) {
+                post.media.forEach(item => {
+                    if (typeof item === 'string') candidates.push(item);
+                    else if (item && typeof item === 'object') {
+                        if (String(item.type || item.mime || '').toLowerCase().startsWith('video/')) candidates.push('__is_video__');
+                        candidates.push(item.url || item.src || '');
+                    }
+                });
+            }
+
+            return candidates.some(val => {
+                if (!val) return false;
+                if (val === '__is_video__') return true;
+                return /\.(mp4|webm|mov|m4v|ogv|ogg|avi|mkv)(?:$|[?#])/i.test(String(val).trim());
+            });
+        }
+
+        async function renderVideosSection(posts, authorForPosts) {
+            const videosContainer = document.getElementById('profile-videos');
+            const videosBadge = document.getElementById('videos-count-badge');
+            const postsBadge = document.getElementById('posts-count-badge');
+
+            const allPosts = Array.isArray(posts) ? posts : [];
+            const videoPosts = allPosts.filter(isVideoPost);
+
+            if (postsBadge) postsBadge.textContent = allPosts.length ? `(${allPosts.length})` : '';
+            if (videosBadge) videosBadge.textContent = videoPosts.length ? `(${videoPosts.length})` : '';
+
+            if (!videosContainer) return;
+            if (!videoPosts.length) {
+                videosContainer.innerHTML = '<p style="color:#666;padding:16px 12px;">No videos posted yet.</p>';
+                videosTabLoaded = true;
+                return;
+            }
+
+            await renderPosts(videoPosts, videosContainer, {
+                clear: true,
+                fallbackAuthor: authorForPosts
+            });
+            registerVideoAutoPause(videosContainer);
+            videosTabLoaded = true;
+        }
+
+        async function switchProfileTab(tab) {
+            pauseAllVideos();
+            activeProfileTab = tab === 'videos' ? 'videos' : 'posts';
+
+            const postsBtn = document.getElementById('tab-posts-btn');
+            const videosBtn = document.getElementById('tab-videos-btn');
+            const postsPanel = document.getElementById('panel-posts');
+            const videosPanel = document.getElementById('panel-videos');
+
+            const isVideos = activeProfileTab === 'videos';
+            postsBtn?.classList.toggle('active', !isVideos);
+            videosBtn?.classList.toggle('active', isVideos);
+            postsBtn?.setAttribute('aria-selected', String(!isVideos));
+            videosBtn?.setAttribute('aria-selected', String(isVideos));
+
+            postsPanel?.classList.toggle('active', !isVideos);
+            videosPanel?.classList.toggle('active', isVideos);
+
+            if (isVideos && !videosTabLoaded && profileData) {
+                await renderVideosSection(profileData.posts || [], cachedAuthorForPosts);
+            }
+            syncVideosVisibilityOnScroll();
+        }
 
         // ===== SHARE PROFILE TO FRIENDS =====
         const PROFILE_SHARE_PREFIX = "__NVARITIA_PROFILE__:";
@@ -897,6 +1130,7 @@
             const u = profileData && profileData.user;
             if (!u) return;
 
+            pauseAllVideos();
             const modal = ensureShareProfileModal();
             const summaryEl = document.getElementById('share-profile-summary');
             const searchEl = document.getElementById('share-profile-search');
@@ -954,7 +1188,6 @@
             bio: ''
         };
 
-        // Helper to detect GIF URLs or files and extract any optional #framing hash
         function parseBannerUrlWithFraming(rawUrl) {
             const str = String(rawUrl || '').trim();
             if (!str) return { cleanUrl: '', framing: null };
@@ -1144,7 +1377,6 @@
         async function exportEditedBannerFile(originalFile) {
             if (!_bannerState.hasNewFile || !originalFile) return null;
 
-            // Keep animated GIFs intact so they continue moving!
             if (_bannerState.isAnimatedGif || originalFile.type === 'image/gif') {
                 return originalFile;
             }
@@ -1156,7 +1388,7 @@
 
             const { w: viewW, h: viewH } = getBannerBoxDimensions();
             const outW = 1600;
-            const outH = Math.round(outW * (156 / 680)); // Matches exact 680x156 banner proportions
+            const outH = Math.round(outW * (156 / 680));
             const canvas = document.createElement('canvas');
             canvas.width = outW;
             canvas.height = outH;
@@ -1189,6 +1421,7 @@
 
         function openBannerPreview(src) {
             if (!src) return;
+            pauseAllVideos();
             const { cleanUrl } = parseBannerUrlWithFraming(src);
             const overlay = document.getElementById('banner-preview-overlay');
             const img = document.getElementById('banner-preview-img');
@@ -1433,6 +1666,7 @@
 
         function openEditModal() {
             if (!profileData || !profileData.user) return;
+            pauseAllVideos();
             const u = profileData.user;
             const nameVal = getDisplayName(u, u.username);
             const usernameVal = u.username || '';
@@ -1517,7 +1751,6 @@
                         if (processedBanner) {
                             fd.append('banner', processedBanner);
                         }
-                        // Preserve zoom & pan framing for animated GIFs without breaking animation
                         if (_bannerState.isAnimatedGif || rawBannerFile.type === 'image/gif') {
                             const { w: viewW, h: viewH } = getBannerBoxDimensions();
                             const scale = _bannerState.baseScale * _bannerState.zoom;
@@ -1807,6 +2040,7 @@
             const targetUser = profileData && profileData.user;
             if (!targetUser || !sessionUser || !sessionUser.email) return;
 
+            pauseAllVideos();
             const drawer = document.getElementById('friendship-drawer');
             const body = document.getElementById('friendship-drawer-body');
             if (!drawer || !body) return;
@@ -1999,6 +2233,7 @@
         }
 
         async function openFollowDrawer(title, emailList) {
+            pauseAllVideos();
             const drawer = document.getElementById('follow-drawer');
             const body = document.getElementById('follow-drawer-body');
             document.getElementById('follow-drawer-title').innerText = title;
@@ -2080,6 +2315,7 @@
         }
 
         function openPfpPreview(src) {
+            pauseAllVideos();
             const overlay = document.getElementById('pfp-preview-overlay');
             const previewImg = document.getElementById('pfp-preview-img');
             if (!overlay || !previewImg) return;
@@ -2196,6 +2432,7 @@
                 if (!res.ok) throw new Error(data.error || 'User not found');
 
                 profileData = data;
+                videosTabLoaded = false;
                 const u = data.user;
                 const isOwn = !!(sessionUser && sessionUser.email && u.email && sessionUser.email.toLowerCase() === u.email.toLowerCase());
                 const displayName = getDisplayName(u, u.username);
@@ -2261,6 +2498,7 @@
                         e.stopPropagation();
                         if (wasLongPress()) return;
                         if (hasActiveStory && typeof viewUserStory === 'function') {
+                            pauseAllVideos();
                             viewUserStory(u.email, storyCreatedAt, {
                                 email: u.email,
                                 username: u.username,
@@ -2294,7 +2532,7 @@
                 }
 
                 const postsContainer = document.getElementById('profile-posts');
-                const authorForPosts = {
+                cachedAuthorForPosts = {
                     email: u.email,
                     username: u.username,
                     display_name: displayName,
@@ -2303,10 +2541,23 @@
                     has_story: hasActiveStory,
                     story_created_at: storyCreatedAt
                 };
-                await renderPosts(data.posts || [], postsContainer, {
+
+                const allPosts = data.posts || [];
+                const videoPosts = allPosts.filter(isVideoPost);
+                const postsBadge = document.getElementById('posts-count-badge');
+                const videosBadge = document.getElementById('videos-count-badge');
+                if (postsBadge) postsBadge.textContent = allPosts.length ? `(${allPosts.length})` : '';
+                if (videosBadge) videosBadge.textContent = videoPosts.length ? `(${videoPosts.length})` : '';
+
+                await renderPosts(allPosts, postsContainer, {
                     clear: true,
-                    fallbackAuthor: authorForPosts
+                    fallbackAuthor: cachedAuthorForPosts
                 });
+                registerVideoAutoPause(postsContainer);
+
+                if (activeProfileTab === 'videos') {
+                    await renderVideosSection(allPosts, cachedAuthorForPosts);
+                }
             } catch (err) {
                 document.getElementById('profile-display-name').innerText = 'Error';
                 document.getElementById('profile-bio').innerText = err.message;
