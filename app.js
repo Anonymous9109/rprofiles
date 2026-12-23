@@ -315,6 +315,7 @@ html.dark .nv-video-wrap { border-color: #262626; }
 .comment-sticker-save-toggle { font-size: 11px; color: #666; cursor: pointer; font-weight: 600; user-select: none; }
 .comment-sticker-save-toggle.saved { color: #111; font-weight: 700; }
 .comment-sticker-save-toggle:hover { text-decoration: underline; }
+.comment-sticker-save-toggle.saved:hover { text-decoration: underline; }
 .comment-actions { display: flex; gap: 16px; margin-top: 8px; font-size: 13px; align-items: center; justify-content: flex-start; font-weight: 600; flex-wrap: wrap; width: 100%; }
 .comment-reaction-btn { background: none; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: #555; font-size: 13px; font-weight: 600; user-select: none; }
 .comment-reaction-btn.active-like { color: #000; font-weight: bold; }
@@ -1345,6 +1346,12 @@ async function deletePost(postId) {
 
 async function renderPosts(posts, container, options = {}) {
     if (!container) return;
+    const sessionUser = getSessionUser();
+    if (isUserObjectBanned(sessionUser)) {
+        showBannedFeedPlaceholder(sessionUser.ban_reason || 'Your account is banned.');
+        return;
+    }
+
     const {
         clear = true,
         highlightPostId = null,
@@ -1964,7 +1971,7 @@ function renderFriendMentionDropdown() {
     const friends = Array.isArray(_friendsCache) ? _friendsCache : [];
     const q = _mentionActiveQuery.toLowerCase();
     _mentionMatches = friends.filter(f => {
-        const uname = (f && f.username ? String(f) : "").toLowerCase();
+        const uname = (f && f.username ? String(f.username) : "").toLowerCase();
         const dname = getDisplayName(f).toLowerCase();
         return uname.startsWith(q) || uname.includes(q) || dname.includes(q);
     });
@@ -3497,6 +3504,7 @@ if (document.readyState === "loading") {
 } else {
     startTopMessageNotifier();
 }
+
 // ===== BAN DETECTION & APPEAL MODAL =====
 const NV_APPEAL_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/create`; // Match your Worker route
 const NV_APPEAL_STATUS_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/status`; // Optional if you have one
@@ -3613,6 +3621,7 @@ function openBanAppealModal(info = {}) {
 
     overlay.style.display = 'flex';
     _nvAppealModalOpen = true;
+    showBannedFeedPlaceholder(info.message || 'Your account is currently banned.');
 }
 
 window.openBanAppealModal = openBanAppealModal;
@@ -3644,3 +3653,33 @@ window.openBanAppealModal = openBanAppealModal;
     };
 })();
 
+// ===== BAN GATE FOR FEED & PROTECTED PAGES =====
+function isUserObjectBanned(u) {
+    if (!u || u.guest) return false;
+    return (
+        u.is_banned === true ||
+        Number(u.is_banned) === 1 ||
+        u.banned === true ||
+        Number(u.banned) === 1 ||
+        String(u.status || '').toLowerCase() === 'banned' ||
+        String(u.account_status || '').toLowerCase() === 'banned'
+    );
+}
+
+function showBannedFeedPlaceholder(message) {
+    const el =
+        document.getElementById('feed-container') ||
+        document.getElementById('posts-list') ||
+        document.getElementById('feed-list');
+    if (!el) return;
+    const safeMsg = escapeHtml(message || 'Your account is banned and cannot view the feed.');
+    el.innerHTML = `
+        <div style="padding:24px;text-align:center;border:1px solid #ef4444;border-radius:8px;margin:12px 0;">
+            <p style="color:#ef4444;font-weight:700;margin-bottom:6px;">Account Suspended</p>
+            <p style="font-size:13px;color:#666;margin-bottom:12px;">${safeMsg}</p>
+            <button type="button" class="ugc-btn btn-app" onclick="openBanAppealModal({ message: '${safeMsg}' })">Appeal Ban</button>
+        </div>
+    `;
+}
+
+window.showBannedFeedPlaceholder = showBannedFeedPlaceholder;
