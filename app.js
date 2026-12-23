@@ -3581,6 +3581,7 @@ function ensureBanAppealModal() {
                 method: 'POST',
                 headers: authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
+                    message: reasonText,
                     reason: reasonText,
                     email: user && user.email ? user.email : '',
                     banId: _nvBanInfo && _nvBanInfo.banId ? _nvBanInfo.banId : null
@@ -3677,7 +3678,7 @@ function showBannedFeedPlaceholder(message) {
         <div style="padding:24px;text-align:center;border:1px solid #ef4444;border-radius:8px;margin:12px 0;">
             <p style="color:#ef4444;font-weight:700;margin-bottom:6px;">Account Suspended</p>
             <p style="font-size:13px;color:#666;margin-bottom:12px;">${safeMsg}</p>
-            <button type="button" class="ugc-btn btn-app" onclick="openBanAppealModal({ message: '${safeMsg}' })">Appeal Ban</button>
+            <button type="button" class="ugc-btn btn-app" id="nv-open-appeal-btn">Appeal Ban</button>
         </div>
     `;
 }
