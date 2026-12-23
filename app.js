@@ -3681,6 +3681,11 @@ function showBannedFeedPlaceholder(message) {
             <button type="button" class="ugc-btn btn-app" id="nv-open-appeal-btn">Appeal Ban</button>
         </div>
     `;
+    const btn = document.getElementById('nv-open-appeal-btn');
+    if (btn) {
+        btn.onclick = () => openBanAppealModal({ message: message || 'Your account is currently banned.' });
+    }
 }
 
 window.showBannedFeedPlaceholder = showBannedFeedPlaceholder;
+er = showBannedFeedPlaceholder;
