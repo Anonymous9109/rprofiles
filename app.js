@@ -3508,6 +3508,82 @@ if (document.readyState === "loading") {
 // ===== BAN DETECTION & APPEAL MODAL =====
 const NV_APPEAL_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/create`; // Match your Worker route
 const NV_APPEAL_STATUS_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/status`; // Optional if you have one
+// ---- BCH Paytaca Quota-Limit Donation Modal ($5 Goal) ----
+let _nvDonationModalOpen = false;
+const NV_BCH_DONATION_FALLBACK = {
+    provider: "paytaca",
+    currency: "BCH",
+    address: "bitcoincash:REPLACE_WITH_YOUR_PAYTACA_DONATION_ADDRESS",
+    goalUsd: 5.0,
+    raisedUsd: 0,
+    remainingUsd: 5.0,
+    progressPct: 0
+};
+
+function ensureDonationModal() {
+    let overlay = document.getElementById('nv-donation-overlay');
+    if (overlay) return overlay;
+
+    overlay = document.createElement('div');
+    overlay.id = 'nv-donation-overlay';
+    overlay.className = 'ugc-overlay';
+    overlay.style.zIndex = '10060';
+    overlay.innerHTML = `
+        <div class="ugc-dialog-box">
+            <div class="ugc-dialog-head">
+                <span>Quota Limit — $5 BCH Goal</span>
+                <span style="cursor:pointer;" id="nv-donation-close-btn">✕</span>
+            </div>
+            <div class="ugc-dialog-body">
+                <p style="color:#666; line-height:1.45;">
+                    Cloudflare hit a limit. Chip in via <strong>Paytaca</strong> toward the <strong>$5.00</strong> campaign cap (personal BCH balances are never shown).
+                </p>
+                <div style="background:#e5e7eb; border-radius:999px; height:14px; overflow:hidden; margin:4px 0;">
+                    <div id="nv-donation-bar" style="height:100%; width:0%; background:#10b981; transition:width .25s ease;"></div>
+                </div>
+                <div id="nv-donation-meta" style="display:flex; justify-content:space-between; font-size:12px; font-weight:600;"></div>
+                <code id="nv-donation-addr" style="display:block; padding:8px 10px; border-radius:6px; border:1px solid #d4d4d8; font-size:12px; word-break:break-all; user-select:all;"></code>
+                <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; justify-content:flex-end;">
+                    <button type="button" id="nv-donation-copy-btn" class="ugc-btn ugc-btn-cancel">Copy Address</button>
+                    <a id="nv-donation-paytaca-btn" class="ugc-btn" style="background:#10b981; color:#06281e; text-decoration:none;" href="#">Open in Paytaca</a>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const closeModal = () => {
+        overlay.style.display = 'none';
+        _nvDonationModalOpen = false;
+    };
+    document.getElementById('nv-donation-close-btn').addEventListener('click', closeModal);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+    document.getElementById('nv-donation-copy-btn').addEventListener('click', () => {
+        const addr = document.getElementById('nv-donation-addr')?.textContent || '';
+        copyPostLinkFallback(addr);
+    });
+    return overlay;
+}
+
+function openDonationModal(donation = {}) {
+    const d = { ...NV_BCH_DONATION_FALLBACK, ...(donation || {}) };
+    const overlay = ensureDonationModal();
+    const pct = Math.max(0, Math.min(100, Number(d.progressPct) || 0));
+    const raised = Number(d.raisedUsd || 0).toFixed(2);
+    const goal = Number(d.goalUsd || 5).toFixed(2);
+    const rem = Number(d.remainingUsd ?? Math.max(0, goal - raised)).toFixed(2);
+
+    document.getElementById('nv-donation-bar').style.width = `${pct}%`;
+    document.getElementById('nv-donation-meta').innerHTML = `<span>$${raised} / $${goal} (${pct}%)</span><span>$${rem} left</span>`;
+    document.getElementById('nv-donation-addr').textContent = d.address || '';
+    document.getElementById('nv-donation-paytaca-btn').href = `paytaca:${encodeURIComponent(d.address || '')}`;
+
+    overlay.style.display = 'flex';
+    _nvDonationModalOpen = true;
+}
+
+window.openDonationModal = openDonationModal;
+
 let _nvAppealModalOpen = false;
 let _nvBanInfo = null;
 
@@ -3637,6 +3713,15 @@ window.openBanAppealModal = openBanAppealModal;
         const res = await origFetch(input, init);
         const url = typeof input === 'string' ? input : (input && input.url) || '';
 
+        if (url.startsWith(WORKER_ORIGIN) && res.status === 429) {
+            try {
+                const clone = res.clone();
+                const data = await clone.json();
+                if (data && data.code === 'CLOUDFLARE_LIMIT_DONATION' && !_nvDonationModalOpen) {
+                    openDonationModal(data.donation);
+                }
+            } catch (e) {}
+        }
         if (url.startsWith(WORKER_ORIGIN) && !url.includes('/api/appeals/') && (res.status === 403 || res.status === 423)) {
             try {
                 const clone = res.clone();
@@ -3688,4 +3773,3 @@ function showBannedFeedPlaceholder(message) {
 }
 
 window.showBannedFeedPlaceholder = showBannedFeedPlaceholder;
-er = showBannedFeedPlaceholder;
