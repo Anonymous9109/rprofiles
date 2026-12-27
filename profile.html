@@ -496,42 +496,172 @@
             border-color: #000;
         }
 
-        /* Custom Birthday Picker */
-        .bday-picker-row {
-            display: grid;
-            grid-template-columns: 1.45fr 0.85fr 1fr auto;
-            gap: 8px;
-            align-items: center;
-        }
-        .bday-select {
+        /* 100% Custom Birthday Trigger Field */
+        .bday-trigger {
             width: 100%;
-            padding: 10px 10px;
+            padding: 10px 12px;
             border: 1px solid #ccc;
             border-radius: 8px;
             font-size: 13px;
             font-family: inherit;
             background: #fff;
             color: #111;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             cursor: pointer;
-            outline: none;
+            text-align: left;
+            transition: border-color 0.15s ease;
         }
-        .bday-select:focus {
+        .bday-trigger:hover,
+        .bday-trigger:focus {
+            outline: none;
             border-color: #000;
         }
-        .bday-clear-btn {
-            padding: 10px 11px;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            background: #fff;
-            color: #555;
+        .bday-trigger.is-empty {
+            color: #71717a;
+        }
+        .bday-trigger-icon {
+            width: 16px;
+            height: 16px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            opacity: 0.7;
+            flex-shrink: 0;
+        }
+
+        /* 100% Custom Birthday Wheel Modal */
+        .nv-bday-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 3300;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 12px;
+        }
+        .nv-bday-backdrop.open {
+            display: flex;
+        }
+        @media (min-width: 520px) {
+            .nv-bday-backdrop {
+                align-items: center;
+            }
+        }
+        .nv-bday-sheet {
+            width: 100%;
+            max-width: 400px;
+            background: #ffffff;
+            border: 1px solid #e5e5e5;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+            animation: nvBdayPop 0.18s ease-out;
+        }
+        @keyframes nvBdayPop {
+            from { opacity: 0; transform: translateY(14px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .nv-bday-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            border-bottom: 1px solid #e5e5e5;
+        }
+        .nv-bday-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: #111;
+        }
+        .nv-bday-preview {
             font-size: 12px;
             font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
+            color: #71717a;
         }
-        .bday-clear-btn:hover {
-            background: #f4f4f5;
+        .nv-bday-labels {
+            display: grid;
+            grid-template-columns: 1.45fr 0.75fr 0.9fr;
+            padding: 8px 12px 2px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #71717a;
+            text-align: center;
+        }
+        .nv-bday-wheels {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1.45fr 0.75fr 0.9fr;
+            gap: 4px;
+            padding: 0 12px;
+            height: 190px;
+        }
+        .nv-bday-col {
+            height: 100%;
+            overflow-y: auto;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding: 76px 0;
+        }
+        .nv-bday-col::-webkit-scrollbar {
+            display: none;
+        }
+        .nv-bday-item {
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 500;
+            color: #71717a;
+            scroll-snap-align: center;
+            cursor: pointer;
+            border-radius: 8px;
+            user-select: none;
+            transition: color 0.12s ease, font-weight 0.12s ease, background 0.12s ease;
+        }
+        .nv-bday-item:hover {
             color: #111;
+        }
+        .nv-bday-item.selected {
+            color: #111;
+            font-weight: 800;
+            background: rgba(0, 0, 0, 0.06);
+        }
+        .nv-bday-highlight-band {
+            position: absolute;
+            left: 10px;
+            right: 10px;
+            top: 50%;
+            height: 38px;
+            transform: translateY(-50%);
+            border-top: 1px solid #e5e5e5;
+            border-bottom: 1px solid #e5e5e5;
+            pointer-events: none;
+            border-radius: 8px;
+        }
+        .nv-bday-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 16px 14px;
+            border-top: 1px solid #e5e5e5;
+        }
+        .nv-bday-actions-right {
+            display: flex;
+            gap: 8px;
         }
 
         .edit-save-submit-btn {
@@ -654,10 +784,18 @@
         html.dark .edit-field-group textarea { background: #1c1c1c; color: #fff; border-color: #333; }
         html.dark .edit-field-group input:focus,
         html.dark .edit-field-group textarea:focus { border-color: #fff; }
-        html.dark .bday-select,
-        html.dark .bday-clear-btn { background: #1c1c1c; color: #fff; border-color: #333; }
-        html.dark .bday-select:focus { border-color: #fff; }
-        html.dark .bday-clear-btn:hover { background: #262626; }
+        html.dark .bday-trigger { background: #000000; color: #ffffff; border-color: #27272a; }
+        html.dark .bday-trigger:hover,
+        html.dark .bday-trigger:focus { border-color: #ffffff; }
+        html.dark .bday-trigger.is-empty { color: #71717a; }
+        html.dark .nv-bday-sheet { background: #000000; border-color: #27272a; }
+        html.dark .nv-bday-header,
+        html.dark .nv-bday-footer { border-color: #27272a; }
+        html.dark .nv-bday-title { color: #ffffff; }
+        html.dark .nv-bday-item { color: #71717a; }
+        html.dark .nv-bday-item:hover { color: #d4d4d8; }
+        html.dark .nv-bday-item.selected { color: #ffffff; background: #18181b; }
+        html.dark .nv-bday-highlight-band { border-color: #27272a; }
         html.dark .unsaved-card { background: #18181b; border-color: #27272a; color: #f4f4f5; }
         html.dark .unsaved-title { color: #fff; }
         html.dark .unsaved-desc { color: #a1a1aa; }
@@ -709,7 +847,6 @@
             <span class="birthday-prompt-text">Add your birthday so friends get notified on your birthday.</span>
             <button type="button" class="birthday-prompt-btn" onclick="openEditModal(true)">Add birthday</button>
         </div>
-
 
         <div class="profile-tabs" role="tablist" aria-label="Profile content">
             <button type="button" id="tab-posts-btn" class="profile-tab-btn active" role="tab" aria-selected="true" aria-controls="panel-posts" onclick="switchProfileTab('posts')">
@@ -794,15 +931,19 @@
                 <label for="edit-bio">Bio</label>
                 <textarea id="edit-bio" rows="3" maxlength="250"></textarea>
             </div>
+
             <div class="edit-field-group">
-                <label for="bday-month">Birthday</label>
+                <label for="bday-trigger-btn">Birthday</label>
                 <input type="hidden" id="edit-birthday" value="">
-                <div class="bday-picker-row">
-                    <select id="bday-month" class="bday-select" aria-label="Birth month"></select>
-                    <select id="bday-day" class="bday-select" aria-label="Birth day"></select>
-                    <select id="bday-year" class="bday-select" aria-label="Birth year"></select>
-                    <button type="button" class="bday-clear-btn" onclick="clearBirthdayPicker()">Clear</button>
-                </div>
+                <button type="button" id="bday-trigger-btn" class="bday-trigger is-empty" onclick="openBirthdayModal()">
+                    <span id="bday-trigger-label">Select your birthday</span>
+                    <svg class="bday-trigger-icon" viewBox="0 0 24 24">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                </button>
             </div>
 
             <div class="edit-field-group">
@@ -841,6 +982,34 @@
                 <button type="button" class="btn-app" id="unsaved-save-btn" onclick="confirmSaveAndCloseEdit()">Save Changes</button>
                 <button type="button" class="btn-app-secondary" id="unsaved-discard-btn" style="color:#ef4444;border-color:#fca5a5;" onclick="confirmDiscardAndCloseEdit()">Discard Changes</button>
                 <button type="button" class="btn-app-secondary" onclick="closeUnsavedDialog()">Keep Editing</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 100% Custom Birthday Picker Modal (Zero Native Controls) -->
+    <div id="nv-bday-modal" class="nv-bday-backdrop" role="dialog" aria-modal="true" aria-labelledby="nv-bday-title" onclick="if(event.target === this) closeBirthdayModal()">
+        <div class="nv-bday-sheet">
+            <div class="nv-bday-header">
+                <span id="nv-bday-title" class="nv-bday-title">Birthday</span>
+                <span id="nv-bday-preview" class="nv-bday-preview"></span>
+            </div>
+            <div class="nv-bday-labels">
+                <span>Month</span>
+                <span>Day</span>
+                <span>Year</span>
+            </div>
+            <div class="nv-bday-wheels">
+                <div class="nv-bday-highlight-band"></div>
+                <div id="nv-bday-col-month" class="nv-bday-col" role="listbox" aria-label="Month"></div>
+                <div id="nv-bday-col-day" class="nv-bday-col" role="listbox" aria-label="Day"></div>
+                <div id="nv-bday-col-year" class="nv-bday-col" role="listbox" aria-label="Year"></div>
+            </div>
+            <div class="nv-bday-footer">
+                <button type="button" class="btn-app-secondary" style="color:#ef4444;border-color:#fca5a5;" onclick="clearBirthdayPicker()">Clear</button>
+                <div class="nv-bday-actions-right">
+                    <button type="button" class="btn-app-secondary" onclick="closeBirthdayModal()">Cancel</button>
+                    <button type="button" class="btn-app" onclick="confirmBirthdayModal()">Done</button>
+                </div>
             </div>
         </div>
     </div>
@@ -892,11 +1061,13 @@
         let videosTabLoaded = false;
         let cachedAuthorForPosts = null;
 
-        // ===== CUSTOM BIRTHDAY PICKER =====
+        // ===== 100% CUSTOM BIRTHDAY WHEEL PICKER =====
         const BDAY_MONTHS = [
             'January', 'February', 'March', 'April', 'May', 'June',
             'July', 'August', 'September', 'October', 'November', 'December'
         ];
+        const BDAY_ITEM_HEIGHT = 38;
+        let _bdayTemp = { month: 1, day: 1, year: 2005 };
 
         function daysInMonth(year, month) {
             if (!month) return 31;
@@ -904,91 +1075,191 @@
             return new Date(y, Number(month), 0).getDate();
         }
 
-        function initBirthdayPicker() {
-            const monthSel = document.getElementById('bday-month');
-            const daySel = document.getElementById('bday-day');
-            const yearSel = document.getElementById('bday-year');
-            if (!monthSel || !daySel || !yearSel) return;
+        function formatBirthdayDisplay(isoDate) {
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || '').trim());
+            if (!match) return '';
+            const [, y, m, d] = match;
+            const monthName = BDAY_MONTHS[parseInt(m, 10) - 1];
+            if (!monthName) return '';
+            return `${monthName} ${parseInt(d, 10)}, ${y}`;
+        }
 
-            monthSel.innerHTML = '<option value="">Month</option>' + BDAY_MONTHS.map((name, i) => {
-                const val = String(i + 1).padStart(2, '0');
-                return `<option value="${val}">${name}</option>`;
-            }).join('');
+        function renderBdayColumn(colId, items, selectedValue, onSelect) {
+            const col = document.getElementById(colId);
+            if (!col) return;
+            col.innerHTML = '';
 
-            const currentYear = new Date().getFullYear();
-            const yearOpts = ['<option value="">Year</option>'];
-            for (let y = currentYear; y >= 1900; y--) {
-                yearOpts.push(`<option value="${y}">${y}</option>`);
-            }
-            yearSel.innerHTML = yearOpts.join('');
+            items.forEach(({ value, label }) => {
+                const el = document.createElement('div');
+                el.className = 'nv-bday-item' + (value === selectedValue ? ' selected' : '');
+                el.dataset.value = String(value);
+                el.setAttribute('role', 'option');
+                el.setAttribute('aria-selected', String(value === selectedValue));
+                el.textContent = label;
+                el.addEventListener('click', () => {
+                    onSelect(value);
+                    scrollBdayColToValue(col, value, true);
+                });
+                col.appendChild(el);
+            });
 
-            populateBirthdayDays(31, '');
-
-            const onChange = () => {
-                const prevDay = daySel.value;
-                const maxDays = daysInMonth(yearSel.value, monthSel.value);
-                populateBirthdayDays(maxDays, prevDay);
-                syncBirthdayPickerToHidden();
+            col.onscroll = () => {
+                clearTimeout(col._scrollTimer);
+                col._scrollTimer = setTimeout(() => {
+                    const idx = Math.round(col.scrollTop / BDAY_ITEM_HEIGHT);
+                    const clamped = Math.max(0, Math.min(items.length - 1, idx));
+                    const picked = items[clamped];
+                    if (picked && picked.value !== selectedValue) {
+                        selectedValue = picked.value;
+                        onSelect(picked.value);
+                    }
+                }, 70);
             };
-
-            monthSel.addEventListener('change', onChange);
-            yearSel.addEventListener('change', onChange);
-            daySel.addEventListener('change', syncBirthdayPickerToHidden);
         }
 
-        function populateBirthdayDays(maxDays, selectedDay) {
-            const daySel = document.getElementById('bday-day');
-            if (!daySel) return;
-            const parsed = parseInt(selectedDay, 10);
-            const clamped = (parsed && parsed >= 1 && parsed <= maxDays) ? parsed : 0;
-            const opts = ['<option value="">Day</option>'];
-            for (let d = 1; d <= maxDays; d++) {
-                const val = String(d).padStart(2, '0');
-                opts.push(`<option value="${val}"${d === clamped ? ' selected' : ''}>${d}</option>`);
-            }
-            daySel.innerHTML = opts.join('');
+        function scrollBdayColToValue(col, value, smooth = false) {
+            if (!col) return;
+            const target = col.querySelector(`.nv-bday-item[data-value="${value}"]`);
+            if (!target) return;
+            const items = Array.from(col.children);
+            const idx = items.indexOf(target);
+            if (idx === -1) return;
+            col.scrollTo({ top: idx * BDAY_ITEM_HEIGHT, behavior: smooth ? 'smooth' : 'auto' });
         }
 
-        function syncBirthdayPickerToHidden() {
-            const hidden = document.getElementById('edit-birthday');
-            const monthVal = document.getElementById('bday-month')?.value || '';
-            const dayVal = document.getElementById('bday-day')?.value || '';
-            const yearVal = document.getElementById('bday-year')?.value || '';
-            if (!hidden) return;
-            if (yearVal && monthVal && dayVal) {
-                hidden.value = `${yearVal}-${monthVal}-${dayVal}`;
-            } else {
-                hidden.value = '';
-            }
+        function highlightBdayCol(colId, value) {
+            const col = document.getElementById(colId);
+            if (!col) return;
+            col.querySelectorAll('.nv-bday-item').forEach(el => {
+                const isSel = Number(el.dataset.value) === Number(value);
+                el.classList.toggle('selected', isSel);
+                el.setAttribute('aria-selected', String(isSel));
+            });
+        }
+
+        function updateBdayModalPreview() {
+            const preview = document.getElementById('nv-bday-preview');
+            if (!preview) return;
+            const monthName = BDAY_MONTHS[_bdayTemp.month - 1] || '';
+            preview.textContent = `${monthName} ${_bdayTemp.day}, ${_bdayTemp.year}`;
+        }
+
+        function buildBdayDayItems() {
+            const max = daysInMonth(_bdayTemp.year, _bdayTemp.month);
+            if (_bdayTemp.day > max) _bdayTemp.day = max;
+            const arr = [];
+            for (let d = 1; d <= max; d++) arr.push({ value: d, label: String(d) });
+            return arr;
+        }
+
+        function renderAllBdayColumns(scrollSmooth = false) {
+            const currentYear = new Date().getFullYear();
+            const monthItems = BDAY_MONTHS.map((label, i) => ({ value: i + 1, label }));
+            const yearItems = [];
+            for (let y = currentYear; y >= 1900; y--) yearItems.push({ value: y, label: String(y) });
+
+            renderBdayColumn('nv-bday-col-month', monthItems, _bdayTemp.month, (val) => {
+                _bdayTemp.month = val;
+                highlightBdayCol('nv-bday-col-month', val);
+                const dayItems = buildBdayDayItems();
+                renderBdayColumn('nv-bday-col-day', dayItems, _bdayTemp.day, (dVal) => {
+                    _bdayTemp.day = dVal;
+                    highlightBdayCol('nv-bday-col-day', dVal);
+                    updateBdayModalPreview();
+                });
+                scrollBdayColToValue(document.getElementById('nv-bday-col-day'), _bdayTemp.day, false);
+                updateBdayModalPreview();
+            });
+
+            renderBdayColumn('nv-bday-col-day', buildBdayDayItems(), _bdayTemp.day, (val) => {
+                _bdayTemp.day = val;
+                highlightBdayCol('nv-bday-col-day', val);
+                updateBdayModalPreview();
+            });
+
+            renderBdayColumn('nv-bday-col-year', yearItems, _bdayTemp.year, (val) => {
+                _bdayTemp.year = val;
+                highlightBdayCol('nv-bday-col-year', val);
+                const dayItems = buildBdayDayItems();
+                renderBdayColumn('nv-bday-col-day', dayItems, _bdayTemp.day, (dVal) => {
+                    _bdayTemp.day = dVal;
+                    highlightBdayCol('nv-bday-col-day', dVal);
+                    updateBdayModalPreview();
+                });
+                scrollBdayColToValue(document.getElementById('nv-bday-col-day'), _bdayTemp.day, false);
+                updateBdayModalPreview();
+            });
+
+            requestAnimationFrame(() => {
+                scrollBdayColToValue(document.getElementById('nv-bday-col-month'), _bdayTemp.month, scrollSmooth);
+                scrollBdayColToValue(document.getElementById('nv-bday-col-day'), _bdayTemp.day, scrollSmooth);
+                scrollBdayColToValue(document.getElementById('nv-bday-col-year'), _bdayTemp.year, scrollSmooth);
+            });
+            updateBdayModalPreview();
         }
 
         function setBirthdayPickerValue(isoDate) {
             const hidden = document.getElementById('edit-birthday');
-            const monthSel = document.getElementById('bday-month');
-            const daySel = document.getElementById('bday-day');
-            const yearSel = document.getElementById('bday-year');
-            if (!hidden || !monthSel || !daySel || !yearSel) return;
+            const trigger = document.getElementById('bday-trigger-btn');
+            const label = document.getElementById('bday-trigger-label');
+            if (!hidden || !trigger || !label) return;
 
             const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || '').trim());
             if (!match) {
-                yearSel.value = '';
-                monthSel.value = '';
-                populateBirthdayDays(31, '');
                 hidden.value = '';
+                label.textContent = 'Select your birthday';
+                trigger.classList.add('is-empty');
                 return;
             }
+
             const [, y, m, d] = match;
-            yearSel.value = yearSel.querySelector(`option[value="${y}"]`) ? y : '';
-            monthSel.value = monthSel.querySelector(`option[value="${m}"]`) ? m : '';
-            populateBirthdayDays(daysInMonth(yearSel.value, monthSel.value), d);
-            syncBirthdayPickerToHidden();
+            const max = daysInMonth(y, m);
+            const clampedD = String(Math.min(Math.max(1, parseInt(d, 10)), max)).padStart(2, '0');
+            const clean = `${y}-${m}-${clampedD}`;
+            hidden.value = clean;
+            label.textContent = formatBirthdayDisplay(clean) || clean;
+            trigger.classList.remove('is-empty');
+        }
+
+        function syncBirthdayPickerToHidden() {
+            // Hidden input is always kept in sync by setBirthdayPickerValue()
+        }
+
+        function openBirthdayModal() {
+            const hidden = document.getElementById('edit-birthday');
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((hidden && hidden.value) || '').trim());
+            if (match) {
+                _bdayTemp = {
+                    year: parseInt(match[1], 10),
+                    month: parseInt(match[2], 10),
+                    day: parseInt(match[3], 10)
+                };
+            } else {
+                _bdayTemp = { month: 1, day: 1, year: 2005 };
+            }
+
+            const modal = document.getElementById('nv-bday-modal');
+            if (!modal) return;
+            modal.classList.add('open');
+            renderAllBdayColumns(false);
+        }
+
+        function closeBirthdayModal() {
+            const modal = document.getElementById('nv-bday-modal');
+            if (modal) modal.classList.remove('open');
+        }
+
+        function confirmBirthdayModal() {
+            const m = String(_bdayTemp.month).padStart(2, '0');
+            const d = String(_bdayTemp.day).padStart(2, '0');
+            setBirthdayPickerValue(`${_bdayTemp.year}-${m}-${d}`);
+            closeBirthdayModal();
         }
 
         function clearBirthdayPicker() {
             setBirthdayPickerValue('');
+            closeBirthdayModal();
         }
-
-        initBirthdayPicker();
 
         // ===== STOP PLAYING VIDEOS WHEN SCROLLED PAST =====
         const _observedVideos = new WeakSet();
@@ -1066,7 +1337,6 @@
             if (document.hidden) pauseAllVideos();
         });
 
-        // Watch for videos injected dynamically by renderPosts / video-player.js
         const _videoDomWatcher = new MutationObserver((mutations) => {
             for (const m of mutations) {
                 for (const node of m.addedNodes) {
@@ -1791,6 +2061,7 @@
         }
 
         function forceCloseEditDrawer() {
+            closeBirthdayModal();
             closeUnsavedDialog();
             const drawer = document.getElementById('edit-profile-drawer');
             if (drawer) {
@@ -1877,8 +2148,7 @@
                 drawer.setAttribute('aria-hidden', 'false');
                 requestAnimationFrame(() => drawer.classList.add('open'));
                 if (focusBirthday) {
-                    const monthSel = document.getElementById('bday-month');
-                    if (monthSel) setTimeout(() => monthSel.focus(), 220);
+                    setTimeout(() => openBirthdayModal(), 220);
                 }
             }
         }
@@ -1906,7 +2176,6 @@
                 fd.append('bio', nextBio);
                 const nextBirthday = (document.getElementById('edit-birthday')?.value || '').trim();
                 if (nextBirthday) fd.append('birthday', nextBirthday);
-
 
                 if (_pfpCropState.hasUploadedImage) {
                     const croppedFile = await exportCroppedPfpFile();
@@ -2622,7 +2891,6 @@
                     const hasBirthday = Boolean(String(u.birthday || '').trim());
                     bdayBar.style.display = (isOwn && !hasBirthday) ? 'flex' : 'none';
                 }
-
 
                 const bannerWrap = document.getElementById('tiktok-banner-wrap');
                 const bannerImg = document.getElementById('tiktok-banner-img');
