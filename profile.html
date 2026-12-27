@@ -495,6 +495,45 @@
             outline: none;
             border-color: #000;
         }
+
+        /* Custom Birthday Picker */
+        .bday-picker-row {
+            display: grid;
+            grid-template-columns: 1.45fr 0.85fr 1fr auto;
+            gap: 8px;
+            align-items: center;
+        }
+        .bday-select {
+            width: 100%;
+            padding: 10px 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            background: #fff;
+            color: #111;
+            cursor: pointer;
+            outline: none;
+        }
+        .bday-select:focus {
+            border-color: #000;
+        }
+        .bday-clear-btn {
+            padding: 10px 11px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: #fff;
+            color: #555;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .bday-clear-btn:hover {
+            background: #f4f4f5;
+            color: #111;
+        }
+
         .edit-save-submit-btn {
             width: 100%;
             padding: 11px 16px;
@@ -615,6 +654,10 @@
         html.dark .edit-field-group textarea { background: #1c1c1c; color: #fff; border-color: #333; }
         html.dark .edit-field-group input:focus,
         html.dark .edit-field-group textarea:focus { border-color: #fff; }
+        html.dark .bday-select,
+        html.dark .bday-clear-btn { background: #1c1c1c; color: #fff; border-color: #333; }
+        html.dark .bday-select:focus { border-color: #fff; }
+        html.dark .bday-clear-btn:hover { background: #262626; }
         html.dark .unsaved-card { background: #18181b; border-color: #27272a; color: #f4f4f5; }
         html.dark .unsaved-title { color: #fff; }
         html.dark .unsaved-desc { color: #a1a1aa; }
@@ -752,8 +795,14 @@
                 <textarea id="edit-bio" rows="3" maxlength="250"></textarea>
             </div>
             <div class="edit-field-group">
-                <label for="edit-birthday">Birthday</label>
-                <input type="date" id="edit-birthday">
+                <label for="bday-month">Birthday</label>
+                <input type="hidden" id="edit-birthday" value="">
+                <div class="bday-picker-row">
+                    <select id="bday-month" class="bday-select" aria-label="Birth month"></select>
+                    <select id="bday-day" class="bday-select" aria-label="Birth day"></select>
+                    <select id="bday-year" class="bday-select" aria-label="Birth year"></select>
+                    <button type="button" class="bday-clear-btn" onclick="clearBirthdayPicker()">Clear</button>
+                </div>
             </div>
 
             <div class="edit-field-group">
@@ -842,6 +891,104 @@
         let activeProfileTab = 'posts';
         let videosTabLoaded = false;
         let cachedAuthorForPosts = null;
+
+        // ===== CUSTOM BIRTHDAY PICKER =====
+        const BDAY_MONTHS = [
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'
+        ];
+
+        function daysInMonth(year, month) {
+            if (!month) return 31;
+            const y = year ? Number(year) : 2000;
+            return new Date(y, Number(month), 0).getDate();
+        }
+
+        function initBirthdayPicker() {
+            const monthSel = document.getElementById('bday-month');
+            const daySel = document.getElementById('bday-day');
+            const yearSel = document.getElementById('bday-year');
+            if (!monthSel || !daySel || !yearSel) return;
+
+            monthSel.innerHTML = '<option value="">Month</option>' + BDAY_MONTHS.map((name, i) => {
+                const val = String(i + 1).padStart(2, '0');
+                return `<option value="${val}">${name}</option>`;
+            }).join('');
+
+            const currentYear = new Date().getFullYear();
+            const yearOpts = ['<option value="">Year</option>'];
+            for (let y = currentYear; y >= 1900; y--) {
+                yearOpts.push(`<option value="${y}">${y}</option>`);
+            }
+            yearSel.innerHTML = yearOpts.join('');
+
+            populateBirthdayDays(31, '');
+
+            const onChange = () => {
+                const prevDay = daySel.value;
+                const maxDays = daysInMonth(yearSel.value, monthSel.value);
+                populateBirthdayDays(maxDays, prevDay);
+                syncBirthdayPickerToHidden();
+            };
+
+            monthSel.addEventListener('change', onChange);
+            yearSel.addEventListener('change', onChange);
+            daySel.addEventListener('change', syncBirthdayPickerToHidden);
+        }
+
+        function populateBirthdayDays(maxDays, selectedDay) {
+            const daySel = document.getElementById('bday-day');
+            if (!daySel) return;
+            const parsed = parseInt(selectedDay, 10);
+            const clamped = (parsed && parsed >= 1 && parsed <= maxDays) ? parsed : 0;
+            const opts = ['<option value="">Day</option>'];
+            for (let d = 1; d <= maxDays; d++) {
+                const val = String(d).padStart(2, '0');
+                opts.push(`<option value="${val}"${d === clamped ? ' selected' : ''}>${d}</option>`);
+            }
+            daySel.innerHTML = opts.join('');
+        }
+
+        function syncBirthdayPickerToHidden() {
+            const hidden = document.getElementById('edit-birthday');
+            const monthVal = document.getElementById('bday-month')?.value || '';
+            const dayVal = document.getElementById('bday-day')?.value || '';
+            const yearVal = document.getElementById('bday-year')?.value || '';
+            if (!hidden) return;
+            if (yearVal && monthVal && dayVal) {
+                hidden.value = `${yearVal}-${monthVal}-${dayVal}`;
+            } else {
+                hidden.value = '';
+            }
+        }
+
+        function setBirthdayPickerValue(isoDate) {
+            const hidden = document.getElementById('edit-birthday');
+            const monthSel = document.getElementById('bday-month');
+            const daySel = document.getElementById('bday-day');
+            const yearSel = document.getElementById('bday-year');
+            if (!hidden || !monthSel || !daySel || !yearSel) return;
+
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || '').trim());
+            if (!match) {
+                yearSel.value = '';
+                monthSel.value = '';
+                populateBirthdayDays(31, '');
+                hidden.value = '';
+                return;
+            }
+            const [, y, m, d] = match;
+            yearSel.value = yearSel.querySelector(`option[value="${y}"]`) ? y : '';
+            monthSel.value = monthSel.querySelector(`option[value="${m}"]`) ? m : '';
+            populateBirthdayDays(daysInMonth(yearSel.value, monthSel.value), d);
+            syncBirthdayPickerToHidden();
+        }
+
+        function clearBirthdayPicker() {
+            setBirthdayPickerValue('');
+        }
+
+        initBirthdayPicker();
 
         // ===== STOP PLAYING VIDEOS WHEN SCROLLED PAST =====
         const _observedVideos = new WeakSet();
@@ -1620,6 +1767,7 @@
 
         function hasUnsavedProfileChanges() {
             if (_pfpCropState.hasUploadedImage || _bannerState.hasNewFile || _bannerState.removed) return true;
+            syncBirthdayPickerToHidden();
             const curName = (document.getElementById('edit-display-name')?.value || '').trim();
             const curUsername = (document.getElementById('edit-username')?.value || '').trim();
             const curBio = (document.getElementById('edit-bio')?.value || '').trim();
@@ -1698,13 +1846,13 @@
             document.getElementById('edit-banner-file').value = '';
 
             const birthdayVal = String(u.birthday || '').trim();
-            const bdayInput = document.getElementById('edit-birthday');
-            if (bdayInput) bdayInput.value = birthdayVal;
+            setBirthdayPickerValue(birthdayVal);
+            const normalizedBirthday = (document.getElementById('edit-birthday')?.value || '').trim();
             _initialEditSnapshot = {
                 displayName: nameVal.trim(),
                 username: usernameVal.trim(),
                 bio: bioVal.trim(),
-                birthday: birthdayVal
+                birthday: normalizedBirthday
             };
 
             clearUploadedPfpObjectUrl();
@@ -1728,11 +1876,10 @@
             if (drawer) {
                 drawer.setAttribute('aria-hidden', 'false');
                 requestAnimationFrame(() => drawer.classList.add('open'));
-            if (focusBirthday) {
-                const bdayInput = document.getElementById('edit-birthday');
-                if (bdayInput) setTimeout(() => bdayInput.focus(), 220);
-            }
-
+                if (focusBirthday) {
+                    const monthSel = document.getElementById('bday-month');
+                    if (monthSel) setTimeout(() => monthSel.focus(), 220);
+                }
             }
         }
 
@@ -1748,6 +1895,7 @@
             btn.innerText = 'Saving...';
 
             try {
+                syncBirthdayPickerToHidden();
                 const fd = new FormData();
                 const nextDisplayName = document.getElementById('edit-display-name').value.trim();
                 const nextUsername = document.getElementById('edit-username').value.trim();
