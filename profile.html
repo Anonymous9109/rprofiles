@@ -1054,496 +1054,815 @@
         const DEFAULT_PFP = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
             `<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86" viewBox="0 0 86 86"><rect width="86" height="86" fill="#262626"/><circle cx="43" cy="33" r="14" fill="#737373"/><path d="M18 74c0-13.8 11.2-25 25-25s25 11.2 25 25" fill="#737373"/></svg>`
         );
-        const urlParams = new URLSearchParams(window.location.search);
-        const targetParam = urlParams.get('user') || urlParams.get('email');
-
-        let currentProfileUser = null;
-        let currentFriendshipData = null;
-        let isViewingSelf = false;
-        let selectedPfpFile = null;
-        let selectedBannerFile = null;
-        let removeBannerFlag = false;
-        let currentProfileBannerUrl = '';
-        let currentProfileBannerIsGif = false;
-        let originalBannerCrop = { scale: 1, x: 0, y: 0 };
-        let bannerCrop = { scale: 1, x: 0, y: 0 };
-        let pfpCrop = { scale: 1, x: 0, y: 0 };
-        let editSnapshot = null;
-        let activeStoryMeta = null;
+        let profileData = null;
+        let activeFriendsSince = null;
+        let viewerFollowingSet = new Set();
         let activeProfileTab = 'posts';
+        let videosTabLoaded = false;
+        let cachedAuthorForPosts = null;
 
-        function isGifUrlOrFile(url, file) {
-            if (file && String(file.type || '').toLowerCase() === 'image/gif') return true;
-            if (!url) return false;
-            const clean = String(url).split('?')[0].split('#')[0].toLowerCase();
-            return clean.endsWith('.gif') || clean.startsWith('data:image/gif');
+        // ===== 100% CUSTOM BIRTHDAY WHEEL PICKER =====
+        const BDAY_MONTHS = [
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'
+        ];
+        const BDAY_ITEM_HEIGHT = 38;
+        let _bdayTemp = { month: 1, day: 1, year: 2005 };
+
+        function daysInMonth(year, month) {
+            if (!month) return 31;
+            const y = year ? Number(year) : 2000;
+            return new Date(y, Number(month), 0).getDate();
         }
 
-        function setPfpWithFallback(imgEl, url, seed) {
-            const safeSeed = seed || 'user';
-            imgEl.dataset.pfpFallbackStep = '0';
-            imgEl.onerror = () => applyAvatarFallback(imgEl, safeSeed);
-            imgEl.src = getAvatarSrc(url, safeSeed);
+        function formatBirthdayDisplay(isoDate) {
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || '').trim());
+            if (!match) return '';
+            const [, y, m, d] = match;
+            const monthName = BDAY_MONTHS[parseInt(m, 10) - 1];
+            if (!monthName) return '';
+            return `${monthName} ${parseInt(d, 10)}, ${y}`;
         }
 
-        function showToast(msg) {
-            const t = document.getElementById('app-toast');
-            t.innerText = msg;
-            t.classList.add('show');
-            clearTimeout(t._timer);
-            t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+        function renderBdayColumn(colId, items, selectedValue, onSelect) {
+            const col = document.getElementById(colId);
+            if (!col) return;
+            col.innerHTML = '';
+
+            items.forEach(({ value, label }) => {
+                const el = document.createElement('div');
+                el.className = 'nv-bday-item' + (value === selectedValue ? ' selected' : '');
+                el.dataset.value = String(value);
+                el.setAttribute('role', 'option');
+                el.setAttribute('aria-selected', String(value === selectedValue));
+                el.textContent = label;
+                el.addEventListener('click', () => {
+                    onSelect(value);
+                    scrollBdayColToValue(col, value, true);
+                });
+                col.appendChild(el);
+            });
+
+            col.onscroll = () => {
+                clearTimeout(col._scrollTimer);
+                col._scrollTimer = setTimeout(() => {
+                    const idx = Math.round(col.scrollTop / BDAY_ITEM_HEIGHT);
+                    const clamped = Math.max(0, Math.min(items.length - 1, idx));
+                    const picked = items[clamped];
+                    if (picked && picked.value !== selectedValue) {
+                        selectedValue = picked.value;
+                        onSelect(picked.value);
+                    }
+                }, 70);
+            };
         }
 
-        function switchProfileTab(tabName) {
-            const normalized = tabName === 'videos' ? 'videos' : 'posts';
-            activeProfileTab = normalized;
-            const isPosts = normalized === 'posts';
+        function scrollBdayColToValue(col, value, smooth = false) {
+            if (!col) return;
+            const target = col.querySelector(`.nv-bday-item[data-value="${value}"]`);
+            if (!target) return;
+            const items = Array.from(col.children);
+            const idx = items.indexOf(target);
+            if (idx === -1) return;
+            col.scrollTo({ top: idx * BDAY_ITEM_HEIGHT, behavior: smooth ? 'smooth' : 'auto' });
+        }
+
+        function highlightBdayCol(colId, value) {
+            const col = document.getElementById(colId);
+            if (!col) return;
+            col.querySelectorAll('.nv-bday-item').forEach(el => {
+                const isSel = Number(el.dataset.value) === Number(value);
+                el.classList.toggle('selected', isSel);
+                el.setAttribute('aria-selected', String(isSel));
+            });
+        }
+
+        function updateBdayModalPreview() {
+            const preview = document.getElementById('nv-bday-preview');
+            if (!preview) return;
+            const monthName = BDAY_MONTHS[_bdayTemp.month - 1] || '';
+            preview.textContent = `${monthName} ${_bdayTemp.day}, ${_bdayTemp.year}`;
+        }
+
+        function buildBdayDayItems() {
+            const max = daysInMonth(_bdayTemp.year, _bdayTemp.month);
+            if (_bdayTemp.day > max) _bdayTemp.day = max;
+            const arr = [];
+            for (let d = 1; d <= max; d++) arr.push({ value: d, label: String(d) });
+            return arr;
+        }
+
+        function renderAllBdayColumns(scrollSmooth = false) {
+            const currentYear = new Date().getFullYear();
+            const monthItems = BDAY_MONTHS.map((label, i) => ({ value: i + 1, label }));
+            const yearItems = [];
+            for (let y = currentYear; y >= 1900; y--) yearItems.push({ value: y, label: String(y) });
+
+            renderBdayColumn('nv-bday-col-month', monthItems, _bdayTemp.month, (val) => {
+                _bdayTemp.month = val;
+                highlightBdayCol('nv-bday-col-month', val);
+                const dayItems = buildBdayDayItems();
+                renderBdayColumn('nv-bday-col-day', dayItems, _bdayTemp.day, (dVal) => {
+                    _bdayTemp.day = dVal;
+                    highlightBdayCol('nv-bday-col-day', dVal);
+                    updateBdayModalPreview();
+                });
+                scrollBdayColToValue(document.getElementById('nv-bday-col-day'), _bdayTemp.day, false);
+                updateBdayModalPreview();
+            });
+
+            renderBdayColumn('nv-bday-col-day', buildBdayDayItems(), _bdayTemp.day, (val) => {
+                _bdayTemp.day = val;
+                highlightBdayCol('nv-bday-col-day', val);
+                updateBdayModalPreview();
+            });
+
+            renderBdayColumn('nv-bday-col-year', yearItems, _bdayTemp.year, (val) => {
+                _bdayTemp.year = val;
+                highlightBdayCol('nv-bday-col-year', val);
+                const dayItems = buildBdayDayItems();
+                renderBdayColumn('nv-bday-col-day', dayItems, _bdayTemp.day, (dVal) => {
+                    _bdayTemp.day = dVal;
+                    highlightBdayCol('nv-bday-col-day', dVal);
+                    updateBdayModalPreview();
+                });
+                scrollBdayColToValue(document.getElementById('nv-bday-col-day'), _bdayTemp.day, false);
+                updateBdayModalPreview();
+            });
+
+            requestAnimationFrame(() => {
+                scrollBdayColToValue(document.getElementById('nv-bday-col-month'), _bdayTemp.month, scrollSmooth);
+                scrollBdayColToValue(document.getElementById('nv-bday-col-day'), _bdayTemp.day, scrollSmooth);
+                scrollBdayColToValue(document.getElementById('nv-bday-col-year'), _bdayTemp.year, scrollSmooth);
+            });
+            updateBdayModalPreview();
+        }
+
+        function setBirthdayPickerValue(isoDate) {
+            const hidden = document.getElementById('edit-birthday');
+            const trigger = document.getElementById('bday-trigger-btn');
+            const label = document.getElementById('bday-trigger-label');
+            if (!hidden || !trigger || !label) return;
+
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || '').trim());
+            if (!match) {
+                hidden.value = '';
+                label.textContent = 'Select your birthday';
+                trigger.classList.add('is-empty');
+                return;
+            }
+
+            const [, y, m, d] = match;
+            const max = daysInMonth(y, m);
+            const clampedD = String(Math.min(Math.max(1, parseInt(d, 10)), max)).padStart(2, '0');
+            const clean = `${y}-${m}-${clampedD}`;
+            hidden.value = clean;
+            label.textContent = formatBirthdayDisplay(clean) || clean;
+            trigger.classList.remove('is-empty');
+        }
+
+        function syncBirthdayPickerToHidden() {
+            // Hidden input is always kept in sync by setBirthdayPickerValue()
+        }
+
+        function openBirthdayModal() {
+            const hidden = document.getElementById('edit-birthday');
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((hidden && hidden.value) || '').trim());
+            if (match) {
+                _bdayTemp = {
+                    year: parseInt(match[1], 10),
+                    month: parseInt(match[2], 10),
+                    day: parseInt(match[3], 10)
+                };
+            } else {
+                _bdayTemp = { month: 1, day: 1, year: 2005 };
+            }
+
+            const modal = document.getElementById('nv-bday-modal');
+            if (!modal) return;
+            modal.classList.add('open');
+            renderAllBdayColumns(false);
+        }
+
+        function closeBirthdayModal() {
+            const modal = document.getElementById('nv-bday-modal');
+            if (modal) modal.classList.remove('open');
+        }
+
+        function confirmBirthdayModal() {
+            const m = String(_bdayTemp.month).padStart(2, '0');
+            const d = String(_bdayTemp.day).padStart(2, '0');
+            setBirthdayPickerValue(`${_bdayTemp.year}-${m}-${d}`);
+            closeBirthdayModal();
+        }
+
+        function clearBirthdayPicker() {
+            setBirthdayPickerValue('');
+            closeBirthdayModal();
+        }
+
+        // ===== STOP PLAYING VIDEOS WHEN SCROLLED PAST =====
+        const _observedVideos = new WeakSet();
+        let _videoObserver = null;
+
+        function pauseVideoElement(video) {
+            if (!video || video.tagName !== 'VIDEO') return;
+            try {
+                if (!video.paused) video.pause();
+            } catch (e) {}
+        }
+
+        function pauseAllVideos(exceptVideo = null) {
+            document.querySelectorAll('video').forEach(v => {
+                if (v !== exceptVideo) pauseVideoElement(v);
+            });
+        }
+
+        function isVideoMostlyVisible(video) {
+            if (!video || !video.isConnected) return false;
+            const style = window.getComputedStyle(video);
+            if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
+                return false;
+            }
+            const panel = video.closest('.profile-tab-panel');
+            if (panel && !panel.classList.contains('active')) return false;
+
+            const rect = video.getBoundingClientRect();
+            const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+            const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+            if (rect.width <= 0 || rect.height <= 0) return false;
+
+            const visibleH = Math.min(rect.bottom, vh) - Math.max(rect.top, 0);
+            const visibleW = Math.min(rect.right, vw) - Math.max(rect.left, 0);
+            return visibleH > rect.height * 0.25 && visibleW > 0;
+        }
+
+        function ensureVideoObserver() {
+            if (_videoObserver || typeof IntersectionObserver === 'undefined') return;
+            _videoObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    const video = entry.target;
+                    if (!entry.isIntersecting || entry.intersectionRatio < 0.25) {
+                        pauseVideoElement(video);
+                    }
+                });
+            }, {
+                threshold: [0, 0.25, 0.5]
+            });
+        }
+
+        function registerVideoAutoPause(root = document) {
+            ensureVideoObserver();
+            root.querySelectorAll('video').forEach(video => {
+                if (_observedVideos.has(video)) return;
+                _observedVideos.add(video);
+                if (_videoObserver) _videoObserver.observe(video);
+
+                video.addEventListener('play', () => {
+                    pauseAllVideos(video);
+                });
+            });
+        }
+
+        function syncVideosVisibilityOnScroll() {
+            document.querySelectorAll('video').forEach(video => {
+                if (!video.paused && !isVideoMostlyVisible(video)) {
+                    pauseVideoElement(video);
+                }
+            });
+        }
+
+        window.addEventListener('scroll', syncVideosVisibilityOnScroll, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) pauseAllVideos();
+        });
+
+        const _videoDomWatcher = new MutationObserver((mutations) => {
+            for (const m of mutations) {
+                for (const node of m.addedNodes) {
+                    if (node && node.nodeType === 1) {
+                        if (node.tagName === 'VIDEO') registerVideoAutoPause(node.parentElement || document);
+                        else if (node.querySelectorAll) registerVideoAutoPause(node);
+                    }
+                }
+            }
+        });
+        _videoDomWatcher.observe(document.body, { childList: true, subtree: true });
+
+        // ===== VIDEOS-ONLY FILTERING & TABS =====
+        function isVideoPost(post) {
+            if (!post || typeof post !== 'object') return false;
+            const kind = String(post.media_type || post.mediaType || post.type || post.post_type || '').toLowerCase();
+            if (kind === 'video' || kind.startsWith('video/')) return true;
+
+            const mime = String(post.mime_type || post.mimeType || post.content_type || '').toLowerCase();
+            if (mime.startsWith('video/')) return true;
+
+            const candidates = [
+                post.video_url,
+                post.videoUrl,
+                post.media_url,
+                post.mediaUrl,
+                post.url
+            ];
+            if (Array.isArray(post.media)) {
+                post.media.forEach(item => {
+                    if (typeof item === 'string') candidates.push(item);
+                    else if (item && typeof item === 'object') {
+                        if (String(item.type || item.mime || '').toLowerCase().startsWith('video/')) candidates.push('__is_video__');
+                        candidates.push(item.url || item.src || '');
+                    }
+                });
+            }
+
+            return candidates.some(val => {
+                if (!val) return false;
+                if (val === '__is_video__') return true;
+                return /\.(mp4|webm|mov|m4v|ogv|ogg|avi|mkv)(?:$|[?#])/i.test(String(val).trim());
+            });
+        }
+
+        async function renderVideosSection(posts, authorForPosts) {
+            const videosContainer = document.getElementById('profile-videos');
+            const videosBadge = document.getElementById('videos-count-badge');
+            const postsBadge = document.getElementById('posts-count-badge');
+
+            const allPosts = Array.isArray(posts) ? posts : [];
+            const videoPosts = allPosts.filter(isVideoPost);
+
+            if (postsBadge) postsBadge.textContent = allPosts.length ? `(${allPosts.length})` : '';
+            if (videosBadge) videosBadge.textContent = videoPosts.length ? `(${videoPosts.length})` : '';
+
+            if (!videosContainer) return;
+            if (!videoPosts.length) {
+                videosContainer.innerHTML = '<p style="color:#666;padding:16px 12px;">No videos posted yet.</p>';
+                videosTabLoaded = true;
+                return;
+            }
+
+            await renderPosts(videoPosts, videosContainer, {
+                clear: true,
+                fallbackAuthor: authorForPosts
+            });
+            registerVideoAutoPause(videosContainer);
+            videosTabLoaded = true;
+        }
+
+        async function switchProfileTab(tab) {
+            pauseAllVideos();
+            activeProfileTab = tab === 'videos' ? 'videos' : 'posts';
 
             const postsBtn = document.getElementById('tab-posts-btn');
             const videosBtn = document.getElementById('tab-videos-btn');
             const postsPanel = document.getElementById('panel-posts');
             const videosPanel = document.getElementById('panel-videos');
 
-            if (postsBtn) {
-                postsBtn.classList.toggle('active', isPosts);
-                postsBtn.setAttribute('aria-selected', String(isPosts));
+            const isVideos = activeProfileTab === 'videos';
+            postsBtn?.classList.toggle('active', !isVideos);
+            videosBtn?.classList.toggle('active', isVideos);
+            postsBtn?.setAttribute('aria-selected', String(!isVideos));
+            videosBtn?.setAttribute('aria-selected', String(isVideos));
+
+            postsPanel?.classList.toggle('active', !isVideos);
+            videosPanel?.classList.toggle('active', isVideos);
+
+            if (isVideos && !videosTabLoaded && profileData) {
+                await renderVideosSection(profileData.posts || [], cachedAuthorForPosts);
             }
-            if (videosBtn) {
-                videosBtn.classList.toggle('active', !isPosts);
-                videosBtn.setAttribute('aria-selected', String(!isPosts));
-            }
-            if (postsPanel) postsPanel.classList.toggle('active', isPosts);
-            if (videosPanel) videosPanel.classList.toggle('active', !isPosts);
-
-            document.querySelectorAll('.nv-video-el').forEach(vid => {
-                if (!vid.paused) vid.pause();
-            });
+            syncVideosVisibilityOnScroll();
         }
 
-        function getInitials(name) {
-            const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-            if (!parts.length) return '?';
-            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-        }
+        // ===== SHARE PROFILE TO FRIENDS =====
+        const PROFILE_SHARE_PREFIX = "__NVARITIA_PROFILE__:";
+        const SHARE_ICON_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`;
+        let _shareProfileFriends = [];
 
-        function buildMonogramAvatarDataUri(name, bg = '#262626', fg = '#ffffff') {
-            const initials = getInitials(name);
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="${bg}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="${fg}" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="34" font-weight="800">${initials}</text></svg>`;
-            return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-        }
-
-        // ===== 100% CUSTOM BIRTHDAY WHEEL PICKER (ZERO NATIVE CONTROLS) =====
-        const NV_MONTHS = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        ];
-        const NV_Bday_ITEM_H = 38;
-        let bdayWheelState = { month: 1, day: 1, year: 2000 };
-        let bdayScrollTimers = {};
-
-        function getDaysInMonth(month, year) {
-            return new Date(year, month, 0).getDate();
-        }
-
-        function parseBirthdayParts(val) {
-            const m = String(val || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-            if (!m) return { year: 2000, month: 1, day: 1, valid: false };
-            const y = Math.min(2025, Math.max(1900, parseInt(m[1], 10)));
-            const mo = Math.min(12, Math.max(1, parseInt(m[2], 10)));
-            const maxD = getDaysInMonth(mo, y);
-            const d = Math.min(maxD, Math.max(1, parseInt(m[3], 10)));
-            return { year: y, month: mo, day: d, valid: true };
-        }
-
-        function formatBirthdayDisplay(val) {
-            const p = parseBirthdayParts(val);
-            if (!p.valid) return '';
-            return `${NV_MONTHS[p.month - 1]} ${p.day}, ${p.year}`;
-        }
-
-        function syncBirthdayTriggerLabel() {
-            const val = document.getElementById('edit-birthday').value;
-            const labelEl = document.getElementById('bday-trigger-label');
-            const btnEl = document.getElementById('bday-trigger-btn');
-            const formatted = formatBirthdayDisplay(val);
-            if (formatted) {
-                labelEl.textContent = formatted;
-                btnEl.classList.remove('is-empty');
-            } else {
-                labelEl.textContent = 'Select your birthday';
-                btnEl.classList.add('is-empty');
-            }
-        }
-
-        function updateBirthdayModalPreview() {
-            const previewEl = document.getElementById('nv-bday-preview');
-            if (previewEl) {
-                previewEl.textContent = `${NV_MONTHS[bdayWheelState.month - 1]} ${bdayWheelState.day}, ${bdayWheelState.year}`;
-            }
-        }
-
-        function populateBirthdayColumn(colId, items, selectedValue, onSelect) {
-            const col = document.getElementById(colId);
-            if (!col) return;
-            col.innerHTML = '';
-            items.forEach((item, idx) => {
-                const el = document.createElement('div');
-                el.className = 'nv-bday-item' + (item.value === selectedValue ? ' selected' : '');
-                el.textContent = item.label;
-                el.setAttribute('role', 'option');
-                el.setAttribute('aria-selected', String(item.value === selectedValue));
-                el.onclick = () => {
-                    onSelect(item.value);
-                    col.scrollTo({ top: idx * NV_Bday_ITEM_H, behavior: 'smooth' });
-                };
-                col.appendChild(el);
-            });
-            const selIdx = Math.max(0, items.findIndex(i => i.value === selectedValue));
-            col.scrollTop = selIdx * NV_Bday_ITEM_H;
-        }
-
-        function rebuildDayColumn(preserveScroll = true) {
-            const maxDay = getDaysInMonth(bdayWheelState.month, bdayWheelState.year);
-            if (bdayWheelState.day > maxDay) bdayWheelState.day = maxDay;
-            const days = Array.from({ length: maxDay }, (_, i) => ({ value: i + 1, label: String(i + 1) }));
-            populateBirthdayColumn('nv-bday-col-day', days, bdayWheelState.day, (val) => {
-                bdayWheelState.day = val;
-                highlightSelectedInColumn('nv-bday-col-day', val - 1);
-                updateBirthdayModalPreview();
-            });
-            if (!preserveScroll) {
-                document.getElementById('nv-bday-col-day').scrollTop = (bdayWheelState.day - 1) * NV_Bday_ITEM_H;
-            }
-        }
-
-        function highlightSelectedInColumn(colId, selectedIndex) {
-            const col = document.getElementById(colId);
-            if (!col) return;
-            Array.from(col.children).forEach((child, idx) => {
-                const isSel = idx === selectedIndex;
-                child.classList.toggle('selected', isSel);
-                child.setAttribute('aria-selected', String(isSel));
-            });
-        }
-
-        function bindWheelColumnScroll(colId, type) {
-            const col = document.getElementById(colId);
-            if (!col || col.dataset.wheelBound) return;
-            col.dataset.wheelBound = '1';
-            col.addEventListener('scroll', () => {
-                clearTimeout(bdayScrollTimers[type]);
-                bdayScrollTimers[type] = setTimeout(() => {
-                    const count = col.children.length;
-                    if (!count) return;
-                    const idx = Math.max(0, Math.min(count - 1, Math.round(col.scrollTop / NV_Bday_ITEM_H)));
-                    if (type === 'month') {
-                        bdayWheelState.month = idx + 1;
-                        highlightSelectedInColumn(colId, idx);
-                        rebuildDayColumn(false);
-                    } else if (type === 'day') {
-                        bdayWheelState.day = idx + 1;
-                        highlightSelectedInColumn(colId, idx);
-                    } else if (type === 'year') {
-                        const yearVal = 2025 - idx;
-                        bdayWheelState.year = yearVal;
-                        highlightSelectedInColumn(colId, idx);
-                        rebuildDayColumn(false);
-                    }
-                    updateBirthdayModalPreview();
-                }, 70);
-            }, { passive: true });
-        }
-
-        function openBirthdayModal() {
-            const currentVal = document.getElementById('edit-birthday').value;
-            const parsed = parseBirthdayParts(currentVal);
-            bdayWheelState = {
-                month: parsed.valid ? parsed.month : 6,
-                day: parsed.valid ? parsed.day : 15,
-                year: parsed.valid ? parsed.year : 2000
-            };
-
-            const months = NV_MONTHS.map((name, i) => ({ value: i + 1, label: name }));
-            const years = Array.from({ length: 2025 - 1900 + 1 }, (_, i) => {
-                const y = 2025 - i;
-                return { value: y, label: String(y) };
-            });
-
-            populateBirthdayColumn('nv-bday-col-month', months, bdayWheelState.month, (val) => {
-                bdayWheelState.month = val;
-                highlightSelectedInColumn('nv-bday-col-month', val - 1);
-                rebuildDayColumn(false);
-                updateBirthdayModalPreview();
-            });
-            rebuildDayColumn(false);
-            populateBirthdayColumn('nv-bday-col-year', years, bdayWheelState.year, (val) => {
-                bdayWheelState.year = val;
-                highlightSelectedInColumn('nv-bday-col-year', 2025 - val);
-                rebuildDayColumn(false);
-                updateBirthdayModalPreview();
-            });
-
-            bindWheelColumnScroll('nv-bday-col-month', 'month');
-            bindWheelColumnScroll('nv-bday-col-day', 'day');
-            bindWheelColumnScroll('nv-bday-col-year', 'year');
-
-            updateBirthdayModalPreview();
-            document.getElementById('nv-bday-modal').classList.add('open');
-        }
-
-        function closeBirthdayModal() {
-            document.getElementById('nv-bday-modal').classList.remove('open');
-        }
-
-        function clearBirthdayPicker() {
-            document.getElementById('edit-birthday').value = '';
-            syncBirthdayTriggerLabel();
-            closeBirthdayModal();
-        }
-
-        function confirmBirthdayModal() {
-            const y = String(bdayWheelState.year).padStart(4, '0');
-            const m = String(bdayWheelState.month).padStart(2, '0');
-            const d = String(bdayWheelState.day).padStart(2, '0');
-            document.getElementById('edit-birthday').value = `${y}-${m}-${d}`;
-            syncBirthdayTriggerLabel();
-            closeBirthdayModal();
-        }
-
-        // ===== CROP & DRAG ENGINE (PFP + BANNER) =====
-        function clampCrop(crop, maxOffset = 75) {
-            const scale = Math.max(1, Math.min(3, Number(crop.scale) || 1));
-            const dynamicLimit = maxOffset * Math.min(1.6, 0.55 + (scale - 1) * 0.75);
+        function buildProfileSharePayload(u) {
             return {
-                scale,
-                x: Math.max(-dynamicLimit, Math.min(dynamicLimit, Number(crop.x) || 0)),
-                y: Math.max(-dynamicLimit, Math.min(dynamicLimit, Number(crop.y) || 0))
+                username: u.username || '',
+                displayName: getDisplayName(u, u.username),
+                bio: String(u.bio || '').slice(0, 120),
+                pfpUrl: u.pfp_url || '',
+                verified: Number(u.verified) || 0
             };
         }
 
-        function applyPfpCropTransform() {
-            const img = document.getElementById('pfp-crop-img');
-            const zoomRow = document.getElementById('pfp-zoom-row');
-            const resetBtn = document.getElementById('pfp-reset-crop-btn');
-            const slider = document.getElementById('pfp-zoom-slider');
-            const zoomLabel = document.getElementById('pfp-zoom-value');
-            if (!img) return;
-            pfpCrop = clampCrop(pfpCrop, 68);
-            img.style.transform = `translate(calc(-50% + ${pfpCrop.x}px), calc(-50% + ${pfpCrop.y}px)) scale(${pfpCrop.scale})`;
-            if (slider) slider.value = String(pfpCrop.scale);
-            if (zoomLabel) zoomLabel.textContent = `${pfpCrop.scale.toFixed(1)}×`;
-            const hasSrc = Boolean(img.getAttribute('src'));
-            if (zoomRow) zoomRow.style.display = hasSrc ? 'flex' : 'none';
-            if (resetBtn) resetBtn.style.display = (pfpCrop.scale !== 1 || pfpCrop.x !== 0 || pfpCrop.y !== 0) ? 'inline-block' : 'none';
+        function ensureShareProfileModal() {
+            let overlay = document.getElementById('share-profile-overlay');
+            if (overlay) return overlay;
+
+            overlay = document.createElement('div');
+            overlay.id = 'share-profile-overlay';
+            overlay.className = 'ugc-overlay';
+            overlay.innerHTML = `
+                <div class="ugc-dialog-box">
+                    <div class="ugc-dialog-head">
+                        <span>Share Profile</span>
+                        <span style="cursor:pointer;" id="share-profile-close">✕</span>
+                    </div>
+                    <div class="ugc-dialog-body">
+                        <div id="share-profile-summary" class="share-post-preview"></div>
+                        <input type="text" id="share-profile-search" placeholder="Search friends..." style="padding:8px 10px; border:1px solid #ccc; border-radius:6px; font-size:13px;">
+                        <div id="share-profile-list" class="share-friends-list">
+                            <div style="text-align:center; padding:14px; color:#666;">Loading friends...</div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+                            <button type="button" id="share-profile-copy-btn" class="ugc-btn ugc-btn-cancel">Copy Link</button>
+                            <button type="button" id="share-profile-done-btn" class="ugc-btn ugc-btn-cancel">Done</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const closeModal = () => { overlay.style.display = 'none'; };
+            document.getElementById('share-profile-close').addEventListener('click', closeModal);
+            document.getElementById('share-profile-done-btn').addEventListener('click', closeModal);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+
+            document.getElementById('share-profile-search').addEventListener('input', (e) => {
+                renderShareProfileFriends(e.target.value.trim().toLowerCase());
+            });
+
+            document.getElementById('share-profile-copy-btn').addEventListener('click', () => {
+                const u = profileData && profileData.user;
+                if (!u) return;
+                const handle = u.username || u.email;
+                const base = window.location.href.split('?')[0].split('#')[0];
+                copyPostLinkFallback(`${base}?user=${encodeURIComponent(handle)}`);
+            });
+
+            return overlay;
         }
 
-        function resetPfpCrop() {
-            pfpCrop = { scale: 1, x: 0, y: 0 };
-            applyPfpCropTransform();
-        }
+        function renderShareProfileFriends(filterText = '') {
+            const listEl = document.getElementById('share-profile-list');
+            const u = profileData && profileData.user;
+            if (!listEl || !u) return;
 
-        function applyBannerCropTransform() {
-            const img = document.getElementById('edit-banner-img');
-            const controls = document.getElementById('banner-crop-controls');
-            const resetBtn = document.getElementById('banner-reset-crop-btn');
-            const slider = document.getElementById('banner-zoom-slider');
-            const zoomLabel = document.getElementById('banner-zoom-value');
-            const box = document.getElementById('edit-banner-box');
-            const hint = document.getElementById('banner-edit-hint');
-            if (!img) return;
-            bannerCrop = clampCrop(bannerCrop, 80);
-            img.style.transform = `translate(calc(-50% + ${bannerCrop.x}px), calc(-50% + ${bannerCrop.y}px)) scale(${bannerCrop.scale})`;
-            if (slider) slider.value = String(bannerCrop.scale);
-            if (zoomLabel) zoomLabel.textContent = `${bannerCrop.scale.toFixed(1)}×`;
-            const hasBanner = !removeBannerFlag && Boolean(img.getAttribute('src')) && img.style.display !== 'none';
-            if (controls) controls.style.display = hasBanner ? 'flex' : 'none';
-            if (box) box.classList.toggle('interactive', hasBanner);
-            if (hint) hint.style.display = hasBanner ? 'block' : 'none';
-            if (resetBtn) {
-                const changed = bannerCrop.scale !== originalBannerCrop.scale || bannerCrop.x !== originalBannerCrop.x || bannerCrop.y !== originalBannerCrop.y;
-                resetBtn.style.display = (hasBanner && changed) ? 'inline-block' : 'none';
-            }
-            applyBannerTransformToProfileHeader();
-        }
+            const profileEmail = String(u.email || '').toLowerCase();
+            const friends = (Array.isArray(_shareProfileFriends) ? _shareProfileFriends : [])
+                .filter(f => String(f.email || '').toLowerCase() !== profileEmail);
 
-        function applyBannerTransformToProfileHeader() {
-            const img = document.getElementById('tiktok-banner-img');
-            if (!img || img.style.display === 'none') return;
-            if (currentProfileBannerIsGif) {
-                img.style.transform = 'none';
-                img.style.objectPosition = 'center center';
+            const filtered = filterText
+                ? friends.filter(f =>
+                    getDisplayName(f).toLowerCase().includes(filterText) ||
+                    (f.username || '').toLowerCase().includes(filterText) ||
+                    (f.email || '').toLowerCase().includes(filterText)
+                )
+                : friends;
+
+            if (!filtered.length) {
+                listEl.innerHTML = `<p style="color:#666; text-align:center; padding:12px;">${friends.length ? 'No matching friends.' : 'No friends to share with yet. Add friends first.'}</p>`;
                 return;
             }
-            const c = clampCrop(bannerCrop, 80);
-            img.style.transform = `translate(${c.x * 0.55}px, ${c.y * 0.55}px) scale(${c.scale})`;
+
+            listEl.innerHTML = '';
+            for (const friend of filtered) {
+                const friendLabel = getDisplayName(friend, friend.email);
+                const friendSeed = friend.username || friend.email || friendLabel;
+                const friendAvatarSrc = getAvatarSrc(friend.pfp_url, friendSeed);
+                const row = document.createElement('div');
+                row.className = 'share-friend-row';
+                row.innerHTML = `
+                    <div class="share-friend-meta">
+                        <img class="share-friend-avatar" src="${escapeHtml(friendAvatarSrc)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(friendSeed)}');">
+                        <span class="share-friend-name">${escapeHtml(friendLabel)}${renderVerifiedBadge(friend.verified)}</span>
+                    </div>
+                    <button type="button" class="share-friend-send-btn">Send</button>
+                `;
+                const btn = row.querySelector('.share-friend-send-btn');
+                btn.addEventListener('click', async () => {
+                    const target = profileData && profileData.user;
+                    if (!target) return;
+                    btn.disabled = true;
+                    btn.innerText = 'Sending...';
+                    try {
+                        const content = PROFILE_SHARE_PREFIX + JSON.stringify(buildProfileSharePayload(target));
+                        const res = await fetch(`${WORKER_ORIGIN}/api/messages/send`, {
+                            method: 'POST',
+                            headers: authHeaders({ 'Content-Type': 'application/json' }),
+                            body: JSON.stringify({ receiverEmail: friend.email, content })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Could not share profile');
+                        btn.innerText = 'Sent ✓';
+                        showToast(`Profile shared with ${friendLabel}`);
+                    } catch (err) {
+                        btn.disabled = false;
+                        btn.innerText = 'Send';
+                        showToast(err.message);
+                    }
+                });
+                listEl.appendChild(row);
+            }
+        }
+
+        async function openShareProfileModal() {
+            if (!sessionUser || !sessionUser.email) return promptSignup('share profiles with friends');
+            const u = profileData && profileData.user;
+            if (!u) return;
+
+            pauseAllVideos();
+            const modal = ensureShareProfileModal();
+            const summaryEl = document.getElementById('share-profile-summary');
+            const searchEl = document.getElementById('share-profile-search');
+            const listEl = document.getElementById('share-profile-list');
+
+            const name = getDisplayName(u, u.username);
+            summaryEl.innerHTML = `<strong>${escapeHtml(name)}</strong>${u.username ? ` <span style="opacity:0.7;">@${escapeHtml(u.username)}</span>` : ''}`;
+            searchEl.value = '';
+            listEl.innerHTML = `<div style="text-align:center; padding:14px; color:#666;">Loading friends...</div>`;
+            modal.style.display = 'flex';
+
+            try {
+                _shareProfileFriends = await ensureFriendsLoaded(true);
+                renderShareProfileFriends('');
+            } catch (err) {
+                listEl.innerHTML = `<p style="color:#ef4444; text-align:center; padding:12px;">${escapeHtml(err.message || 'Failed to load friends')}</p>`;
+            }
+        }
+
+        // ===== EDIT PROFILE DRAWER + PFP CROPPER + BANNER EDITOR STATE =====
+        const CROP_VIEW_SIZE = 176;
+        let _pfpCropState = {
+            hasUploadedImage: false,
+            objectUrl: null,
+            naturalWidth: 0,
+            naturalHeight: 0,
+            baseScale: 1,
+            zoom: 1,
+            offsetX: 0,
+            offsetY: 0,
+            dragging: false,
+            lastPointerX: 0,
+            lastPointerY: 0
+        };
+
+        let _bannerState = {
+            hasNewFile: false,
+            isAnimatedGif: false,
+            removed: false,
+            objectUrl: null,
+            naturalWidth: 0,
+            naturalHeight: 0,
+            baseScale: 1,
+            zoom: 1,
+            offsetX: 0,
+            offsetY: 0,
+            dragging: false,
+            lastPointerX: 0,
+            lastPointerY: 0
+        };
+
+        let _initialEditSnapshot = {
+            displayName: '',
+            username: '',
+            bio: '',
+            birthday: ''
+        };
+
+        function parseBannerUrlWithFraming(rawUrl) {
+            const str = String(rawUrl || '').trim();
+            if (!str) return { cleanUrl: '', framing: null };
+            const hashIdx = str.indexOf('#nvbanner=');
+            if (hashIdx === -1) return { cleanUrl: str, framing: null };
+            const cleanUrl = str.slice(0, hashIdx);
+            const params = new URLSearchParams(str.slice(hashIdx + 10));
+            return {
+                cleanUrl,
+                framing: {
+                    zoom: Math.max(1, Math.min(3, parseFloat(params.get('z')) || 1)),
+                    rx: Math.max(-1, Math.min(1, parseFloat(params.get('rx')) || 0)),
+                    ry: Math.max(-1, Math.min(1, parseFloat(params.get('ry')) || 0))
+                }
+            };
+        }
+
+        function isGifSource(url) {
+            return /\.gif(?:$|[?#])/i.test(String(url || '').trim()) || /^data:image\/gif/i.test(String(url || '').trim());
+        }
+
+        function applySavedBannerFraming(imgEl, framing) {
+            if (!imgEl) return;
+            if (!framing || (framing.zoom === 1 && framing.rx === 0 && framing.ry === 0)) {
+                imgEl.style.objectPosition = 'center center';
+                imgEl.style.transform = '';
+                return;
+            }
+            const posX = 50 - framing.rx * 50;
+            const posY = 50 - framing.ry * 50;
+            imgEl.style.objectPosition = `${posX.toFixed(1)}% ${posY.toFixed(1)}%`;
+            imgEl.style.transform = framing.zoom > 1 ? `scale(${framing.zoom})` : '';
+        }
+
+        function clearUploadedPfpObjectUrl() {
+            if (_pfpCropState.objectUrl) {
+                URL.revokeObjectURL(_pfpCropState.objectUrl);
+                _pfpCropState.objectUrl = null;
+            }
+        }
+
+        function clearBannerObjectUrl() {
+            if (_bannerState.objectUrl) {
+                URL.revokeObjectURL(_bannerState.objectUrl);
+                _bannerState.objectUrl = null;
+            }
+        }
+
+        function getBannerBoxDimensions() {
+            const box = document.getElementById('edit-banner-box');
+            if (box && box.clientWidth > 0 && box.clientHeight > 0) {
+                return { w: box.clientWidth, h: box.clientHeight };
+            }
+            return { w: 520, h: Math.round(520 * (156 / 680)) };
+        }
+
+        function clampBannerOffsets() {
+            const natW = _bannerState.naturalWidth;
+            const natH = _bannerState.naturalHeight;
+            if (!natW || !natH) {
+                _bannerState.offsetX = 0;
+                _bannerState.offsetY = 0;
+                return;
+            }
+            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+            const scale = _bannerState.baseScale * _bannerState.zoom;
+            const drawnW = natW * scale;
+            const drawnH = natH * scale;
+            const maxX = Math.max(0, (drawnW - viewW) / 2);
+            const maxY = Math.max(0, (drawnH - viewH) / 2);
+            _bannerState.offsetX = Math.max(-maxX, Math.min(maxX, _bannerState.offsetX));
+            _bannerState.offsetY = Math.max(-maxY, Math.min(maxY, _bannerState.offsetY));
+        }
+
+        function renderBannerCropTransform() {
+            const img = document.getElementById('edit-banner-img');
+            const slider = document.getElementById('banner-zoom-slider');
+            const zoomLabel = document.getElementById('banner-zoom-value');
+            if (!img) return;
+
+            if (!_bannerState.hasNewFile) {
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'cover';
+                img.style.transform = 'translate(-50%, -50%)';
+                return;
+            }
+
+            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+            if (_bannerState.naturalWidth && _bannerState.naturalHeight) {
+                _bannerState.baseScale = Math.max(viewW / _bannerState.naturalWidth, viewH / _bannerState.naturalHeight);
+                clampBannerOffsets();
+                const scale = _bannerState.baseScale * _bannerState.zoom;
+                img.style.width = `${_bannerState.naturalWidth}px`;
+                img.style.height = `${_bannerState.naturalHeight}px`;
+                img.style.objectFit = 'fill';
+                img.style.transform = `translate(-50%, -50%) translate(${_bannerState.offsetX}px, ${_bannerState.offsetY}px) scale(${scale})`;
+            }
+
+            if (slider) slider.value = String(_bannerState.zoom);
+            if (zoomLabel) zoomLabel.innerText = `${_bannerState.zoom.toFixed(1)}×`;
         }
 
         function resetBannerCrop() {
-            bannerCrop = { ...originalBannerCrop };
-            applyBannerCropTransform();
+            _bannerState.zoom = 1;
+            _bannerState.offsetX = 0;
+            _bannerState.offsetY = 0;
+            renderBannerCropTransform();
         }
 
-        function initCropInteractions() {
-            const pfpBox = document.getElementById('pfp-crop-viewport');
-            const pfpSlider = document.getElementById('pfp-zoom-slider');
-            if (pfpBox && !pfpBox.dataset.cropBound) {
-                pfpBox.dataset.cropBound = '1';
-                let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
-                pfpBox.addEventListener('pointerdown', (e) => {
-                    if (!document.getElementById('pfp-crop-img').getAttribute('src')) return;
-                    dragging = true;
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    origX = pfpCrop.x;
-                    origY = pfpCrop.y;
-                    pfpBox.setPointerCapture(e.pointerId);
-                });
-                pfpBox.addEventListener('pointermove', (e) => {
-                    if (!dragging) return;
-                    pfpCrop.x = origX + (e.clientX - startX);
-                    pfpCrop.y = origY + (e.clientY - startY);
-                    applyPfpCropTransform();
-                });
-                const endDrag = () => { dragging = false; };
-                pfpBox.addEventListener('pointerup', endDrag);
-                pfpBox.addEventListener('pointercancel', endDrag);
-            }
-            if (pfpSlider && !pfpSlider.dataset.bound) {
-                pfpSlider.dataset.bound = '1';
-                pfpSlider.addEventListener('input', () => {
-                    pfpCrop.scale = parseFloat(pfpSlider.value) || 1;
-                    applyPfpCropTransform();
-                });
-            }
+        function setEditBannerPreview(src, hasImg, isEditable = false, isGif = false) {
+            const box = document.getElementById('edit-banner-box');
+            const img = document.getElementById('edit-banner-img');
+            const emptyEl = document.getElementById('edit-banner-empty');
+            const remBtn = document.getElementById('edit-remove-banner-btn');
+            const controls = document.getElementById('banner-crop-controls');
+            const resetBtn = document.getElementById('banner-reset-crop-btn');
+            const hintEl = document.getElementById('banner-edit-hint');
+            const gifBadge = document.getElementById('banner-gif-badge');
+            if (!img || !emptyEl || !remBtn) return;
 
-            const bannerBox = document.getElementById('edit-banner-box');
-            const bannerSlider = document.getElementById('banner-zoom-slider');
-            if (bannerBox && !bannerBox.dataset.cropBound) {
-                bannerBox.dataset.cropBound = '1';
-                let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
-                bannerBox.addEventListener('pointerdown', (e) => {
-                    if (!bannerBox.classList.contains('interactive')) return;
-                    dragging = true;
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    origX = bannerCrop.x;
-                    origY = bannerCrop.y;
-                    bannerBox.setPointerCapture(e.pointerId);
-                });
-                bannerBox.addEventListener('pointermove', (e) => {
-                    if (!dragging) return;
-                    bannerCrop.x = origX + (e.clientX - startX);
-                    bannerCrop.y = origY + (e.clientY - startY);
-                    applyBannerCropTransform();
-                });
-                const endBannerDrag = () => { dragging = false; };
-                bannerBox.addEventListener('pointerup', endBannerDrag);
-                bannerBox.addEventListener('pointercancel', endBannerDrag);
-            }
-            if (bannerSlider && !bannerSlider.dataset.bound) {
-                bannerSlider.dataset.bound = '1';
-                bannerSlider.addEventListener('input', () => {
-                    bannerCrop.scale = parseFloat(bannerSlider.value) || 1;
-                    applyBannerCropTransform();
-                });
+            if (box) box.classList.toggle('interactive', isEditable);
+            if (controls) controls.style.display = isEditable ? 'flex' : 'none';
+            if (resetBtn) resetBtn.style.display = isEditable ? 'inline-block' : 'none';
+            if (hintEl) hintEl.style.display = isEditable ? 'inline-block' : 'none';
+            if (gifBadge) gifBadge.style.display = (hasImg && isGif) ? 'inline-block' : 'none';
+
+            _bannerState.zoom = 1;
+            _bannerState.offsetX = 0;
+            _bannerState.offsetY = 0;
+
+            if (hasImg && src) {
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'cover';
+                img.style.transform = 'translate(-50%, -50%)';
+
+                img.onload = () => {
+                    const { w: viewW, h: viewH } = getBannerBoxDimensions();
+                    const natW = img.naturalWidth || viewW;
+                    const natH = img.naturalHeight || viewH;
+                    _bannerState.naturalWidth = natW;
+                    _bannerState.naturalHeight = natH;
+                    _bannerState.baseScale = isEditable ? Math.max(viewW / natW, viewH / natH) : 1;
+                    renderBannerCropTransform();
+                };
+                img.src = src;
+                img.style.display = 'block';
+                emptyEl.style.display = 'none';
+                remBtn.style.display = 'inline-block';
+            } else {
+                img.removeAttribute('src');
+                img.style.display = 'none';
+                emptyEl.style.display = 'inline';
+                remBtn.style.display = 'none';
             }
         }
 
-        function bakeCroppedImage(imgEl, crop, outputSize, isCircle) {
+        function handleBannerFileChange(input) {
+            const file = input && input.files && input.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select an image or GIF file for the banner.');
+                input.value = '';
+                return;
+            }
+            clearBannerObjectUrl();
+            const url = URL.createObjectURL(file);
+            const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
+            _bannerState.objectUrl = url;
+            _bannerState.hasNewFile = true;
+            _bannerState.isAnimatedGif = isGif;
+            _bannerState.removed = false;
+            setEditBannerPreview(url, true, true, isGif);
+        }
+
+        function removeBannerSelection() {
+            clearBannerObjectUrl();
+            const inp = document.getElementById('edit-banner-file');
+            if (inp) inp.value = '';
+            _bannerState.hasNewFile = false;
+            _bannerState.isAnimatedGif = false;
+            _bannerState.removed = true;
+            setEditBannerPreview('', false, false, false);
+        }
+
+        async function exportEditedBannerFile(originalFile) {
+            if (!_bannerState.hasNewFile || !originalFile) return null;
+
+            if (_bannerState.isAnimatedGif || originalFile.type === 'image/gif') {
+                return originalFile;
+            }
+
+            const img = document.getElementById('edit-banner-img');
+            if (!img || !img.complete || !_bannerState.naturalWidth) {
+                return await compressImage(originalFile, 1600, 0.86);
+            }
+
+            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+            const outW = 1600;
+            const outH = Math.round(outW * (156 / 680));
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+
+            const ratio = outW / viewW;
+            const scale = _bannerState.baseScale * _bannerState.zoom;
+            const drawnW = _bannerState.naturalWidth * scale * ratio;
+            const drawnH = _bannerState.naturalHeight * scale * ratio;
+            const centerX = outW / 2 + _bannerState.offsetX * ratio;
+            const centerY = outH / 2 + _bannerState.offsetY * ratio;
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, outW, outH);
+            ctx.drawImage(
+                img,
+                centerX - drawnW / 2,
+                centerY - drawnH / 2,
+                drawnW,
+                drawnH
+            );
+
             return new Promise((resolve) => {
-                if (!imgEl || !imgEl.complete || !imgEl.naturalWidth) return resolve(null);
-                try {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = outputSize.width;
-                    canvas.height = outputSize.height;
-                    const ctx = canvas.getContext('2d');
-                    if (isCircle) {
-                        ctx.beginPath();
-                        ctx.arc(outputSize.width / 2, outputSize.height / 2, outputSize.width / 2, 0, Math.PI * 2);
-                        ctx.clip();
-                    }
-                    const natW = imgEl.naturalWidth;
-                    const natH = imgEl.naturalHeight;
-                    const coverScale = Math.max(outputSize.width / natW, outputSize.height / natH);
-                    const drawW = natW * coverScale * crop.scale;
-                    const drawH = natH * coverScale * crop.scale;
-                    const offsetFactor = outputSize.width / (isCircle ? 176 : 680);
-                    const dx = (outputSize.width - drawW) / 2 + crop.x * offsetFactor;
-                    const dy = (outputSize.height - drawH) / 2 + crop.y * offsetFactor;
-                    ctx.drawImage(imgEl, dx, dy, drawW, drawH);
-                    canvas.toBlob((blob) => {
-                        if (!blob) return resolve(null);
-                        resolve(new File([blob], isCircle ? 'avatar.jpg' : 'banner.jpg', { type: 'image/jpeg' }));
-                    }, 'image/jpeg', 0.88);
-                } catch (e) {
-                    resolve(null);
-                }
+                canvas.toBlob((blob) => {
+                    if (!blob) return resolve(null);
+                    resolve(new File([blob], `banner-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+                }, 'image/jpeg', 0.88);
             });
-        }
-
-        // ===== LONG-PRESS PFP PREVIEW =====
-        function attachPfpLongPress(el, getSrcFn) {
-            if (!el || el.dataset.longPressBound) return;
-            el.dataset.longPressBound = '1';
-            let timer = null, triggered = false;
-            const start = (e) => {
-                triggered = false;
-                clearTimeout(timer);
-                timer = setTimeout(() => {
-                    triggered = true;
-                    const src = getSrcFn();
-                    if (src) openPfpPreview(src);
-                }, 420);
-            };
-            const cancel = () => { clearTimeout(timer); };
-            el.addEventListener('pointerdown', start);
-            el.addEventListener('pointerup', cancel);
-            el.addEventListener('pointercancel', cancel);
-            el.addEventListener('pointerleave', cancel);
-            el.addEventListener('contextmenu', (e) => {
-                e.preventDefault();
-                const src = getSrcFn();
-                if (src) openPfpPreview(src);
-            });
-            el.addEventListener('click', (e) => {
-                if (triggered) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    triggered = false;
-                }
-            }, true);
-        }
-
-        function openPfpPreview(src) {
-            const overlay = document.getElementById('pfp-preview-overlay');
-            const img = document.getElementById('pfp-preview-img');
-            img.src = src;
-            overlay.classList.add('open');
-            overlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closePfpPreview() {
-            const overlay = document.getElementById('pfp-preview-overlay');
-            overlay.classList.remove('open');
-            overlay.setAttribute('aria-hidden', 'true');
-        }
-
-        function handleProfileBannerClick() {
-            if (currentProfileBannerUrl) {
-                openBannerPreview(currentProfileBannerUrl);
-            } else if (isViewingSelf) {
-                openEditModal();
-            }
         }
 
         function openBannerPreview(src) {
+            if (!src) return;
+            pauseAllVideos();
+            const { cleanUrl } = parseBannerUrlWithFraming(src);
             const overlay = document.getElementById('banner-preview-overlay');
             const img = document.getElementById('banner-preview-img');
-            if (!overlay || !img || !src) return;
-            img.src = src;
-            overlay.classList.add('open');
+            if (!overlay || !img) return;
+            img.src = cleanUrl;
             overlay.setAttribute('aria-hidden', 'false');
+            overlay.classList.add('open');
         }
 
         function closeBannerPreview() {
@@ -1553,618 +1872,1158 @@
             overlay.setAttribute('aria-hidden', 'true');
         }
 
-        function renderBannerSection(userData, isSelf) {
-            const wrap = document.getElementById('tiktok-banner-wrap');
-            const img = document.getElementById('tiktok-banner-img');
-            const emptyEl = document.getElementById('tiktok-banner-empty');
-            const chip = document.getElementById('tiktok-banner-chip');
-            if (!wrap || !img || !emptyEl || !chip) return;
-
-            const rawBanner = getBannerSrc(userData.banner_url || userData.banner || '');
-            currentProfileBannerUrl = rawBanner;
-            currentProfileBannerIsGif = isGifUrlOrFile(rawBanner, null);
-
-            const savedCrop = userData.banner_crop || {};
-            originalBannerCrop = clampCrop({
-                scale: savedCrop.scale ?? userData.banner_scale ?? 1,
-                x: savedCrop.x ?? userData.banner_x ?? 0,
-                y: savedCrop.y ?? userData.banner_y ?? 0
-            }, 80);
-            bannerCrop = { ...originalBannerCrop };
-
-            wrap.style.display = 'block';
-            if (rawBanner) {
-                img.src = rawBanner;
-                img.style.display = 'block';
-                emptyEl.style.display = 'none';
-                applyBannerTransformToProfileHeader();
-                chip.style.display = isSelf ? 'inline-block' : 'none';
-                chip.textContent = 'Change banner';
-            } else {
-                img.removeAttribute('src');
-                img.style.display = 'none';
-                img.style.transform = 'none';
-                emptyEl.style.display = isSelf ? 'flex' : 'none';
-                chip.style.display = 'none';
+        function handleProfileBannerClick() {
+            const u = profileData && profileData.user;
+            const src = getBannerSrc(u && (u.banner_url || u.bannerUrl));
+            if (src) {
+                openBannerPreview(src);
+            } else if (sessionUser && u && u.email && sessionUser.email.toLowerCase() === u.email.toLowerCase()) {
+                openEditModal();
             }
         }
 
-        // ===== DRAWERS & UNSAVED CHANGES GUARD =====
-        function openFollowDrawer(title, usersList) {
-            document.getElementById('follow-drawer-title').innerText = title;
-            const body = document.getElementById('follow-drawer-body');
-            if (!usersList || !usersList.length) {
-                body.innerHTML = `<p style="color:#666;padding:20px;text-align:center;">No ${title.toLowerCase()} yet.</p>`;
-            } else {
-                const viewer = getSessionUser();
-                const myFollowing = new Set((currentProfileUser && isViewingSelf && currentProfileUser.following || []).map(u => (u.email || '').toLowerCase()));
-                body.innerHTML = usersList.map(u => {
-                    const name = getDisplayName(u, u.username || u.email);
-                    const seed = u.username || u.email || name;
-                    const avatar = getAvatarSrc(u.pfp_url, seed);
-                    const target = encodeURIComponent(u.username || u.email);
-                    const isSelfRow = viewer && viewer.email && u.email && viewer.email.toLowerCase() === u.email.toLowerCase();
-                    const followingRow = myFollowing.has((u.email || '').toLowerCase());
-                    return `
-                        <div class="follow-list-row">
-                            <div class="follow-user-link" onclick="window.location.href='profile.html?user=${target}'">
-                                <img class="follow-list-avatar" src="${escapeHtml(avatar)}" alt="" onerror="applyAvatarFallback(this, '${escapeHtml(seed)}');">
-                                <div style="min-width:0;">
-                                    <div style="font-weight:700;font-size:13px;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div>
-                                    <div style="color:#666;font-size:11px;">@${escapeHtml(u.username || '')}</div>
-                                </div>
-                            </div>
-                            ${!isSelfRow && viewer && viewer.email ? `<button type="button" class="follow-toggle-btn ${followingRow ? 'is-following' : 'not-following'}" onclick="toggleFollowFromDrawer('${escapeHtml(u.email)}', this)">${followingRow ? 'Following' : 'Follow'}</button>` : ''}
-                        </div>
-                    `;
-                }).join('');
-            }
-            const drawer = document.getElementById('follow-drawer');
-            drawer.classList.add('open');
-            drawer.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeFollowDrawer() {
-            const drawer = document.getElementById('follow-drawer');
-            drawer.classList.remove('open');
-            drawer.setAttribute('aria-hidden', 'true');
-        }
-
-        async function toggleFollowFromDrawer(targetEmail, btnEl) {
-            const viewer = getSessionUser();
-            if (!viewer || !viewer.email) return promptSignup('follow users');
-            btnEl.disabled = true;
-            try {
-                const res = await fetch(`${WORKER_ORIGIN}/api/follow/toggle`, {
-                    method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ targetEmail })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to update follow');
-                const nowFollowing = !!data.following;
-                btnEl.textContent = nowFollowing ? 'Following' : 'Follow';
-                btnEl.className = `follow-toggle-btn ${nowFollowing ? 'is-following' : 'not-following'}`;
-                await loadProfilePage();
-            } catch (err) {
-                showToast(err.message);
-            } finally {
-                btnEl.disabled = false;
-            }
-        }
-
-        function openFriendshipDrawer() {
-            if (!currentFriendshipData || !currentFriendshipData.are_friends) return;
-            const viewer = getSessionUser();
-            const other = currentProfileUser;
-            if (!viewer || !other) return;
-
-            const myName = getDisplayName(viewer, viewer.username || viewer.email);
-            const otherName = getDisplayName(other, other.username || other.email);
-            const mySeed = viewer.username || viewer.email || myName;
-            const otherSeed = other.username || other.email || otherName;
-            const myAvatar = getAvatarSrc(viewer.pfp_url, mySeed);
-            const otherAvatar = getAvatarSrc(other.pfp_url, otherSeed);
-
-            const sinceDate = currentFriendshipData.friends_since
-                ? new Date(currentFriendshipData.friends_since).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-                : 'Recently';
-
-            const stats = currentFriendshipData.stats || {};
-            const body = document.getElementById('friendship-drawer-body');
-            body.innerHTML = `
-                <div class="friendship-pfp-duo">
-                    <img class="friendship-pfp-large friendship-pfp-left" src="${escapeHtml(myAvatar)}" alt="${escapeHtml(myName)}" onerror="applyAvatarFallback(this, '${escapeHtml(mySeed)}');">
-                    <img class="friendship-pfp-large friendship-pfp-right" src="${escapeHtml(otherAvatar)}" alt="${escapeHtml(otherName)}" onerror="applyAvatarFallback(this, '${escapeHtml(otherSeed)}');">
-                    <div class="friendship-amp-badge" aria-hidden="true">&amp;</div>
-                </div>
-                <div class="friendship-since-heading">${escapeHtml(myName)} &amp; ${escapeHtml(otherName)} — Friends since ${escapeHtml(sinceDate)}</div>
-                <div class="friendship-stats-stack">
-                    <div class="friendship-stat-card" data-delay="0">
-                        <div class="friendship-stat-number">${Number(stats.messages_exchanged || 0).toLocaleString()}</div>
-                        <div class="friendship-stat-label">Messages exchanged</div>
-                    </div>
-                    <div class="friendship-stat-card" data-delay="120">
-                        <div class="friendship-stat-number">${Number(stats.posts_shared || 0).toLocaleString()}</div>
-                        <div class="friendship-stat-label">Posts shared</div>
-                    </div>
-                    <div class="friendship-stat-card" data-delay="240">
-                        <div class="friendship-stat-number">${Number(stats.mutual_friends || 0).toLocaleString()}</div>
-                        <div class="friendship-stat-label">Mutual friends</div>
-                    </div>
-                </div>
-            `;
-
-            const drawer = document.getElementById('friendship-drawer');
-            drawer.classList.add('open');
-            drawer.setAttribute('aria-hidden', 'false');
-
-            requestAnimationFrame(() => {
-                drawer.querySelectorAll('.friendship-stat-card').forEach(card => {
-                    const delay = Number(card.getAttribute('data-delay') || 0);
-                    setTimeout(() => card.classList.add('visible'), delay);
-                });
-            });
-        }
-
-        function closeFriendshipDrawer() {
-            const drawer = document.getElementById('friendship-drawer');
-            drawer.classList.remove('open');
-            drawer.setAttribute('aria-hidden', 'true');
-            drawer.querySelectorAll('.friendship-stat-card').forEach(card => card.classList.remove('visible'));
-        }
-
-        function getCurrentEditSnapshot() {
-            return JSON.stringify({
-                displayName: (document.getElementById('edit-display-name').value || '').trim(),
-                username: (document.getElementById('edit-username').value || '').trim().toLowerCase(),
-                bio: (document.getElementById('edit-bio').value || '').trim(),
-                birthday: (document.getElementById('edit-birthday').value || '').trim(),
-                hasNewPfp: Boolean(selectedPfpFile),
-                hasNewBanner: Boolean(selectedBannerFile),
-                removeBannerFlag: Boolean(removeBannerFlag),
-                pfpCrop: { scale: pfpCrop.scale, x: Math.round(pfpCrop.x), y: Math.round(pfpCrop.y) },
-                bannerCrop: { scale: bannerCrop.scale, x: Math.round(bannerCrop.x), y: Math.round(bannerCrop.y) }
-            });
-        }
-
-        function hasUnsavedEditChanges() {
-            if (!editSnapshot) return false;
-            return getCurrentEditSnapshot() !== editSnapshot;
-        }
-
-        function openEditModal(focusBirthday = false) {
-            if (!currentProfileUser || !isViewingSelf) return;
-            initCropInteractions();
-            selectedPfpFile = null;
-            selectedBannerFile = null;
-            removeBannerFlag = false;
-            document.getElementById('edit-pfp-file').value = '';
-            document.getElementById('edit-banner-file').value = '';
-
-            document.getElementById('edit-display-name').value = getDisplayName(currentProfileUser);
-            document.getElementById('edit-username').value = currentProfileUser.username || '';
-            document.getElementById('edit-bio').value = currentProfileUser.bio || '';
-            document.getElementById('edit-birthday').value = currentProfileUser.birthday || '';
-            syncBirthdayTriggerLabel();
-
-            const pfpImg = document.getElementById('pfp-crop-img');
-            const pfpSeed = currentProfileUser.username || currentProfileUser.email || getDisplayName(currentProfileUser);
-            setPfpWithFallback(pfpImg, currentProfileUser.pfp_url, pfpSeed);
-            pfpCrop = { scale: 1, x: 0, y: 0 };
-            applyPfpCropTransform();
-
-            const bannerImg = document.getElementById('edit-banner-img');
-            const bannerEmpty = document.getElementById('edit-banner-empty');
-            const gifBadge = document.getElementById('banner-gif-badge');
-            const removeBannerBtn = document.getElementById('edit-remove-banner-btn');
-            const rawBanner = getBannerSrc(currentProfileUser.banner_url || currentProfileUser.banner || '');
-            const isGif = isGifUrlOrFile(rawBanner, null);
-
-            if (rawBanner) {
-                bannerImg.src = rawBanner;
-                bannerImg.style.display = 'block';
-                bannerEmpty.style.display = 'none';
-                gifBadge.style.display = isGif ? 'inline-block' : 'none';
-                removeBannerBtn.style.display = 'inline-block';
-            } else {
-                bannerImg.removeAttribute('src');
-                bannerImg.style.display = 'none';
-                bannerEmpty.style.display = 'block';
-                gifBadge.style.display = 'none';
-                removeBannerBtn.style.display = 'none';
-            }
-            bannerCrop = { ...originalBannerCrop };
-            applyBannerCropTransform();
-
-            editSnapshot = getCurrentEditSnapshot();
-
-            const drawer = document.getElementById('edit-profile-drawer');
-            drawer.classList.add('open');
-            drawer.setAttribute('aria-hidden', 'false');
-
-            if (focusBirthday) {
-                setTimeout(() => openBirthdayModal(), 220);
-            }
-        }
-
-        function forceCloseEditModal() {
-            const drawer = document.getElementById('edit-profile-drawer');
-            drawer.classList.remove('open');
-            drawer.setAttribute('aria-hidden', 'true');
-            editSnapshot = null;
-        }
-
-        function handleEditBackClick() {
-            if (hasUnsavedEditChanges()) {
-                document.getElementById('unsaved-changes-dialog').classList.add('open');
+        function clampCropOffsets() {
+            const natW = _pfpCropState.naturalWidth;
+            const natH = _pfpCropState.naturalHeight;
+            if (!natW || !natH) {
+                _pfpCropState.offsetX = 0;
+                _pfpCropState.offsetY = 0;
                 return;
             }
-            forceCloseEditModal();
+            const scale = _pfpCropState.baseScale * _pfpCropState.zoom;
+            const drawnW = natW * scale;
+            const drawnH = natH * scale;
+            const maxX = Math.max(0, (drawnW - CROP_VIEW_SIZE) / 2);
+            const maxY = Math.max(0, (drawnH - CROP_VIEW_SIZE) / 2);
+            _pfpCropState.offsetX = Math.max(-maxX, Math.min(maxX, _pfpCropState.offsetX));
+            _pfpCropState.offsetY = Math.max(-maxY, Math.min(maxY, _pfpCropState.offsetY));
+        }
+
+        function renderPfpCropTransform() {
+            const img = document.getElementById('pfp-crop-img');
+            const slider = document.getElementById('pfp-zoom-slider');
+            const zoomLabel = document.getElementById('pfp-zoom-value');
+            if (!img) return;
+
+            if (!_pfpCropState.hasUploadedImage) {
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'cover';
+                img.style.transform = 'translate(-50%, -50%)';
+                return;
+            }
+
+            clampCropOffsets();
+            const scale = _pfpCropState.baseScale * _pfpCropState.zoom;
+            if (_pfpCropState.naturalWidth && _pfpCropState.naturalHeight) {
+                img.style.width = `${_pfpCropState.naturalWidth}px`;
+                img.style.height = `${_pfpCropState.naturalHeight}px`;
+                img.style.objectFit = 'fill';
+                img.style.transform = `translate(-50%, -50%) translate(${_pfpCropState.offsetX}px, ${_pfpCropState.offsetY}px) scale(${scale})`;
+            } else {
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'cover';
+                img.style.transform = 'translate(-50%, -50%)';
+            }
+
+            if (slider) slider.value = String(_pfpCropState.zoom);
+            if (zoomLabel) zoomLabel.innerText = `${_pfpCropState.zoom.toFixed(1)}×`;
+        }
+
+        function resetPfpCrop() {
+            _pfpCropState.zoom = 1;
+            _pfpCropState.offsetX = 0;
+            _pfpCropState.offsetY = 0;
+            renderPfpCropTransform();
+        }
+
+        function setCropPreviewSource(src, isUploaded = false) {
+            const img = document.getElementById('pfp-crop-img');
+            const viewport = document.getElementById('pfp-crop-viewport');
+            const zoomRow = document.getElementById('pfp-zoom-row');
+            const resetBtn = document.getElementById('pfp-reset-crop-btn');
+            if (!img) return;
+
+            _pfpCropState.hasUploadedImage = isUploaded;
+            _pfpCropState.zoom = 1;
+            _pfpCropState.offsetX = 0;
+            _pfpCropState.offsetY = 0;
+
+            if (viewport) {
+                viewport.classList.toggle('interactive', isUploaded);
+            }
+            if (zoomRow) {
+                zoomRow.style.display = isUploaded ? 'flex' : 'none';
+            }
+            if (resetBtn) {
+                resetBtn.style.display = isUploaded ? 'inline-block' : 'none';
+            }
+
+            img.style.width = '100%';
+            img.style.height = '100%';
+            img.style.objectFit = 'cover';
+            img.style.transform = 'translate(-50%, -50%)';
+
+            img.onload = () => {
+                const natW = img.naturalWidth || CROP_VIEW_SIZE;
+                const natH = img.naturalHeight || CROP_VIEW_SIZE;
+                _pfpCropState.naturalWidth = natW;
+                _pfpCropState.naturalHeight = natH;
+                _pfpCropState.baseScale = isUploaded
+                    ? Math.max(CROP_VIEW_SIZE / natW, CROP_VIEW_SIZE / natH)
+                    : 1;
+                renderPfpCropTransform();
+            };
+            img.onerror = () => {
+                img.onerror = null;
+                _pfpCropState.naturalWidth = CROP_VIEW_SIZE;
+                _pfpCropState.naturalHeight = CROP_VIEW_SIZE;
+                _pfpCropState.baseScale = 1;
+                img.src = DEFAULT_PFP;
+                renderPfpCropTransform();
+            };
+            img.src = src || DEFAULT_PFP;
+        }
+
+        function handlePfpFileChange(input) {
+            const file = input && input.files && input.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select an image file.');
+                input.value = '';
+                return;
+            }
+            clearUploadedPfpObjectUrl();
+            const url = URL.createObjectURL(file);
+            _pfpCropState.objectUrl = url;
+            setCropPreviewSource(url, true);
+        }
+
+        async function exportCroppedPfpFile() {
+            const img = document.getElementById('pfp-crop-img');
+            if (!_pfpCropState.hasUploadedImage || !img || !img.complete) return null;
+
+            const outputSize = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = outputSize;
+            canvas.height = outputSize;
+            const ctx = canvas.getContext('2d');
+
+            const ratio = outputSize / CROP_VIEW_SIZE;
+            const scale = _pfpCropState.baseScale * _pfpCropState.zoom;
+            const drawnW = _pfpCropState.naturalWidth * scale * ratio;
+            const drawnH = _pfpCropState.naturalHeight * scale * ratio;
+            const centerX = outputSize / 2 + _pfpCropState.offsetX * ratio;
+            const centerY = outputSize / 2 + _pfpCropState.offsetY * ratio;
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, outputSize, outputSize);
+            ctx.drawImage(
+                img,
+                centerX - drawnW / 2,
+                centerY - drawnH / 2,
+                drawnW,
+                drawnH
+            );
+
+            return new Promise((resolve) => {
+                canvas.toBlob((blob) => {
+                    if (!blob) return resolve(null);
+                    resolve(new File([blob], `pfp-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+                }, 'image/jpeg', 0.88);
+            });
+        }
+
+        function hasUnsavedProfileChanges() {
+            if (_pfpCropState.hasUploadedImage || _bannerState.hasNewFile || _bannerState.removed) return true;
+            syncBirthdayPickerToHidden();
+            const curName = (document.getElementById('edit-display-name')?.value || '').trim();
+            const curUsername = (document.getElementById('edit-username')?.value || '').trim();
+            const curBio = (document.getElementById('edit-bio')?.value || '').trim();
+            const curBirthday = (document.getElementById('edit-birthday')?.value || '').trim();
+            return (
+                curName !== _initialEditSnapshot.displayName ||
+                curUsername !== _initialEditSnapshot.username ||
+                curBio !== _initialEditSnapshot.bio ||
+                curBirthday !== _initialEditSnapshot.birthday
+            );
+        }
+
+        function openUnsavedDialog() {
+            const dlg = document.getElementById('unsaved-changes-dialog');
+            if (dlg) dlg.classList.add('open');
         }
 
         function closeUnsavedDialog() {
-            document.getElementById('unsaved-changes-dialog').classList.remove('open');
+            const dlg = document.getElementById('unsaved-changes-dialog');
+            if (dlg) dlg.classList.remove('open');
         }
 
-        function confirmDiscardAndCloseEdit() {
+        function forceCloseEditDrawer() {
+            closeBirthdayModal();
             closeUnsavedDialog();
-            selectedPfpFile = null;
-            selectedBannerFile = null;
-            removeBannerFlag = false;
-            bannerCrop = { ...originalBannerCrop };
-            applyBannerCropTransform();
-            forceCloseEditModal();
+            const drawer = document.getElementById('edit-profile-drawer');
+            if (drawer) {
+                drawer.classList.remove('open');
+                drawer.setAttribute('aria-hidden', 'true');
+            }
+            const fileInput = document.getElementById('edit-pfp-file');
+            if (fileInput) fileInput.value = '';
+            const bannerInput = document.getElementById('edit-banner-file');
+            if (bannerInput) bannerInput.value = '';
+            clearUploadedPfpObjectUrl();
+            clearBannerObjectUrl();
+            _pfpCropState.hasUploadedImage = false;
+            _bannerState.hasNewFile = false;
+            _bannerState.isAnimatedGif = false;
+            _bannerState.removed = false;
+        }
+
+        function handleEditBackClick() {
+            if (hasUnsavedProfileChanges()) {
+                openUnsavedDialog();
+                return;
+            }
+            forceCloseEditDrawer();
         }
 
         async function confirmSaveAndCloseEdit() {
             closeUnsavedDialog();
             const form = document.getElementById('edit-profile-form');
-            if (typeof form.requestSubmit === 'function') {
+            if (form && typeof form.requestSubmit === 'function') {
                 form.requestSubmit();
             } else {
-                await saveProfileEdit(new Event('submit'));
+                await performProfileSave();
             }
         }
 
-        function handlePfpFileChange(input) {
-            const file = input.files && input.files[0];
-            if (!file) return;
-            selectedPfpFile = file;
-            const img = document.getElementById('pfp-crop-img');
-            img.src = URL.createObjectURL(file);
-            pfpCrop = { scale: 1, x: 0, y: 0 };
-            applyPfpCropTransform();
+        function confirmDiscardAndCloseEdit() {
+            forceCloseEditDrawer();
         }
 
-        function handleBannerFileChange(input) {
-            const file = input.files && input.files[0];
-            if (!file) return;
-            selectedBannerFile = file;
-            removeBannerFlag = false;
-            const img = document.getElementById('edit-banner-img');
-            const empty = document.getElementById('edit-banner-empty');
-            const gifBadge = document.getElementById('banner-gif-badge');
-            const removeBtn = document.getElementById('edit-remove-banner-btn');
-            const isGif = isGifUrlOrFile('', file);
+        function openEditModal(focusBirthday = false) {
+            if (!profileData || !profileData.user) return;
+            pauseAllVideos();
+            const u = profileData.user;
+            const nameVal = getDisplayName(u, u.username);
+            const usernameVal = u.username || '';
+            const bioVal = u.bio || '';
 
-            img.src = URL.createObjectURL(file);
-            img.style.display = 'block';
-            empty.style.display = 'none';
-            gifBadge.style.display = isGif ? 'inline-block' : 'none';
-            removeBtn.style.display = 'inline-block';
-
-            bannerCrop = { scale: 1, x: 0, y: 0 };
-            originalBannerCrop = { scale: 1, x: 0, y: 0 };
-            applyBannerCropTransform();
-        }
-
-        function removeBannerSelection() {
-            selectedBannerFile = null;
-            removeBannerFlag = true;
+            document.getElementById('edit-display-name').value = nameVal;
+            document.getElementById('edit-username').value = usernameVal;
+            document.getElementById('edit-bio').value = bioVal;
+            document.getElementById('edit-pfp-file').value = '';
             document.getElementById('edit-banner-file').value = '';
-            const img = document.getElementById('edit-banner-img');
-            const empty = document.getElementById('edit-banner-empty');
-            const gifBadge = document.getElementById('banner-gif-badge');
-            const removeBtn = document.getElementById('edit-remove-banner-btn');
-            img.removeAttribute('src');
-            img.style.display = 'none';
-            empty.style.display = 'block';
-            gifBadge.style.display = 'none';
-            removeBtn.style.display = 'none';
-            bannerCrop = { scale: 1, x: 0, y: 0 };
-            applyBannerCropTransform();
+
+            const birthdayVal = String(u.birthday || '').trim();
+            setBirthdayPickerValue(birthdayVal);
+            const normalizedBirthday = (document.getElementById('edit-birthday')?.value || '').trim();
+            _initialEditSnapshot = {
+                displayName: nameVal.trim(),
+                username: usernameVal.trim(),
+                bio: bioVal.trim(),
+                birthday: normalizedBirthday
+            };
+
+            clearUploadedPfpObjectUrl();
+            clearBannerObjectUrl();
+            _bannerState.hasNewFile = false;
+            _bannerState.isAnimatedGif = false;
+            _bannerState.removed = false;
+
+            const rawBanner = getBannerSrc(u.banner_url || u.bannerUrl);
+            const { cleanUrl, framing } = parseBannerUrlWithFraming(rawBanner);
+            setEditBannerPreview(cleanUrl, !!cleanUrl, false, isGifSource(cleanUrl));
+            if (cleanUrl && framing) {
+                requestAnimationFrame(() => {
+                    applySavedBannerFraming(document.getElementById('edit-banner-img'), framing);
+                });
+            }
+
+            setCropPreviewSource(resolvePfp(u.pfp_url), false);
+
+            const drawer = document.getElementById('edit-profile-drawer');
+            if (drawer) {
+                drawer.setAttribute('aria-hidden', 'false');
+                requestAnimationFrame(() => drawer.classList.add('open'));
+                if (focusBirthday) {
+                    setTimeout(() => openBirthdayModal(), 220);
+                }
+            }
         }
 
-        async function saveProfileEdit(e) {
-            e.preventDefault();
-            if (!sessionUser || !sessionUser.email) return;
+        function closeEditModal() {
+            handleEditBackClick();
+        }
 
+        async function performProfileSave() {
             const btn = document.getElementById('save-profile-btn');
+            const saveBtn = document.getElementById('unsaved-save-btn');
             btn.disabled = true;
+            if (saveBtn) saveBtn.disabled = true;
             btn.innerText = 'Saving...';
 
             try {
-                const displayName = document.getElementById('edit-display-name').value.trim();
-                const username = document.getElementById('edit-username').value.trim().toLowerCase();
-                const bio = document.getElementById('edit-bio').value.trim();
-                const birthday = document.getElementById('edit-birthday').value.trim();
+                syncBirthdayPickerToHidden();
+                const fd = new FormData();
+                const nextDisplayName = document.getElementById('edit-display-name').value.trim();
+                const nextUsername = document.getElementById('edit-username').value.trim();
+                const nextBio = document.getElementById('edit-bio').value.trim();
 
-                const pfpImg = document.getElementById('pfp-crop-img');
-                let pfpToUpload = selectedPfpFile;
-                const pfpCropChanged = pfpCrop.scale !== 1 || pfpCrop.x !== 0 || pfpCrop.y !== 0;
-                if (pfpCropChanged) {
-                    const bakedPfp = await bakeCroppedImage(pfpImg, pfpCrop, { width: 512, height: 512 }, true);
-                    if (bakedPfp) pfpToUpload = bakedPfp;
-                }
+                fd.append('displayName', nextDisplayName);
+                fd.append('username', nextUsername);
+                fd.append('bio', nextBio);
+                const nextBirthday = (document.getElementById('edit-birthday')?.value || '').trim();
+                if (nextBirthday) fd.append('birthday', nextBirthday);
 
-                const formData = new FormData();
-                formData.append('email', sessionUser.email);
-                formData.append('displayName', displayName);
-                formData.append('username', username);
-                formData.append('bio', bio);
-                formData.append('birthday', birthday);
-                formData.append('banner_crop', JSON.stringify(bannerCrop));
-                formData.append('banner_scale', String(bannerCrop.scale));
-                formData.append('banner_x', String(bannerCrop.x));
-                formData.append('banner_y', String(bannerCrop.y));
-                if (removeBannerFlag) {
-                    formData.append('removeBanner', '1');
-                }
-                if (pfpToUpload) {
-                    const compressedPfp = pfpCropChanged ? pfpToUpload : await compressImage(pfpToUpload, 512, 0.85);
-                    formData.append('pfp', compressedPfp);
-                }
-
-                const bannerImg = document.getElementById('edit-banner-img');
-                const bannerIsGif = isGifUrlOrFile(currentProfileBannerUrl, selectedBannerFile);
-                const bannerCropChanged = bannerCrop.scale !== originalBannerCrop.scale || bannerCrop.x !== originalBannerCrop.x || bannerCrop.y !== originalBannerCrop.y;
-
-                if (selectedBannerFile) {
-                    if (bannerIsGif) {
-                        formData.append('banner', selectedBannerFile);
-                    } else if (bannerCropChanged) {
-                        const bakedBanner = await bakeCroppedImage(bannerImg, bannerCrop, { width: 1360, height: 312 }, false);
-                        formData.append('banner', bakedBanner || await compressImage(selectedBannerFile, 1360, 0.85));
+                if (_pfpCropState.hasUploadedImage) {
+                    const croppedFile = await exportCroppedPfpFile();
+                    if (croppedFile) {
+                        fd.append('pfp', croppedFile);
                     } else {
-                        formData.append('banner', await compressImage(selectedBannerFile, 1360, 0.85));
+                        const pfpInput = document.getElementById('edit-pfp-file');
+                        if (pfpInput && pfpInput.files && pfpInput.files[0]) {
+                            const compressed = await compressImage(pfpInput.files[0], 512, 0.85);
+                            fd.append('pfp', compressed);
+                        }
                     }
+                }
+
+                let gifFramingHash = '';
+                if (_bannerState.hasNewFile) {
+                    const bannerInput = document.getElementById('edit-banner-file');
+                    const rawBannerFile = bannerInput && bannerInput.files && bannerInput.files[0];
+                    if (rawBannerFile) {
+                        const processedBanner = await exportEditedBannerFile(rawBannerFile);
+                        if (processedBanner) {
+                            fd.append('banner', processedBanner);
+                        }
+                        if (_bannerState.isAnimatedGif || rawBannerFile.type === 'image/gif') {
+                            const { w: viewW, h: viewH } = getBannerBoxDimensions();
+                            const scale = _bannerState.baseScale * _bannerState.zoom;
+                            const maxX = Math.max(1, (_bannerState.naturalWidth * scale - viewW) / 2);
+                            const maxY = Math.max(1, (_bannerState.naturalHeight * scale - viewH) / 2);
+                            const rx = Math.max(-1, Math.min(1, _bannerState.offsetX / maxX));
+                            const ry = Math.max(-1, Math.min(1, _bannerState.offsetY / maxY));
+                            if (_bannerState.zoom !== 1 || Math.abs(rx) > 0.005 || Math.abs(ry) > 0.005) {
+                                gifFramingHash = `#nvbanner=z=${_bannerState.zoom.toFixed(2)}&rx=${rx.toFixed(3)}&ry=${ry.toFixed(3)}`;
+                            }
+                        }
+                    }
+                } else if (_bannerState.removed) {
+                    fd.append('removeBanner', 'true');
                 }
 
                 const res = await fetch(`${WORKER_ORIGIN}/api/profile/update`, {
                     method: 'POST',
                     headers: authHeaders(),
-                    body: formData
+                    body: fd
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Failed to update profile');
 
                 if (data.user) {
-                    const merged = { ...sessionUser, ...data.user };
-                    if (removeBannerFlag) {
-                        merged.banner_url = '';
-                        merged.banner = '';
+                    if (gifFramingHash && data.user.banner_url && !data.user.banner_url.includes('#nvbanner=')) {
+                        data.user.banner_url = `${data.user.banner_url}${gifFramingHash}`;
                     }
-                    merged.banner_crop = { ...bannerCrop };
-                    setSessionUser(merged);
+                    setSessionUser({ ...(sessionUser || {}), ...data.user }, data.token);
                 }
+                forceCloseEditDrawer();
                 showToast('Profile updated');
-                editSnapshot = null;
-                forceCloseEditModal();
                 await loadProfilePage();
             } catch (err) {
                 showToast(err.message);
             } finally {
                 btn.disabled = false;
+                if (saveBtn) saveBtn.disabled = false;
                 btn.innerText = 'Save';
             }
         }
 
+        async function saveProfileEdit(e) {
+            e.preventDefault();
+            await performProfileSave();
+        }
+
+        (function initPfpCropperEvents() {
+            const viewport = document.getElementById('pfp-crop-viewport');
+            const slider = document.getElementById('pfp-zoom-slider');
+
+            if (slider) {
+                slider.addEventListener('input', (e) => {
+                    if (!_pfpCropState.hasUploadedImage) return;
+                    _pfpCropState.zoom = Math.max(1, Math.min(3, parseFloat(e.target.value) || 1));
+                    renderPfpCropTransform();
+                });
+            }
+
+            if (viewport) {
+                viewport.addEventListener('pointerdown', (e) => {
+                    if (!_pfpCropState.hasUploadedImage) return;
+                    _pfpCropState.dragging = true;
+                    _pfpCropState.lastPointerX = e.clientX;
+                    _pfpCropState.lastPointerY = e.clientY;
+                    try { viewport.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+
+                viewport.addEventListener('pointermove', (e) => {
+                    if (!_pfpCropState.dragging || !_pfpCropState.hasUploadedImage) return;
+                    const dx = e.clientX - _pfpCropState.lastPointerX;
+                    const dy = e.clientY - _pfpCropState.lastPointerY;
+                    _pfpCropState.lastPointerX = e.clientX;
+                    _pfpCropState.lastPointerY = e.clientY;
+                    _pfpCropState.offsetX += dx;
+                    _pfpCropState.offsetY += dy;
+                    renderPfpCropTransform();
+                });
+
+                const endDrag = () => {
+                    _pfpCropState.dragging = false;
+                };
+                viewport.addEventListener('pointerup', endDrag);
+                viewport.addEventListener('pointercancel', endDrag);
+            }
+        })();
+
+        (function initBannerCropperEvents() {
+            const box = document.getElementById('edit-banner-box');
+            const slider = document.getElementById('banner-zoom-slider');
+
+            if (slider) {
+                slider.addEventListener('input', (e) => {
+                    if (!_bannerState.hasNewFile) return;
+                    _bannerState.zoom = Math.max(1, Math.min(3, parseFloat(e.target.value) || 1));
+                    renderBannerCropTransform();
+                });
+            }
+
+            if (box) {
+                box.addEventListener('pointerdown', (e) => {
+                    if (!_bannerState.hasNewFile) return;
+                    _bannerState.dragging = true;
+                    _bannerState.lastPointerX = e.clientX;
+                    _bannerState.lastPointerY = e.clientY;
+                    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+
+                box.addEventListener('pointermove', (e) => {
+                    if (!_bannerState.dragging || !_bannerState.hasNewFile) return;
+                    const dx = e.clientX - _bannerState.lastPointerX;
+                    const dy = e.clientY - _bannerState.lastPointerY;
+                    _bannerState.lastPointerX = e.clientX;
+                    _bannerState.lastPointerY = e.clientY;
+                    _bannerState.offsetX += dx;
+                    _bannerState.offsetY += dy;
+                    renderBannerCropTransform();
+                });
+
+                const endDrag = () => {
+                    _bannerState.dragging = false;
+                };
+                box.addEventListener('pointerup', endDrag);
+                box.addEventListener('pointercancel', endDrag);
+            }
+        })();
+
+        // ===== PROFILE PAGE LOGIC =====
+        function resolvePfp(url) {
+            const s = String(url || "").trim();
+            return s ? s : DEFAULT_PFP;
+        }
+
+        function applyPfpFallback(imgEl, fallbackSrc = DEFAULT_PFP) {
+            if (!imgEl) return;
+            imgEl.onerror = () => {
+                imgEl.onerror = null;
+                imgEl.src = fallbackSrc;
+            };
+        }
+
+        function getTargetIdentifier() {
+            const params = new URLSearchParams(window.location.search);
+            const paramUser = params.get('user');
+            if (paramUser) return paramUser.trim();
+            if (sessionUser && sessionUser.email) return sessionUser.email;
+            return '';
+        }
+
         function triggerStoryPicker() {
-            const input = document.getElementById('story-file-input');
-            if (input) input.click();
+            if (!sessionUser || !sessionUser.email) return promptSignup('post stories');
+            const inp = document.getElementById('story-file-input');
+            if (inp) inp.click();
         }
 
         async function handleStoryFileChosen(input) {
-            const file = input.files && input.files[0];
-            input.value = '';
+            const file = input && input.files && input.files[0];
+            if (input) input.value = '';
             if (!file) return;
             await uploadStoryFile(file);
-            await loadProfilePage();
         }
 
-        function renderHeaderActions(userData, isSelf) {
-            const leftEl = document.getElementById('header-left-actions');
-            const rightEl = document.getElementById('header-right-actions');
-            if (!leftEl || !rightEl) return;
+        function formatFriendshipDate(isoStr) {
+            if (!isoStr) return 'Recently';
+            let s = String(isoStr).trim();
+            if (!/[zZ]$|[+-]\d\d:?\d\d$/.test(s)) s = s.replace(' ', 'T') + 'Z';
+            const d = new Date(s);
+            if (isNaN(d.getTime())) return 'Recently';
+            return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        }
 
-            leftEl.innerHTML = isSelf
-                ? ''
-                : `<button type="button" class="header-icon-btn" onclick="window.history.back()" aria-label="Back">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                   </button>`;
-
-            if (isSelf) {
-                rightEl.innerHTML = `
-                    <a href="settings.html" class="header-icon-btn" title="Settings" aria-label="Settings">
-                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                    </a>
-                `;
-            } else {
-                rightEl.innerHTML = '';
+        function formatFriendshipDuration(isoStr) {
+            if (!isoStr) return '0 days';
+            let s = String(isoStr).trim();
+            if (!/[zZ]$|[+-]\d\d:?\d\d$/.test(s)) s = s.replace(' ', 'T') + 'Z';
+            const start = Date.parse(s);
+            if (isNaN(start)) return '0 days';
+            const diffMs = Math.max(0, Date.now() - start);
+            const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+            if (totalDays < 1) {
+                const hours = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60)));
+                return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
             }
+            const years = Math.floor(totalDays / 365);
+            const remAfterYears = totalDays % 365;
+            const months = Math.floor(remAfterYears / 30);
+            const days = remAfterYears % 30;
+            const parts = [];
+            if (years) parts.push(`${years} ${years === 1 ? 'year' : 'years'}`);
+            if (months) parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
+            if (days || !parts.length) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+            return parts.slice(0, 2).join(', ');
+        }
+
+        function animateCountUp(el, target, duration = 900) {
+            if (!el) return;
+            const endVal = Math.max(0, Number(target) || 0);
+            if (endVal === 0) {
+                el.innerText = '0';
+                return;
+            }
+            const startTime = performance.now();
+            function tick(now) {
+                const progress = Math.min(1, (now - startTime) / duration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                el.innerText = Math.round(eased * endVal).toLocaleString();
+                if (progress < 1) requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+        }
+
+        function normalizeFriendStatus(rawStatus) {
+            const s = String(rawStatus || '').toLowerCase();
+            if (s === 'friends' || s === 'accepted') return 'friends';
+            if (s === 'request_sent' || s === 'sent' || s === 'pending_sent') return 'request_sent';
+            if (s === 'request_received' || s === 'received' || s === 'pending_received') return 'request_received';
+            return 'none';
+        }
+
+        function renderFriendshipBar(status, friendsSince = null) {
+            const norm = normalizeFriendStatus(status);
+            const fBar = document.getElementById('friendship-bar');
+            if (!fBar) return;
+            if (norm === 'friends') {
+                activeFriendsSince = friendsSince || new Date().toISOString();
+                fBar.innerHTML = `
+                    <span class="friendship-bar-text">Friends since ${escapeHtml(formatFriendshipDate(activeFriendsSince))}</span>
+                    <button type="button" class="friendship-view-btn" onclick="openFriendshipDrawer()">
+                        <span>View</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                    </button>
+                `;
+                fBar.style.display = 'flex';
+            } else {
+                activeFriendsSince = null;
+                fBar.style.display = 'none';
+                fBar.innerHTML = '';
+            }
+        }
+
+        function applyOtherUserActions(u, status, friendsSince = null) {
+            const actionsEl = document.getElementById('profile-actions');
+            if (!actionsEl || !u || !sessionUser || !sessionUser.email) return;
+
+            const norm = normalizeFriendStatus(status);
+            const followBtnText = (profileData && profileData.is_following) ? 'Following' : 'Follow';
+            const followBtnClass = (profileData && profileData.is_following) ? 'btn-app-secondary' : 'btn-app';
+
+            let friendBtnHtml = '';
+            if (norm === 'friends') {
+                friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Friends ✓</button>`;
+            } else if (norm === 'request_sent') {
+                friendBtnHtml = `<button type="button" class="btn-app-secondary" disabled>Request Sent</button>`;
+            } else if (norm === 'request_received') {
+                friendBtnHtml = `<button type="button" class="btn-app" onclick="sendFriendReq('${escapeHtml(u.email)}')">Accept Friend Request</button>`;
+            } else {
+                friendBtnHtml = `<button type="button" class="btn-app-secondary" onclick="sendFriendReq('${escapeHtml(u.email)}')">Add Friend</button>`;
+            }
+
+            actionsEl.innerHTML = `
+                <button type="button" class="${followBtnClass}" onclick="toggleFollowUser('${escapeHtml(u.email)}', ${Boolean(profileData && profileData.is_following)})">${followBtnText}</button>
+                ${friendBtnHtml}
+                <a href="messages.html?peer=${encodeURIComponent(u.username)}" class="btn-app-secondary" style="text-decoration:none;display:inline-flex;align-items:center;">Message</a>
+            `;
+
+            renderFriendshipBar(norm, friendsSince);
+        }
+
+        async function fetchLiveFriendStatus(viewerEmail, targetEmail) {
+            if (!viewerEmail || !targetEmail) return { status: 'none', friendsSince: null };
+            try {
+                const res = await fetch(
+                    `${WORKER_ORIGIN}/api/friends/status?viewer=${encodeURIComponent(viewerEmail)}&target=${encodeURIComponent(targetEmail)}&_t=${Date.now()}`
+                );
+                if (!res.ok) return { status: 'none', friendsSince: null };
+                const data = await res.json();
+                return {
+                    status: normalizeFriendStatus(data.status),
+                    friendsSince: data.friendsSince || null
+                };
+            } catch (e) {
+                return { status: 'none', friendsSince: null };
+            }
+        }
+
+        async function openFriendshipDrawer() {
+            const targetUser = profileData && profileData.user;
+            if (!targetUser || !sessionUser || !sessionUser.email) return;
+
+            pauseAllVideos();
+            const drawer = document.getElementById('friendship-drawer');
+            const body = document.getElementById('friendship-drawer-body');
+            if (!drawer || !body) return;
+
+            const myPfp = resolvePfp(sessionUser.pfp_url);
+            const friendPfp = resolvePfp(targetUser.pfp_url);
+            const initialDateLabel = formatFriendshipDate(activeFriendsSince);
+
+            body.innerHTML = `
+                <div class="friendship-pfp-duo">
+                    <img class="friendship-pfp-large friendship-pfp-left" src="${escapeHtml(myPfp)}" alt="Your profile picture">
+                    <div class="friendship-amp-badge">&amp;</div>
+                    <img class="friendship-pfp-large friendship-pfp-right" src="${escapeHtml(friendPfp)}" alt="Friend profile picture">
+                </div>
+                <div class="friendship-since-heading" id="fs-since-label">Friends since ${escapeHtml(initialDateLabel)}</div>
+                <div class="friendship-stats-stack">
+                    <div class="friendship-stat-card" id="fs-card-messages">
+                        <div class="friendship-stat-number" id="fs-messages-count">0</div>
+                        <div class="friendship-stat-label">Messages exchanged</div>
+                    </div>
+                    <div class="friendship-stat-card" id="fs-card-posts">
+                        <div class="friendship-stat-number" id="fs-posts-count">0</div>
+                        <div class="friendship-stat-label">Posts shared in chat</div>
+                    </div>
+                    <div class="friendship-stat-card" id="fs-card-duration">
+                        <div class="friendship-stat-number" id="fs-duration-text" style="font-size: 20px;">${escapeHtml(formatFriendshipDuration(activeFriendsSince))}</div>
+                        <div class="friendship-stat-label">Friendship duration</div>
+                    </div>
+                </div>
+            `;
+
+            body.querySelectorAll('img.friendship-pfp-large').forEach(img => applyPfpFallback(img, DEFAULT_PFP));
+
+            drawer.setAttribute('aria-hidden', 'false');
+            requestAnimationFrame(() => drawer.classList.add('open'));
+
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}/api/friends/friendship-details?target=${encodeURIComponent(targetUser.email)}`, {
+                    headers: authHeaders()
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to load friendship details');
+
+                const sinceIso = data.friendsSince || activeFriendsSince;
+                activeFriendsSince = sinceIso;
+
+                const sinceEl = document.getElementById('fs-since-label');
+                const durEl = document.getElementById('fs-duration-text');
+                if (sinceEl) sinceEl.innerText = `Friends since ${formatFriendshipDate(sinceIso)}`;
+                if (durEl) durEl.innerText = formatFriendshipDuration(sinceIso);
+
+                const c1 = document.getElementById('fs-card-messages');
+                const c2 = document.getElementById('fs-card-posts');
+                const c3 = document.getElementById('fs-card-duration');
+
+                setTimeout(() => {
+                    if (c1) c1.classList.add('visible');
+                    animateCountUp(document.getElementById('fs-messages-count'), data.messagesCount || 0, 900);
+                }, 80);
+
+                setTimeout(() => {
+                    if (c2) c2.classList.add('visible');
+                    animateCountUp(document.getElementById('fs-posts-count'), data.sharedPostsCount || 0, 900);
+                }, 220);
+
+                setTimeout(() => {
+                    if (c3) c3.classList.add('visible');
+                }, 360);
+            } catch (err) {
+                ['fs-card-messages', 'fs-card-posts', 'fs-card-duration'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.add('visible');
+                });
+                showToast(err.message);
+            }
+        }
+
+        function closeFriendshipDrawer() {
+            const drawer = document.getElementById('friendship-drawer');
+            if (drawer) {
+                drawer.classList.remove('open');
+                drawer.setAttribute('aria-hidden', 'true');
+            }
+        }
+
+        async function toggleFollowUser(targetEmail, currentlyFollowing, options = {}) {
+            if (!sessionUser || !sessionUser.email) return promptSignup('follow users');
+            const endpoint = currentlyFollowing ? '/api/users/unfollow' : '/api/users/follow';
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}${endpoint}`, {
+                    method: 'POST',
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ targetEmail })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to update follow status');
+
+                const normTarget = String(targetEmail || '').toLowerCase();
+                if (currentlyFollowing) {
+                    viewerFollowingSet.delete(normTarget);
+                } else {
+                    viewerFollowingSet.add(normTarget);
+                }
+
+                if (options.btnEl) {
+                    const nowFollowing = !currentlyFollowing;
+                    options.btnEl.className = `follow-toggle-btn ${nowFollowing ? 'is-following' : 'not-following'}`;
+                    options.btnEl.textContent = nowFollowing ? 'Following' : 'Follow';
+                    options.btnEl.onclick = (ev) => {
+                        ev.stopPropagation();
+                        toggleFollowUser(targetEmail, nowFollowing, { btnEl: options.btnEl });
+                    };
+                }
+
+                if (!options.skipReload) {
+                    await loadProfilePage();
+                } else if (profileData && profileData.user) {
+                    const isViewingOwn = profileData.user.email.toLowerCase() === sessionUser.email.toLowerCase();
+                    const isViewingTarget = profileData.user.email.toLowerCase() === normTarget;
+                    if (isViewingOwn) {
+                        profileData.following = Array.from(viewerFollowingSet);
+                        profileData.following_count = profileData.following.length;
+                    }
+                    if (isViewingTarget) {
+                        profileData.is_following = !currentlyFollowing;
+                        profileData.followers_count = Math.max(0, (profileData.followers_count || 0) + (currentlyFollowing ? -1 : 1));
+                    }
+                    renderProfileStats(profileData);
+                }
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        async function sendFriendReq(addresseeEmail) {
+            if (!sessionUser || !sessionUser.email) return promptSignup('add friends');
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}/api/friends/request`, {
+                    method: 'POST',
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ addresseeEmail })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to send request');
+
+                const nextStatus = normalizeFriendStatus(data.status || (data.status === 'friends' ? 'friends' : 'request_sent'));
+                const nextSince = data.friendsSince || (nextStatus === 'friends' ? new Date().toISOString() : null);
+
+                showToast(nextStatus === 'friends' ? 'You are now friends' : 'Friend request sent');
+
+                if (profileData && profileData.user) {
+                    profileData.friend_status = nextStatus;
+                    if (nextSince) profileData.friends_since = nextSince;
+                    applyOtherUserActions(profileData.user, nextStatus, nextSince);
+                }
+
+                await loadProfilePage();
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        async function syncViewerFollowingSet(profileJson) {
+            viewerFollowingSet = new Set();
+            if (!sessionUser || !sessionUser.email) return;
+            const viewerEmail = sessionUser.email.toLowerCase();
+            if (profileJson && profileJson.user && profileJson.user.email.toLowerCase() === viewerEmail) {
+                (profileJson.following || []).forEach(e => viewerFollowingSet.add(String(e).toLowerCase()));
+                return;
+            }
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(sessionUser.email)}`);
+                if (res.ok) {
+                    const meData = await res.json();
+                    (meData.following || []).forEach(e => viewerFollowingSet.add(String(e).toLowerCase()));
+                }
+            } catch (e) {}
         }
 
         function renderProfileStats(data) {
             const followersArr = data.followers || [];
             const followingArr = data.following || [];
             const statsEl = document.getElementById('profile-stats');
-            const formatNum = (n) => (typeof formatCompactCount === 'function' ? formatCompactCount(n) : String(n));
             statsEl.innerHTML = `
-                <span class="stat-link" id="followers-stat-link"><strong>${formatNum(data.followers_count || 0)}</strong> Followers</span>
-                <span class="stat-link" id="following-stat-link"><strong>${formatNum(data.following_count || 0)}</strong> Following</span>
+                <span class="stat-link" id="followers-stat-link"><strong>${data.followers_count || 0}</strong> Followers</span>
+                <span class="stat-link" id="following-stat-link"><strong>${data.following_count || 0}</strong> Following</span>
             `;
             document.getElementById('followers-stat-link').onclick = () => openFollowDrawer('Followers', followersArr);
             document.getElementById('following-stat-link').onclick = () => openFollowDrawer('Following', followingArr);
         }
 
-        function renderFriendshipBar(friendshipData) {
-            const barEl = document.getElementById('friendship-bar');
-            currentFriendshipData = friendshipData;
-            if (!friendshipData || !friendshipData.are_friends || isViewingSelf) {
-                barEl.style.display = 'none';
-                barEl.innerHTML = '';
-                return;
-            }
-            const name = getDisplayName(currentProfileUser, currentProfileUser.username || 'User');
-            barEl.innerHTML = `
-                <span class="friendship-bar-text">You and ${escapeHtml(name)} are friends</span>
-                <button type="button" class="friendship-view-btn" onclick="openFriendshipDrawer()">View friendship</button>
-            `;
-            barEl.style.display = 'flex';
-        }
+        async function openFollowDrawer(title, emailList) {
+            pauseAllVideos();
+            const drawer = document.getElementById('follow-drawer');
+            const body = document.getElementById('follow-drawer-body');
+            document.getElementById('follow-drawer-title').innerText = title;
+            body.innerHTML = '<div style="text-align:center;padding:16px;color:#666;">Loading...</div>';
 
-        function renderActionButtons(data, isSelf) {
-            const actionsEl = document.getElementById('profile-actions');
-            const viewer = getSessionUser();
-            if (isSelf) {
-                actionsEl.innerHTML = `<button type="button" class="btn-app-secondary" onclick="openEditModal()">Edit Profile</button>`;
-                return;
-            }
-            if (!viewer || !viewer.email) {
-                actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="promptSignup('follow users')">Follow</button>`;
-                return;
-            }
-            const isFollowing = !!data.is_following;
-            const target = encodeURIComponent(data.user.username || data.user.email);
-            const targetName = getDisplayName(data.user, data.user.username || data.user.email);
-            actionsEl.innerHTML = `
-                <button type="button" class="btn-app" id="follow-btn">${isFollowing ? 'Following' : 'Follow'}</button>
-                <button type="button" class="btn-app-secondary" onclick="window.location.href='messages.html?peer=${target}'">Message</button>
-                <button type="button" class="btn-app-secondary" style="color:#ef4444;border-color:#fca5a5;" onclick="blockUser('${escapeHtml(data.user.email)}', '${escapeHtml(targetName)}', () => window.location.href='feed.html')">Block</button>
-            `;
-            document.getElementById('follow-btn').onclick = async () => {
-                const followBtn = document.getElementById('follow-btn');
-                followBtn.disabled = true;
-                try {
-                    const res = await fetch(`${WORKER_ORIGIN}/api/follow/toggle`, {
-                        method: 'POST',
-                        headers: authHeaders({ 'Content-Type': 'application/json' }),
-                        body: JSON.stringify({ targetEmail: data.user.email })
-                    });
-                    const out = await res.json();
-                    if (!res.ok) throw new Error(out.error || 'Failed to follow');
-                    await loadProfilePage();
-                } catch (err) {
-                    showToast(err.message);
-                } finally {
-                    followBtn.disabled = false;
-                }
-            };
-        }
+            drawer.setAttribute('aria-hidden', 'false');
+            requestAnimationFrame(() => drawer.classList.add('open'));
 
-        function isVideoPost(post) {
-            const url = String((post && post.media_url) || '').split('?')[0].split('#')[0].toLowerCase();
-            return /\.(mp4|webm|mov|m4v|ogg)$/i.test(url);
-        }
-
-        async function loadProfilePage() {
-            const queryTarget = targetParam || (sessionUser && sessionUser.email);
-            if (!queryTarget) {
-                document.getElementById('profile-display-name').innerText = 'Guest';
-                document.getElementById('profile-posts').innerHTML = '<p style="color:#666;padding:12px;">Sign in to view your profile.</p>';
-                document.getElementById('profile-videos').innerHTML = '<p style="color:#666;padding:12px;">Sign in to view videos.</p>';
+            if (!Array.isArray(emailList) || !emailList.length) {
+                body.innerHTML = `<p style="text-align:center;color:#666;padding:16px;">No ${title.toLowerCase()} yet.</p>`;
                 return;
             }
 
             try {
-                const viewerEmail = sessionUser && sessionUser.email ? `&viewerEmail=${encodeURIComponent(sessionUser.email)}` : '';
-                const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(queryTarget)}?include=posts,stories,friendship${viewerEmail}`, {
-                    headers: authHeaders()
-                });
+                const res = await fetch(`${WORKER_ORIGIN}/api/users/list?emails=${encodeURIComponent(emailList.join(','))}`);
                 const data = await res.json();
-                if (!res.ok || !data.user) throw new Error(data.error || 'User not found');
+                const users = data.users || [];
+                if (!users.length) {
+                    body.innerHTML = `<p style="text-align:center;color:#666;padding:16px;">No ${title.toLowerCase()} yet.</p>`;
+                    return;
+                }
 
-                currentProfileUser = {
-                    ...data.user,
-                    followers: data.followers || [],
-                    following: data.following || []
-                };
-                isViewingSelf = !!(sessionUser && sessionUser.email && data.user.email && sessionUser.email.toLowerCase() === data.user.email.toLowerCase());
+                body.innerHTML = '';
+                const myEmail = sessionUser && sessionUser.email ? sessionUser.email.toLowerCase() : '';
 
-                const displayName = getDisplayName(data.user, data.user.username || data.user.email);
-                const pfpSeed = data.user.username || data.user.email || displayName;
+                users.forEach(u => {
+                    const name = getDisplayName(u, u.username);
+                    const url = `profile.html?user=${encodeURIComponent(u.username)}`;
+                    const uEmail = String(u.email || '').toLowerCase();
+                    const isSelf = myEmail && uEmail === myEmail;
+                    const isFollowing = viewerFollowingSet.has(uEmail);
+
+                    const row = document.createElement('div');
+                    row.className = 'follow-list-row';
+
+                    const infoLink = document.createElement('div');
+                    infoLink.className = 'follow-user-link';
+                    infoLink.onclick = () => goToProfile(url);
+
+                    const av = document.createElement('img');
+                    av.className = 'follow-list-avatar';
+                    av.src = resolvePfp(u.pfp_url);
+                    av.alt = name;
+                    applyPfpFallback(av, DEFAULT_PFP);
+
+                    const textWrap = document.createElement('div');
+                    textWrap.style.minWidth = '0';
+                    textWrap.innerHTML = `<div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(name)}${renderVerifiedBadge(u.verified)}</div><div style="color:#666;font-size:11px;">@${escapeHtml(u.username || '')}</div>`;
+
+                    infoLink.appendChild(av);
+                    infoLink.appendChild(textWrap);
+                    row.appendChild(infoLink);
+
+                    if (!isSelf && u.email) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `follow-toggle-btn ${isFollowing ? 'is-following' : 'not-following'}`;
+                        btn.textContent = isFollowing ? 'Following' : 'Follow';
+                        btn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            toggleFollowUser(u.email, isFollowing, { btnEl: btn, skipReload: true });
+                        };
+                        row.appendChild(btn);
+                    }
+
+                    body.appendChild(row);
+                });
+            } catch (err) {
+                body.innerHTML = `<p style="color:#ef4444;text-align:center;padding:16px;">${escapeHtml(err.message)}</p>`;
+            }
+        }
+
+        function closeFollowDrawer() {
+            const drawer = document.getElementById('follow-drawer');
+            if (drawer) {
+                drawer.classList.remove('open');
+                drawer.setAttribute('aria-hidden', 'true');
+            }
+        }
+
+        function openPfpPreview(src) {
+            pauseAllVideos();
+            const overlay = document.getElementById('pfp-preview-overlay');
+            const previewImg = document.getElementById('pfp-preview-img');
+            if (!overlay || !previewImg) return;
+            previewImg.onerror = () => {
+                previewImg.onerror = null;
+                previewImg.src = DEFAULT_PFP;
+            };
+            previewImg.src = src || DEFAULT_PFP;
+            overlay.setAttribute('aria-hidden', 'false');
+            overlay.classList.add('open');
+        }
+
+        function closePfpPreview() {
+            const overlay = document.getElementById('pfp-preview-overlay');
+            if (!overlay) return;
+            overlay.classList.remove('open');
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+
+        function attachLongPressPfpPreview(ringEl, pfpEl, getSrcFn) {
+            let timer = null;
+            let triggered = false;
+            let startX = 0;
+            let startY = 0;
+
+            const clearTimer = () => {
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+            };
+
+            ringEl.addEventListener('pointerdown', (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                triggered = false;
+                startX = e.clientX;
+                startY = e.clientY;
+                clearTimer();
+                timer = setTimeout(() => {
+                    triggered = true;
+                    openPfpPreview(getSrcFn());
+                }, 380);
+            });
+
+            ringEl.addEventListener('pointermove', (e) => {
+                if (!timer) return;
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+                    clearTimer();
+                }
+            });
+
+            ringEl.addEventListener('pointerup', clearTimer);
+            ringEl.addEventListener('pointercancel', clearTimer);
+            ringEl.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                triggered = true;
+                openPfpPreview(getSrcFn());
+            });
+
+            if (pfpEl) {
+                pfpEl.addEventListener('dragstart', (e) => e.preventDefault());
+            }
+
+            return () => triggered;
+        }
+
+        function renderHeaderActions(isOwn, u) {
+            const leftEl = document.getElementById('header-left-actions');
+            const rightEl = document.getElementById('header-right-actions');
+            if (!leftEl || !rightEl) return;
+
+            leftEl.innerHTML = `
+                <button type="button" class="header-icon-btn" onclick="history.back()" title="Back" aria-label="Back">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+            `;
+
+            const shareBtnHtml = `
+                <button type="button" class="header-icon-btn" onclick="openShareProfileModal()" title="Share profile" aria-label="Share profile">
+                    ${SHARE_ICON_SVG}
+                </button>
+            `;
+
+            if (isOwn) {
+                rightEl.innerHTML = `
+                    ${shareBtnHtml}
+                    <a href="settings.html" class="header-icon-btn" title="Settings" aria-label="Settings">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    </a>
+                `;
+            } else if (u && u.email) {
+                const label = getDisplayName(u, u.username);
+                rightEl.innerHTML = `
+                    ${shareBtnHtml}
+                    <button type="button" class="header-icon-btn" onclick="blockUser('${escapeHtml(u.email)}', '${escapeHtml(label)}', () => window.location.href='feed.html')" title="Block User" aria-label="Block User">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                    </button>
+                `;
+            } else {
+                rightEl.innerHTML = '';
+            }
+        }
+
+        async function loadProfilePage() {
+            const target = getTargetIdentifier();
+            if (!target) {
+                window.location.href = 'index.html';
+                return;
+            }
+            const viewerParam = sessionUser && sessionUser.email ? `?viewer=${encodeURIComponent(sessionUser.email)}` : '';
+            try {
+                const res = await fetch(`${WORKER_ORIGIN}/api/profile/${encodeURIComponent(target)}${viewerParam}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'User not found');
+
+                profileData = data;
+                videosTabLoaded = false;
+                const u = data.user;
+                const isOwn = !!(sessionUser && sessionUser.email && u.email && sessionUser.email.toLowerCase() === u.email.toLowerCase());
+                const displayName = getDisplayName(u, u.username);
+
+                renderHeaderActions(isOwn, u);
+                const bdayBar = document.getElementById('birthday-prompt-bar');
+                if (bdayBar) {
+                    const hasBirthday = Boolean(String(u.birthday || '').trim());
+                    bdayBar.style.display = (isOwn && !hasBirthday) ? 'flex' : 'none';
+                }
+
+                const bannerWrap = document.getElementById('tiktok-banner-wrap');
+                const bannerImg = document.getElementById('tiktok-banner-img');
+                const bannerEmpty = document.getElementById('tiktok-banner-empty');
+                const bannerChip = document.getElementById('tiktok-banner-chip');
+                const rawBannerUrl = getBannerSrc(u.banner_url || u.bannerUrl);
+                const { cleanUrl: bannerUrl, framing: bannerFraming } = parseBannerUrlWithFraming(rawBannerUrl);
+
+                if (bannerWrap && bannerImg && bannerEmpty && bannerChip) {
+                    if (bannerUrl) {
+                        bannerImg.src = bannerUrl;
+                        applySavedBannerFraming(bannerImg, bannerFraming);
+                        bannerImg.style.display = 'block';
+                        bannerEmpty.style.display = 'none';
+                        bannerChip.style.display = isOwn ? 'inline-block' : 'none';
+                        bannerWrap.style.display = 'block';
+                    } else if (isOwn) {
+                        bannerImg.removeAttribute('src');
+                        bannerImg.style.display = 'none';
+                        bannerEmpty.style.display = 'flex';
+                        bannerChip.style.display = 'none';
+                        bannerWrap.style.display = 'block';
+                    } else {
+                        bannerWrap.style.display = 'none';
+                    }
+                }
+
                 document.getElementById('profile-display-name').innerText = displayName;
-                document.getElementById('profile-verified-badge').innerHTML = renderVerifiedBadge(data.user.verified);
-                document.getElementById('profile-username-sub').innerText = data.user.username ? `@${data.user.username}` : '';
-                document.getElementById('profile-bio').innerText = data.user.bio || '';
+                document.getElementById('profile-verified-badge').innerHTML = renderVerifiedBadge(u.verified);
+                document.getElementById('profile-username-sub').innerText = u.username ? `@${u.username}` : '';
+                document.getElementById('profile-bio').innerText = u.bio || '';
+
+                await syncViewerFollowingSet(data);
+                renderProfileStats(data);
 
                 const pfpEl = document.getElementById('profile-pfp');
-                setPfpWithFallback(pfpEl, data.user.pfp_url, pfpSeed);
-                attachPfpLongPress(pfpEl, () => getAvatarSrc(data.user.pfp_url, pfpSeed));
+                const pfpSrc = resolvePfp(u.pfp_url);
+                pfpEl.src = pfpSrc;
+                pfpEl.alt = `${displayName}'s profile picture`;
+                applyPfpFallback(pfpEl, DEFAULT_PFP);
 
                 const plusBtn = document.getElementById('story-plus-btn');
-                if (plusBtn) plusBtn.style.display = isViewingSelf ? 'inline-flex' : 'none';
+                if (plusBtn) {
+                    plusBtn.style.display = isOwn ? 'inline-flex' : 'none';
+                }
 
                 const storyRing = document.getElementById('story-ring');
-                const activeStory = data.story || data.active_story || null;
-                activeStoryMeta = activeStory;
-                if (activeStory && activeStory.media_url) {
-                    storyRing.classList.add('has-story');
-                    storyRing.onclick = () => viewUserStory(data.user.email, activeStory.created_at, {
-                        username: data.user.username,
-                        display_name: displayName,
-                        pfp_url: data.user.pfp_url
-                    });
+                const hasActiveStory = Boolean(data.has_story || u.has_story);
+                const storyCreatedAt = data.story_created_at || u.story_created_at || '';
+
+                if (storyRing) {
+                    storyRing.classList.toggle('has-story', hasActiveStory);
+                    storyRing.title = hasActiveStory ? 'Tap to view story • Hold to preview photo' : 'Hold to preview photo';
+
+                    const wasLongPress = attachLongPressPfpPreview(storyRing, pfpEl, () => pfpSrc);
+
+                    storyRing.onclick = (e) => {
+                        e.stopPropagation();
+                        if (wasLongPress()) return;
+                        if (hasActiveStory && typeof viewUserStory === 'function') {
+                            pauseAllVideos();
+                            viewUserStory(u.email, storyCreatedAt, {
+                                email: u.email,
+                                username: u.username,
+                                display_name: displayName,
+                                pfp_url: pfpSrc
+                            });
+                        }
+                    };
+                }
+
+                const actionsEl = document.getElementById('profile-actions');
+                if (isOwn) {
+                    actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="openEditModal()">Edit Profile</button>`;
+                    renderFriendshipBar('none');
+                } else if (!sessionUser || !sessionUser.email) {
+                    actionsEl.innerHTML = `<button type="button" class="btn-app" onclick="promptSignup('follow users')">Follow</button>`;
+                    renderFriendshipBar('none');
                 } else {
-                    storyRing.classList.remove('has-story');
-                    storyRing.onclick = () => openPfpPreview(getAvatarSrc(data.user.pfp_url, pfpSeed));
+                    let resolvedStatus = normalizeFriendStatus(data.friend_status);
+                    let resolvedSince = data.friends_since || null;
+
+                    if (resolvedStatus === 'none') {
+                        const liveStatus = await fetchLiveFriendStatus(sessionUser.email, u.email);
+                        resolvedStatus = liveStatus.status;
+                        if (liveStatus.friendsSince) resolvedSince = liveStatus.friendsSince;
+                    }
+
+                    profileData.friend_status = resolvedStatus;
+                    profileData.friends_since = resolvedSince;
+                    applyOtherUserActions(u, resolvedStatus, resolvedSince);
                 }
-
-                renderHeaderActions(data.user, isViewingSelf);
-                renderBannerSection(data.user, isViewingSelf);
-                renderProfileStats(data);
-                renderFriendshipBar(data.friendship || null);
-                renderActionButtons(data, isViewingSelf);
-
-                const bdayPromptEl = document.getElementById('birthday-prompt-bar');
-                if (bdayPromptEl) {
-                    const missingBirthday = isViewingSelf && !String(data.user.birthday || '').trim();
-                    bdayPromptEl.style.display = missingBirthday ? 'flex' : 'none';
-                }
-
-                const posts = Array.isArray(data.posts) ? data.posts : [];
-                const videos = posts.filter(isVideoPost);
-
-                const postsCountEl = document.getElementById('posts-count-badge');
-                const videosCountEl = document.getElementById('videos-count-badge');
-                if (postsCountEl) postsCountEl.textContent = posts.length ? `(${formatCompactCount(posts.length)})` : '';
-                if (videosCountEl) videosCountEl.textContent = videos.length ? `(${formatCompactCount(videos.length)})` : '';
 
                 const postsContainer = document.getElementById('profile-posts');
-                const videosContainer = document.getElementById('profile-videos');
-                const fallbackAuthor = {
-                    email: data.user.email,
-                    username: data.user.username,
+                cachedAuthorForPosts = {
+                    email: u.email,
+                    username: u.username,
                     display_name: displayName,
-                    pfp_url: data.user.pfp_url,
-                    verified: data.user.verified,
-                    has_story: !!(activeStory && activeStory.media_url),
-                    story_created_at: activeStory ? activeStory.created_at : ''
+                    pfp_url: pfpSrc,
+                    verified: u.verified,
+                    has_story: hasActiveStory,
+                    story_created_at: storyCreatedAt
                 };
 
-                await renderPosts(posts, postsContainer, { clear: true, fallbackAuthor });
+                const allPosts = data.posts || [];
+                const videoPosts = allPosts.filter(isVideoPost);
+                const postsBadge = document.getElementById('posts-count-badge');
+                const videosBadge = document.getElementById('videos-count-badge');
+                if (postsBadge) postsBadge.textContent = allPosts.length ? `(${allPosts.length})` : '';
+                if (videosBadge) videosBadge.textContent = videoPosts.length ? `(${videoPosts.length})` : '';
 
-                if (videos.length) {
-                    await renderPosts(videos, videosContainer, { clear: true, fallbackAuthor });
-                } else {
-                    videosContainer.innerHTML = '<p style="color:#666;padding:16px;text-align:center;">No videos posted yet.</p>';
+                await renderPosts(allPosts, postsContainer, {
+                    clear: true,
+                    fallbackAuthor: cachedAuthorForPosts
+                });
+                registerVideoAutoPause(postsContainer);
+
+                if (activeProfileTab === 'videos') {
+                    await renderVideosSection(allPosts, cachedAuthorForPosts);
                 }
             } catch (err) {
-                document.getElementById('profile-display-name').innerText = 'Profile unavailable';
-                document.getElementById('profile-posts').innerHTML = `<p style="color:#ef4444;padding:12px;">${escapeHtml(err.message)}</p>`;
-                document.getElementById('profile-videos').innerHTML = '';
+                document.getElementById('profile-display-name').innerText = 'Error';
+                document.getElementById('profile-bio').innerText = err.message;
             }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('app-toast');
+            if (!t) return;
+            t.innerText = msg;
+            t.classList.add('show');
+            clearTimeout(t._timer);
+            t._timer = setTimeout(() => t.classList.remove('show'), 2800);
         }
 
         loadProfilePage();
