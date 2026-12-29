@@ -1112,12 +1112,25 @@ function formatVideoTime(sec) {
     return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+function formatCompactCount(count) {
+    const n = Math.max(0, Number(count) || 0);
+    if (n >= 1_000_000) {
+        return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+    }
+    if (n >= 1_000) {
+        return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}k`;
+    }
+    return String(n);
+}
+
 function formatCompactViews(count) {
     const n = Math.max(0, Number(count) || 0);
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
     if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}K`;
     return String(n);
 }
+
+window.formatCompactCount = formatCompactCount;
 
 const _nvReportedVideoViews = new Set();
 
@@ -1268,13 +1281,14 @@ window.bindCustomVideoPlayers = bindCustomVideoPlayers;
 function updatePostCommentCount(postId, count) {
     const safeCount = Math.max(0, Number(count) || 0);
     document.querySelectorAll(`.post-box[data-post-id="${postId}"] .comments-count`).forEach(el => {
-        el.innerText = safeCount;
+        el.dataset.count = String(safeCount);
+        el.innerText = formatCompactCount(safeCount);
     });
 }
 
 function incrementPostCommentCount(postId, delta = 1) {
     const first = document.querySelector(`.post-box[data-post-id="${postId}"] .comments-count`);
-    const current = first ? (parseInt(first.innerText, 10) || 0) : 0;
+    const current = first ? (parseInt(first.dataset.count || first.innerText, 10) || 0) : 0;
     updatePostCommentCount(postId, current + delta);
 }
 
@@ -1301,8 +1315,14 @@ async function toggleReaction(postId, reactionType, buttonEl = null) {
             boxes.forEach(box => {
                 const lSpan = box.querySelector('.likes-count');
                 const dSpan = box.querySelector('.dislikes-count');
-                if (lSpan) lSpan.innerText = data.likes;
-                if (dSpan) dSpan.innerText = data.dislikes;
+                if (lSpan) {
+                    lSpan.dataset.count = String(data.likes);
+                    lSpan.innerText = formatCompactCount(data.likes);
+                }
+                if (dSpan) {
+                    dSpan.dataset.count = String(data.dislikes);
+                    dSpan.innerText = formatCompactCount(data.dislikes);
+                }
 
                 const buttons = box.querySelectorAll('.reaction-btn');
                 if (buttons[0]) buttons[0].className = `reaction-btn ${data.userReaction === 'like' ? 'active-like' : ''}`;
@@ -1313,8 +1333,14 @@ async function toggleReaction(postId, reactionType, buttonEl = null) {
             if (card) {
                 const lSpan = card.querySelector('.likes-count');
                 const dSpan = card.querySelector('.dislikes-count');
-                if (lSpan) lSpan.innerText = data.likes;
-                if (dSpan) dSpan.innerText = data.dislikes;
+                if (lSpan) {
+                    lSpan.dataset.count = String(data.likes);
+                    lSpan.innerText = formatCompactCount(data.likes);
+                }
+                if (dSpan) {
+                    dSpan.dataset.count = String(data.dislikes);
+                    dSpan.innerText = formatCompactCount(data.dislikes);
+                }
 
                 const buttons = card.querySelectorAll('.reaction-btn');
                 if (buttons[0]) buttons[0].className = `reaction-btn ${data.userReaction === 'like' ? 'active-like' : ''}`;
@@ -1444,13 +1470,13 @@ async function renderPosts(posts, container, options = {}) {
             <div class="post-actions">
                 <div class="reaction-group">
                     <div class="reaction-btn ${rxData.userReaction === 'like' ? 'active-like' : ''}" onclick="event.stopPropagation(); toggleReaction('${post.id}', 'like', this)">
-                        ${POST_LIKE_SVG} <span class="likes-count">${rxData.likes}</span>
+                        ${POST_LIKE_SVG} <span class="likes-count" data-count="${rxData.likes}">${formatCompactCount(rxData.likes)}</span>
                     </div>
                     <div class="reaction-btn ${rxData.userReaction === 'dislike' ? 'active-dislike' : ''}" onclick="event.stopPropagation(); toggleReaction('${post.id}', 'dislike', this)">
-                        ${POST_DISLIKE_SVG} <span class="dislikes-count">${rxData.dislikes}</span>
+                        ${POST_DISLIKE_SVG} <span class="dislikes-count" data-count="${rxData.dislikes}">${formatCompactCount(rxData.dislikes)}</span>
                     </div>
                     <div class="reaction-btn" aria-label="Comments" onclick="event.stopPropagation(); openCommentsDrawer('${post.id}')">
-                        ${POST_COMMENT_SVG} <span class="comments-count">${initialCommentsCount}</span>
+                        ${POST_COMMENT_SVG} <span class="comments-count" data-count="${initialCommentsCount}">${formatCompactCount(initialCommentsCount)}</span>
                     </div>
                 </div>
                 <div class="reaction-btn" aria-label="Share" onclick="event.stopPropagation(); sharePost('${post.id}')">
@@ -2501,7 +2527,7 @@ async function loadComments() {
         if (!res.ok) throw new Error(data.error || 'Failed to load comments');
 
         const comments = Array.isArray(data.comments) ? data.comments : [];
-        if (titleEl) titleEl.innerText = `Comments (${comments.length})`;
+        if (titleEl) titleEl.innerText = `Comments (${formatCompactCount(comments.length)})`;
         updatePostCommentCount(_activeCommentsPostId, comments.length);
 
         if (!comments.length) {
@@ -2544,10 +2570,10 @@ async function loadComments() {
                         ${renderCommentBodyHtml(c.content)}
                         <div class="comment-actions">
                             <span class="comment-reaction-btn ${c.userReaction === 'like' ? 'active-like' : ''}" onclick="reactToComment('${c.id}', 'like', this)">
-                                ${COMMENT_LIKE_SVG} <span class="c-likes">${c.likes || 0}</span>
+                                ${COMMENT_LIKE_SVG} <span class="c-likes" data-count="${c.likes || 0}">${formatCompactCount(c.likes || 0)}</span>
                             </span>
                             <span class="comment-reaction-btn ${c.userReaction === 'dislike' ? 'active-dislike' : ''}" onclick="reactToComment('${c.id}', 'dislike', this)">
-                                ${COMMENT_DISLIKE_SVG} <span class="c-dislikes">${c.dislikes || 0}</span>
+                                ${COMMENT_DISLIKE_SVG} <span class="c-dislikes" data-count="${c.dislikes || 0}">${formatCompactCount(c.dislikes || 0)}</span>
                             </span>
                             <span style="cursor: pointer;" onclick="startReply('${c.id}', '${escapeHtml(authorName)}')">Reply</span>
                             ${isMe ? `<span class="comment-delete-btn" onclick="deleteComment('${c.id}')">Delete</span>` : ''}
@@ -2607,8 +2633,16 @@ async function reactToComment(commentId, reactionType, btnEl) {
         const likeBtn = parent.children[0];
         const dislikeBtn = parent.children[1];
 
-        likeBtn.querySelector('.c-likes').innerText = data.likes;
-        dislikeBtn.querySelector('.c-dislikes').innerText = data.dislikes;
+        const likeSpan = likeBtn.querySelector('.c-likes');
+        const dislikeSpan = dislikeBtn.querySelector('.c-dislikes');
+        if (likeSpan) {
+            likeSpan.dataset.count = String(data.likes);
+            likeSpan.innerText = formatCompactCount(data.likes);
+        }
+        if (dislikeSpan) {
+            dislikeSpan.dataset.count = String(data.dislikes);
+            dislikeSpan.innerText = formatCompactCount(data.dislikes);
+        }
 
         likeBtn.className = `comment-reaction-btn ${data.userReaction === 'like' ? 'active-like' : ''}`;
         dislikeBtn.className = `comment-reaction-btn ${data.userReaction === 'dislike' ? 'active-dislike' : ''}`;
@@ -3506,9 +3540,8 @@ if (document.readyState === "loading") {
 }
 
 // ===== BAN DETECTION & APPEAL MODAL =====
-const NV_APPEAL_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/create`; // Match your Worker route
-const NV_APPEAL_STATUS_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/status`; // Optional if you have one
-// ---- BCH Paytaca Quota-Limit Donation Modal ($5 Goal) ----
+const NV_APPEAL_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/create`;
+const NV_APPEAL_STATUS_ENDPOINT = `${WORKER_ORIGIN}/api/appeals/status`;
 let _nvDonationModalOpen = false;
 const NV_BCH_DONATION_FALLBACK = {
     provider: "paytaca",
@@ -3703,7 +3736,6 @@ function openBanAppealModal(info = {}) {
 
 window.openBanAppealModal = openBanAppealModal;
 
-// Intercept banned API responses globally so any action opens the appeal modal
 (function installBanFetchInterceptor() {
     if (window.__nvBanFetchInstalled) return;
     window.__nvBanFetchInstalled = true;
@@ -3739,7 +3771,6 @@ window.openBanAppealModal = openBanAppealModal;
     };
 })();
 
-// ===== BAN GATE FOR FEED & PROTECTED PAGES =====
 function isUserObjectBanned(u) {
     if (!u || u.guest) return false;
     return (
