@@ -1461,6 +1461,8 @@ async function renderPosts(posts, container, options = {}) {
                 </div>
             </div>
         `;
+        // Never put the same post in a list twice
+        if (Array.from(container.children).some(el => el.getAttribute('data-post-id') === String(post.id))) continue;
         container.appendChild(postEl);
         if (observer) {
             observer.observe(postEl);
