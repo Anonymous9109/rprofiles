@@ -1461,8 +1461,10 @@ async function renderPosts(posts, container, options = {}) {
                 </div>
             </div>
         `;
-        // Never put the same post in a list twice
-        if (Array.from(container.children).some(el => el.getAttribute('data-post-id') === String(post.id))) continue;
+        // Never put the same post twice in one round of the feed
+        const round = container.dataset.round || '0';
+        if (Array.from(container.children).some(el => el.getAttribute('data-post-id') === String(post.id) && el.dataset.round === round)) continue;
+        postEl.dataset.round = round;
         container.appendChild(postEl);
         if (observer) {
             observer.observe(postEl);
