@@ -203,7 +203,7 @@
         </a>
     </footer>
 
-    <script src="app.js?v=9"></script>
+    <script src="app.js?v=10"></script>
     <script src="video-player.js?v=3"></script>
     <script>
         const currentUser = requireAuth(true);
@@ -220,7 +220,7 @@
         let feedOffset = 0;
         let isLoadingMore = false;
         let hasMorePosts = true;
-        let didCycleFeed = false;
+        let recycleFeed = false;
         const loadedFeedPostIds = new Set();
 
         const SEEN_ACTIVITY_KEY = `nvaritia_seen_activity_${((currentUser && currentUser.email) || '').toLowerCase()}`;
@@ -263,6 +263,9 @@
             }
             params.set('limit', String(FEED_PAGE_SIZE));
             params.set('offset', String(offsetVal));
+            if (recycleFeed) {
+                params.set('recycle', '1');
+            }
             if (seedVal) {
                 params.set('seed', seedVal);
             }
@@ -596,7 +599,7 @@
             feedSeed = Math.random().toString(36).slice(2, 10);
             feedOffset = 0;
             hasMorePosts = true;
-            didCycleFeed = false;
+            recycleFeed = false;
             isLoadingMore = true; // block "load more" until the first page arrives
             loadedFeedPostIds.clear();
             setLoadMoreRingVisible(false);
@@ -656,6 +659,7 @@
             setLoadMoreRingVisible(true);
             let added = 0;
             let retryAfterMs = 0;
+            let startNewRound = false;
 
             try {
                 const res = await fetch(buildFeedUrl(feedOffset, feedSeed, [...loadedFeedPostIds]));
@@ -666,8 +670,9 @@
                 const newPosts = incoming.filter(p => !loadedFeedPostIds.has(p.id));
 
                 if (!newPosts.length) {
-                    retryAfterMs = 60000;
-                    showToast("You're all caught up");
+                    // Everything has been shown: go round again
+                    if (loadedFeedPostIds.size) startNewRound = true;
+                    else retryAfterMs = 60000;
                     return;
                 }
 
@@ -690,7 +695,13 @@
             } finally {
                 isLoadingMore = false;
                 setLoadMoreRingVisible(false);
-                if (retryAfterMs) {
+                if (startNewRound) {
+                    recycleFeed = true;
+                    loadedFeedPostIds.clear();
+                    const container = document.getElementById('feed-container');
+                    container.dataset.round = String(Number(container.dataset.round || 0) + 1);
+                    setTimeout(checkBottomScrollFallback, 200);
+                } else if (retryAfterMs) {
                     hasMorePosts = false;
                     const seedAtPause = feedSeed;
                     setTimeout(() => {
