@@ -203,7 +203,7 @@
         </a>
     </footer>
 
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=8"></script>
     <script src="video-player.js?v=3"></script>
     <script>
         const currentUser = requireAuth(true);
@@ -597,7 +597,7 @@
             feedOffset = 0;
             hasMorePosts = true;
             didCycleFeed = false;
-            isLoadingMore = false;
+            isLoadingMore = true; // block "load more" until the first page arrives
             loadedFeedPostIds.clear();
             setLoadMoreRingVisible(false);
 
@@ -630,6 +630,7 @@
                 await renderPosts(posts, container, { clear: true, highlightPostId, observer: postObserver });
                 attachAvatarFallbacks(container);
                 if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
+                isLoadingMore = false;
                 checkBottomScrollFallback();
             } catch (e) {
                 hasMorePosts = false;
@@ -648,37 +649,25 @@
             }
         }
 
-        async function loadMorePosts() {
+                async function loadMorePosts() {
             if (isLoadingMore || !hasMorePosts || getSinglePostIdFromUrl() || !navigator.onLine) return;
 
             isLoadingMore = true;
             setLoadMoreRingVisible(true);
+            let added = 0;
+            let retryAfterMs = 0;
 
             try {
-                let res = await fetch(buildFeedUrl(feedOffset, feedSeed, [...loadedFeedPostIds]));
-                if (!res.ok) throw new Error('Failed to load more posts');
-                let data = await res.json();
+                const res = await fetch(buildFeedUrl(feedOffset, feedSeed, [...loadedFeedPostIds]));
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
                 if (data.seed) feedSeed = String(data.seed);
-                let incoming = Array.isArray(data.posts) ? data.posts : [];
-                let newPosts = incoming.filter(p => !loadedFeedPostIds.has(p.id));
-
-                if (!newPosts.length && !didCycleFeed && loadedFeedPostIds.size > 0) {
-                    didCycleFeed = true;
-                    feedSeed = Math.random().toString(36).slice(2, 10);
-                    feedOffset = 0;
-                    loadedFeedPostIds.clear();
-
-                    res = await fetch(buildFeedUrl(0, feedSeed, []));
-                    if (res.ok) {
-                        data = await res.json();
-                        if (data.seed) feedSeed = String(data.seed);
-                        incoming = Array.isArray(data.posts) ? data.posts : [];
-                        newPosts = incoming;
-                    }
-                }
+                const incoming = Array.isArray(data.posts) ? data.posts : [];
+                const newPosts = incoming.filter(p => !loadedFeedPostIds.has(p.id));
 
                 if (!newPosts.length) {
-                    hasMorePosts = false;
+                    retryAfterMs = 60000;
+                    showToast("You're all caught up");
                     return;
                 }
 
@@ -689,20 +678,31 @@
                     }
                 });
                 feedOffset += incoming.length;
-                hasMorePosts = data.hasMore !== false || incoming.length > 0;
 
                 const container = document.getElementById('feed-container');
                 await renderPosts(newPosts, container, { clear: false, observer: postObserver });
+                added = newPosts.length;
                 attachAvatarFallbacks(container);
                 if (window.NvaritiaVideoPlayer) window.NvaritiaVideoPlayer.renderVideoPlayers(container);
             } catch (e) {
-                // Keep hasMorePosts true so scrolling again retries cleanly
+                retryAfterMs = 10000;
+                showToast('Could not load more: ' + String((e && e.message) || e).slice(0, 100));
             } finally {
                 isLoadingMore = false;
                 setLoadMoreRingVisible(false);
+                if (retryAfterMs) {
+                    hasMorePosts = false;
+                    const seedAtPause = feedSeed;
+                    setTimeout(() => {
+                        if (seedAtPause !== feedSeed) return;
+                        hasMorePosts = true;
+                        checkBottomScrollFallback();
+                    }, retryAfterMs);
+                } else if (added) {
+                    setTimeout(checkBottomScrollFallback, 200);
+                }
             }
         }
-
         function checkBottomScrollFallback() {
             const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 350);
             if (nearBottom) {
@@ -1028,7 +1028,7 @@
 
         loadFeed();
         loadActivity();
-        setInterval(loadActivity, 10000);
+        setInterval(() => { if (!document.hidden) loadActivity(); }, 60000);
     </script>
 </body>
 </html>
