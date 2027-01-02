@@ -1388,11 +1388,14 @@ async function renderPosts(posts, container, options = {}) {
         });
 
         const isOwner = !!(viewer && viewer.email && authorEmail && viewer.email.toLowerCase() === authorEmail.toLowerCase());
-        let rxData = { likes: post.likes_count || 0, dislikes: post.dislikes_count || 0, userReaction: null };
-        try {
-            const rxRes = await fetch(`${WORKER_ORIGIN}/api/reactions/get?postId=${encodeURIComponent(post.id)}&email=${encodeURIComponent(viewerEmail)}`);
-            if (rxRes.ok) rxData = await rxRes.json();
-        } catch (e) {}
+        let rxData = { likes: post.likes_count || 0, dislikes: post.dislikes_count || 0, userReaction: post.user_reaction || null };
+        // The feed already includes the reaction; only other pages need this request
+        if (post.user_reaction === undefined) {
+            try {
+                const rxRes = await fetch(`${WORKER_ORIGIN}/api/reactions/get?postId=${encodeURIComponent(post.id)}&email=${encodeURIComponent(viewerEmail)}`);
+                if (rxRes.ok) rxData = await rxRes.json();
+            } catch (e) {}
+        }
 
         const isHighlighted = highlightPostId === post.id;
         const postEl = document.createElement('div');
